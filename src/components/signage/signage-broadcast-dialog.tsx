@@ -17,6 +17,7 @@ import { templateDoc } from "@/lib/signage/slide-templates.pure";
 import type { AssetResolver } from "@/lib/signage/slide-render.pure";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { shortBranch } from "@/lib/signage/signage-view.pure";
+import { isPortrait } from "@/lib/signage/signage.pure";
 import { createBroadcast, updateBroadcast } from "@/lib/actions/signage";
 import { SlideThumb } from "./slide-canvas";
 import { SlideEditor } from "./slide-editor";
@@ -234,6 +235,7 @@ export function SignageBroadcastDialog({ open, data, onClose, onDone }: { open: 
       {editorOpen && (
         <SlideEditor
           title={title || "ประกาศด่วน"} initial={doc} initialUrls={docUrls}
+          screens={data.screens.filter((s) => broadcastTargetsScreen(target, s)).map((s) => ({ name: s.name, portrait: isPortrait(s.orientation) }))}
           onCancel={() => setEditorOpen(false)}
           onDone={(d, u) => { touch(); setDoc(d); setDocUrls(u); setEditorOpen(false); clearErr("content"); if (!titleTouched) setTitle(docSummary(d)); }}
         />

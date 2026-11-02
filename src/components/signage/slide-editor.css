@@ -1,7 +1,7 @@
 /* ตัวแก้ไขสไลด์ข้อความแบบเต็มจอ — แบบที่ผู้ใช้อนุมัติ docs/mockups/signage-editor.src.html (2569-10-27)
    ตัวย่อ nxsle- · รากเป็น .nasx (portal ไป body) จึงใช้ --nx-* ได้ · import หลัง nx-theme.css */
 
-.nasx.nxsle { position: fixed; inset: 0; z-index: 60; padding: 0; background: var(--nx-bg); display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.nasx.nxsle { position: fixed; inset: 0; z-index: 60; padding: 0; background: var(--nx-bg); display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
 .nxsle-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--nx-line); background: var(--nx-surface); }
 .nasx .nxsle-top h2 { margin: 0 auto 0 4px; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--nx-text); }
 .nxsle-grp { display: flex; gap: 6px; align-items: center; }
@@ -11,6 +11,12 @@
 .nasx .nxsle-ib[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
 .nasx .nxsle-go { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; font-size: 14.5px; border: 0; cursor: pointer; }
 .nasx .nxsle-go:disabled { opacity: .6; cursor: progress; }
+.nasx .nxsle-ib.danger { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 55%, transparent); }
+.nasx .nxsle-ib.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--nx-crit) 14%, transparent); }
+.nasx .nxsle-where { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 16px; font-size: 13.5px; color: var(--nx-soft); border-bottom: 1px solid var(--nx-line); }
+.nasx .nxsle-where.warn { background: color-mix(in srgb, var(--nx-warn) 12%, transparent); color: var(--nx-text); }
+.nxsle-where i { flex: none; width: 22px; height: 14px; border: 1.5px solid currentColor; border-radius: 3px; }
+.nxsle-where i.port { width: 12px; height: 20px; }
 .nxsle-err { flex-basis: 100%; margin: 0; font-size: 13.5px; color: var(--nx-crit); }
 
 .nxsle-body { display: grid; grid-template-columns: 264px minmax(0, 1fr) 340px; min-height: 0; }
@@ -37,10 +43,18 @@
 .nxsle-tpl .thumb { aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; position: relative; display: block; }
 
 .nxsle-layers { display: grid; gap: 4px; }
-.nxsle-lyr { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 44px; align-items: center; border-radius: 10px; border: 1px solid transparent; }
+.nxsle-lyr { display: grid; grid-template-columns: 28px 36px minmax(0, 1fr) 36px 36px; align-items: center; border-radius: 10px; border: 1px solid transparent; }
 .nxsle-lyr.on { border-color: #3b82f6; background: rgb(59 130 246 / .1); }
 .nasx .nxsle-lyr button { min-height: 44px; border: 0; background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
-.nasx .nxsle-lyr .nm { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-text); padding: 0 4px; }
+.nxsle-lyr.drag { opacity: .4; }
+.nxsle-lyr.over { box-shadow: 0 -2px 0 #3b82f6; }
+.nasx .nxsle-lyr .gr { padding: 0; color: var(--nx-muted); cursor: grab; touch-action: none; }
+.nasx .nxsle-lyr .gr:active { cursor: grabbing; }
+.nasx .nxsle-lyr .del { color: var(--nx-crit); border-radius: 8px; }
+.nasx .nxsle-lyr .del:hover:not(:disabled) { background: color-mix(in srgb, var(--nx-crit) 15%, transparent); }
+.nasx .nxsle-lyr .del:disabled { opacity: .35; cursor: default; }
+.nasx .nxsle-lyr .nm { text-align: left; color: var(--nx-text); padding: 4px; min-width: 0; }
+.nxsle-lyr .nm span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
 .nxsle-lyr.hid .nm { opacity: .45; }
 .nxsle-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 

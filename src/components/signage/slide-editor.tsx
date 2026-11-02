@@ -9,7 +9,7 @@ import { type Ori, type Pos, type SlideDoc, type SlideLayer, type TextLayer, SLI
 import { TEMPLATES, templateDoc } from "@/lib/signage/slide-templates.pure";
 import { type AssetResolver, fitScale, rgba, textStyle } from "@/lib/signage/slide-render.pure";
 import {
-  type Guide, type Hist, HIST_MAX, alignToCanvas, copyLayout, histInit, histRedo, histUndo, moveLayer, newImageLayer, newTextLayer, snapMove,
+  type Guide, type Hist, HIST_MAX, alignToCanvas, copyLayout, histInit, histRedo, histUndo, layoutTargetNote, moveLayer, newImageLayer, newTextLayer, placeLayer, snapMove,
 } from "@/lib/signage/slide-edit.pure";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { SlideCanvas, SlideThumb } from "./slide-canvas";
@@ -23,10 +23,12 @@ import "./slide-editor.css";
 // handler ของ pointer/คีย์บอร์ดอ่านสถานะจาก ref เสมอ (กับดัก: pointerup มาก่อน React render แล้วอ่าน state เก่า)
 
 const MAX_IMG_BYTES = 50 * 1024 * 1024;
-type Act = { kind: "move" | "e" | "w" | "se" | "nw" | "r"; id: number; start: Pos; pt: { x: number; y: number }; size: number; h: number; moved: boolean };
+type Act = { kind: "move" | "e" | "w" | "se" | "nw" | "r"; id: number; start: Pos; pt: { x: number; y: number }; size: number; h: number; moved: boolean; typeOnClick: boolean };
 
-export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
+export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCancel }: {
   title: string; initial: SlideDoc; initialUrls: Record<string, string>;
+  /** จอในปลายทางของสื่อนี้ — บอกว่าแบบจอนอน/จอตั้งจะขึ้นจอไหน */
+  screens: { name: string; portrait: boolean }[];
   onDone: (doc: SlideDoc, urls: Record<string, string>) => void; onCancel: () => void;
 }) {
   const [h, setH] = useState<Hist>(() => histInit(initial));
@@ -39,6 +41,7 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
   const [urls, setUrls] = useState<Record<string, string>>(initialUrls);
   const [heights, setHeights] = useState<Record<number, number>>({});
   const [typing, setTyping] = useState<number | null>(null);
+  const [lyDrag, setLyDrag] = useState<{ id: number; over: number | null } | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [cp, setCp] = useState<{ key: ColorKey; rect: DOMRect; value: string } | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
@@ -115,10 +118,12 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
     const id = hEl ? selRef.current! : Number(lay!.dataset.id);
     const l = L(id);
     if (!l) return;
-    if (selRef.current !== id) pick(id);
+    const wasSel = selRef.current === id;
+    if (!wasSel) pick(id);
     if (l.locked) return;
     e.preventDefault();
-    act.current = { kind: hEl ? (hEl.dataset.h as Act["kind"]) : "move", id, start: { ...l[ori] }, pt: docPt(e), size: l.type === "text" ? l.size : 0, h: heights[id] ?? 100, moved: false };
+    // คลิกตัวอักษรของชิ้นที่เลือกอยู่แล้ว (ไม่ลาก) = พิมพ์ทันที
+    act.current = { kind: hEl ? (hEl.dataset.h as Act["kind"]) : "move", id, start: { ...l[ori] }, pt: docPt(e), size: l.type === "text" ? l.size : 0, h: heights[id] ?? 100, moved: false, typeOnClick: wasSel && !hEl && l.type === "text" };
     stageRef.current!.setPointerCapture(e.pointerId);
   };
   const onStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -126,6 +131,7 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
     if (!a) return;
     const pt = docPt(e);
     const dx = pt.x - a.pt.x, dy = pt.y - a.pt.y, s0 = a.start;
+    if (!a.moved && (Math.abs(dx) + Math.abs(dy)) * scaleRef.current < 4) return; // เมาส์สั่นตอนคลิก ไม่นับเป็นการลาก
     a.moved = true;
     let p: Pos = { ...s0 };
     let size: number | null = null;
@@ -155,6 +161,31 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
     act.current = null;
     setGuides([]);
     if (a?.moved) commit();
+    else if (a?.typeOnClick) setTyping(a.id);
+  };
+
+  // ── ลากสลับชั้น: จับที่ ⋮⋮ · อ่านลำดับจาก ref ตอนปล่อย (pointerup อาจมาก่อน render) ──
+  const lyOver = useRef<number | null>(null);
+  const onLyDown = (e: React.PointerEvent<HTMLButtonElement>, id: number) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus();
+    lyOver.current = null;
+    setLyDrag({ id, over: null });
+  };
+  const onLyMove = (e: React.PointerEvent<HTMLButtonElement>, id: number) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-ly]");
+    const over = row ? Number(row.dataset.ly) : null;
+    if (over === lyOver.current) return;
+    lyOver.current = over;
+    setLyDrag({ id, over });
+  };
+  const onLyUp = (id: number) => {
+    const over = lyOver.current;
+    lyOver.current = null;
+    setLyDrag(null);
+    if (over !== null && over !== id) change((d) => placeLayer(d, id, over));
   };
 
   // ── ปุ่มลัด ──
@@ -173,6 +204,7 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
   keyRef.current = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
     if (t.closest?.("input, textarea, select, [role='dialog'][aria-label='เลือกสี']")) return;
+    if (t.closest?.("[data-ly-grip]") && e.key.startsWith("Arrow")) return; // ลูกศรบน ⋮⋮ = สลับลำดับชั้น
     if (document.querySelector("[role='alertdialog']")) return;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
@@ -266,6 +298,7 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
   const shown: SlideDoc = typing === null ? doc : { ...doc, layers: doc.layers.map((l) => (l.id === typing ? { ...l, hidden: true } : l)) };
   const typingLayer = typing === null ? null : (doc.layers.find((l) => l.id === typing && l.type === "text") as TextLayer | undefined) ?? null;
   const otherOri: Ori = ori === "land" ? "port" : "land";
+  const note = layoutTargetNote(ori, screens);
   const tx = (stage.w - RW * s) / 2, ty = (stage.h - RH * s) / 2;
 
   return (
@@ -286,6 +319,7 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
           <button type="button" className="nxsle-go" onClick={done} disabled={uploading}>เสร็จ</button>
           {err && <p className="nxsle-err" role="alert">{err}</p>}
         </div>
+        <p className={`nxsle-where${note.warn ? " warn" : ""}`}><i className={ori} aria-hidden="true" />{note.text}</p>
         <div className="nxsle-body">
           <aside className="nxsle-left" aria-label="แบบและชั้น">
             <div>
@@ -312,14 +346,22 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
               </div>
             </div>
             <div>
-              <p className="nxsle-h">ชั้น (บนสุดอยู่บน)</p>
+              <p className="nxsle-h">ชั้น · ลาก ⋮⋮ เพื่อสลับลำดับ (บนสุดอยู่บน)</p>
               <div className="nxsle-layers">
                 {[...doc.layers].reverse().map((l) => (
-                  <div key={l.id} className={`nxsle-lyr${l.id === sel ? " on" : ""}${l.hidden ? " hid" : ""}`}>
+                  <div key={l.id} data-ly={l.id} className={`nxsle-lyr${l.id === sel ? " on" : ""}${l.hidden ? " hid" : ""}${lyDrag?.id === l.id ? " drag" : ""}${lyDrag && lyDrag.over === l.id && lyDrag.id !== l.id ? " over" : ""}`}>
+                    <button type="button" className="gr" data-ly-grip aria-label={`ย้ายลำดับ ${l.name} (ลูกศรขึ้น/ลง)`} title="ลากเพื่อสลับลำดับ"
+                      onPointerDown={(e) => onLyDown(e, l.id)} onPointerMove={(e) => onLyMove(e, l.id)} onPointerUp={() => onLyUp(l.id)} onPointerCancel={() => { lyOver.current = null; setLyDrag(null); }}
+                      onKeyDown={(e) => {
+                        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                        e.preventDefault();
+                        change((d) => moveLayer(d, l.id, e.key === "ArrowUp" ? "up" : "down"));
+                      }}>⋮⋮</button>
                     <button type="button" aria-label={`${l.hidden ? "แสดง" : "ซ่อน"} ${l.name}`} title={l.hidden ? "แสดง" : "ซ่อน"} onClick={() => change((d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, hidden: !x.hidden } : x)) }))}>{l.hidden ? "◌" : "◉"}</button>
-                    <button type="button" className="nm" title={l.name} onClick={() => pick(l.id)}>{l.type === "text" ? "T" : "▣"}  {l.name || "(ไม่มีชื่อ)"}</button>
+                    <button type="button" className="nm" title={l.name} onClick={() => pick(l.id)}><span>{l.type === "text" ? "T" : "▣"}  {l.name || "(ไม่มีชื่อ)"}</span></button>
                     <button type="button" aria-label={`${l.locked ? "ปลดล็อก" : "ล็อก"} ${l.name}`} title={l.locked ? "ปลดล็อก" : "ล็อก"} onClick={() => change((d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, locked: !x.locked } : x)) }))}><span style={{ opacity: l.locked ? 1 : 0.3 }}>🔒</span></button>
-                    <button type="button" aria-label={`เลื่อน ${l.name} ขึ้น`} title="เลื่อนขึ้น" onClick={() => change((d) => moveLayer(d, l.id, "up"))}>↑</button>
+                    <button type="button" className="del" aria-label={`ลบชั้น ${l.name}`} title={l.locked ? "ปลดล็อกก่อนจึงลบได้" : "ลบชั้น"} disabled={l.locked}
+                      onClick={() => { change((d) => ({ ...d, layers: d.layers.filter((x) => x.id !== l.id) })); if (selRef.current === l.id) pick(null); }}>✕</button>
                   </div>
                 ))}
               </div>
@@ -359,7 +401,7 @@ export function SlideEditor({ title, initial, initialUrls, onDone, onCancel }: {
               <button type="button" className="nxsle-ib" aria-label="ขยาย" onClick={() => setZoom(Math.min(2, s * 1.25))}>＋</button>
               <button type="button" className="nxsle-ib" onClick={() => setZoom(null)}>พอดี</button>
             </div>
-            <div className="nxsle-hint">ลาก = ย้าย · มือจับข้าง = ความกว้าง · มุม = ขยายทั้งชิ้น · วงกลมบน = หมุน (Shift = ทีละ 15°) · Alt = ไม่ดูดเส้นนำแนว · ดับเบิลคลิก = พิมพ์ · ลูกศร = ขยับ 1px (Shift = 10) · Del = ลบ · Ctrl+D = ทำซ้ำ</div>
+            <div className="nxsle-hint">ลาก = ย้าย · มือจับข้าง = ความกว้าง · มุม = ขยายทั้งชิ้น · วงกลมบน = หมุน (Shift = ทีละ 15°) · Alt = ไม่ดูดเส้นนำแนว · คลิกตัวอักษรของชิ้นที่เลือกอยู่ = พิมพ์ · ลูกศร = ขยับ 1px (Shift = 10) · Del = ลบ · Ctrl+D = ทำซ้ำ</div>
           </div>
           <aside className="nxsle-right" aria-label="คุณสมบัติ">
             <PropsPanel

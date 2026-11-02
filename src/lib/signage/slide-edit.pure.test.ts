@@ -2,7 +2,25 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateSlideDoc } from "./slide-doc.pure";
 import { templateDoc } from "./slide-templates.pure";
-import { HIST_MAX, alignToCanvas, copyLayout, histInit, histPush, histRedo, histUndo, moveLayer, snapMove } from "./slide-edit.pure";
+import { HIST_MAX, alignToCanvas, copyLayout, histInit, histPush, histRedo, histUndo, layoutTargetNote, moveLayer, placeLayer, snapMove } from "./slide-edit.pure";
+
+test("placeLayer: ลากขึ้นและลงได้ตำแหน่งของเป้าหมาย · เป้าหมายไม่มีจริง = เอกสารเดิม", () => {
+  const d = templateDoc("notice"), ids = d.layers.map((l) => l.id), [a, b] = [ids[0], ids[ids.length - 1]];
+  assert.equal(placeLayer(d, a, b).layers.at(-1)!.id, a);
+  assert.equal(placeLayer(d, b, a).layers[0].id, b);
+  assert.equal(placeLayer(d, a, 9999), d);
+  assert.equal(placeLayer(d, a, a), d);
+  assert.deepEqual([...placeLayer(d, a, b).layers.map((l) => l.id)].sort(), [...ids].sort());
+});
+
+test("layoutTargetNote: แยกตามแนวจอ · จอตั้งทั้งสองทิศนับเป็นแนวตั้ง · ไม่มีจอแนวนี้ = เตือน · เกิน 3 ชื่อย่อ", () => {
+  const land = { name: "A", portrait: false }, port = { name: "B", portrait: true };
+  assert.deepEqual(layoutTargetNote("land", [land, port]), { warn: false, text: "แบบจอนอนนี้จะขึ้นบน 1 จอแนวนอน: A" });
+  assert.equal(layoutTargetNote("port", [land]).warn, true);
+  assert.match(layoutTargetNote("port", [land]).text, /ไม่มีจอแนวตั้ง/);
+  assert.match(layoutTargetNote("land", []).text, /ยังไม่ได้เลือกจอปลายทาง/);
+  assert.match(layoutTargetNote("land", [land, land, land, land, land]).text, /และอีก 2 จอ$/);
+});
 
 test("snapMove: ขอบซ้ายห่างกึ่งกลางจอ ≤ เกณฑ์ → ดูดเข้า พร้อมเส้นนำแนว", () => {
   const r = snapMove({ x: 955, y: 300, w: 200, h: 100 }, [], "land", 8);

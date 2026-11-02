@@ -54,6 +54,26 @@ export function moveLayer(doc: SlideDoc, id: number, dir: "up" | "down" | "top" 
   return { ...doc, layers };
 }
 
+/** ลากชั้นไปวางแทนที่ชั้นเป้าหมาย (ลากขึ้นหรือลงก็ได้ตำแหน่งของเป้าหมายเสมอ) */
+export function placeLayer(doc: SlideDoc, id: number, targetId: number): SlideDoc {
+  const from = doc.layers.findIndex((l) => l.id === id), to = doc.layers.findIndex((l) => l.id === targetId);
+  if (from < 0 || to < 0 || from === to) return doc;
+  const layers = [...doc.layers];
+  const [l] = layers.splice(from, 1);
+  layers.splice(to, 0, l);
+  return { ...doc, layers };
+}
+
+/** ข้อความแถบ "แบบนี้ขึ้นจอไหน" — จอแนวนอนใช้แบบจอนอน จอแนวตั้งทั้งสองทิศใช้แบบจอตั้ง */
+export function layoutTargetNote(ori: Ori, screens: { name: string; portrait: boolean }[]): { warn: boolean; text: string } {
+  const label = ori === "land" ? "แนวนอน" : "แนวตั้ง";
+  const mine = screens.filter((s) => s.portrait === (ori === "port"));
+  if (!screens.length) return { warn: true, text: "ยังไม่ได้เลือกจอปลายทาง — เลือกที่หน้าต่างลงสื่อ" };
+  if (!mine.length) return { warn: true, text: `ไม่มีจอ${label}ในปลายทาง — แบบนี้จะยังไม่ขึ้นจอไหน` };
+  const names = mine.slice(0, 3).map((s) => s.name).join(", ");
+  return { warn: false, text: `แบบจอ${ori === "land" ? "นอน" : "ตั้ง"}นี้จะขึ้นบน ${mine.length} จอ${label}: ${names}${mine.length > 3 ? ` และอีก ${mine.length - 3} จอ` : ""}` };
+}
+
 /** จัดวางชั้นเทียบกับจอ (h = ความสูงที่วาดจริงของชั้น) */
 export function alignToCanvas(p: Pos, h: number, ori: Ori, how: "l" | "cx" | "r" | "t" | "cy" | "b"): Pos {
   const [W, H] = SLIDE_REF[ori];

@@ -131,7 +131,7 @@ export function PropsPanel({
     <Num label="ความโปร่ง" unit="%" value={sel.opacity} min={0} max={100} onLive={(v) => pl((l) => ({ ...l, opacity: v }))} onCommit={commit} />
     <div className="nxsle-row2">
       <button type="button" className="nxsle-ib" onClick={onDuplicate}>⧉ ทำซ้ำ</button>
-      <button type="button" className="nxsle-ib" onClick={onDelete}>✕ ลบ</button>
+      <button type="button" className="nxsle-ib danger" onClick={onDelete} disabled={sel.locked}>✕ ลบชั้นนี้</button>
     </div>
   </>);
 

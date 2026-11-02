@@ -18,7 +18,7 @@ import {
   type EndChoice, barRange, durationLabel, endFor, gapFill, mbLabel, metaLabel, parseMeta, pct, playCount, shortBranch,
   targetScreens, thDayDate, thShortDate, weekLabels, WEEK_BUTTONS,
 } from "@/lib/signage/signage-view.pure";
-import type { CrossFit } from "@/lib/signage/signage.pure";
+import { type CrossFit, isPortrait } from "@/lib/signage/signage.pure";
 import { createMediaUploadTicket, createMedia, updateMedia, checkWebEmbeddable } from "@/lib/actions/signage";
 import { NEW_PAIR } from "./signage-shared";
 import { makeThumb, mimeOf, readFileMeta, uploadWithProgress } from "./signage-upload";
@@ -957,6 +957,7 @@ export function SignageUploadDialog({
       {editorOpen && doc && (
         <SlideEditor
           title={name || "สไลด์ข้อความ"} initial={doc} initialUrls={docUrls}
+          screens={formScreens.map((s) => ({ name: s.name, portrait: isPortrait(s.orientation) }))}
           onCancel={() => setEditorOpen(false)}
           onDone={(d, u) => { touch(); setDocEdited(true); setDoc(d); setDocUrls(u); setEditorOpen(false); clearErr("doc"); if (!nameTouched) setName(docSummary(d)); }}
         />
