@@ -48,6 +48,7 @@ export type SignageBranch = {
 export type SignageBroadcastRow = {
   id: number; title: string; doc: SlideDoc | null; docUrls: Record<string, string>;
   mediaId: number | null; mediaName: string | null;
+  mediaGone: boolean; // สื่อที่ประกาศใช้ถูกลบ/หมดอายุแล้ว — จอจะไม่แสดงประกาศนี้
   targetMode: "all" | "sites" | "screens"; siteIds: number[]; screenIds: number[];
   startsAt: string; endsAt: string | null; createdByEmail: string | null;
   active: boolean; // มีผลอยู่ตอนโหลดหน้า (false = ตั้งเวลาไว้)
@@ -111,7 +112,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
     }),
     prisma.signageBroadcast.findMany({
       where: { endedAt: null, OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
-      include: { media: { select: { name: true } } }, orderBy: { startsAt: "asc" },
+      include: { media: { select: { name: true, deletedAt: true } } }, orderBy: { startsAt: "asc" },
     }),
   ]);
   const bcLite = bcRows.map((b) => ({ ...b, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt ? b.endsAt.toISOString() : null }));
@@ -202,7 +203,7 @@ export async function loadSignagePage(): Promise<SignagePageData> {
       const doc = parseSlideDoc(b.doc);
       return {
         id: b.id, title: b.title, doc, docUrls: Object.fromEntries(docPaths(doc).flatMap((p) => (signed[p] ? [[p, signed[p]]] : []))),
-        mediaId: b.mediaId, mediaName: b.media?.name ?? null,
+        mediaId: b.mediaId, mediaName: b.media?.name ?? null, mediaGone: b.mediaId !== null && !b.media || !!b.media?.deletedAt,
         targetMode: b.targetMode as SignageBroadcastRow["targetMode"], siteIds: b.siteIds, screenIds: b.screenIds,
         startsAt: b.startsAt, endsAt: b.endsAt, createdByEmail: b.createdByEmail,
         active: activeBroadcast([b], now.getTime()) !== null,

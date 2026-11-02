@@ -23,11 +23,13 @@ test("batchId สั้นหรือมีอักขระแปลก → 4
   assert.equal(!r.ok && r.status, 400);
 });
 
-test("วันอนาคต +2 → 422 · วันเก่า 36 วัน → 422 · วันพรุ่งนี้ (นาฬิกาเหลื่อม) ผ่าน", () => {
+test("วันอนาคต +2 → 422 · วันเก่า 36 วันข้ามเฉพาะแถวนั้น · วันพรุ่งนี้ (นาฬิกาเหลื่อม) ผ่าน", () => {
   const fut = validatePlayBatch({ batchId: ID, rows: [row({ day: "2026-10-30" })] }, NOW);
   assert.equal(!fut.ok && fut.status, 422);
-  const old = validatePlayBatch({ batchId: ID, rows: [row({ day: "2026-09-22" })] }, NOW);
-  assert.equal(!old.ok && old.status, 422);
+  const mixed = validatePlayBatch({ batchId: ID, rows: [row({ day: "2026-09-22" }), row({ day: "2026-10-29" })] }, NOW);
+  assert.deepEqual(mixed.ok && mixed.rows.map((r) => r.day), ["2026-10-29"]);
+  const allOld = validatePlayBatch({ batchId: ID, rows: [row({ day: "2026-09-22" })] }, NOW);
+  assert.deepEqual(allOld.ok && allOld.rows, []); // ทีวีออฟไลน์นาน: ต้องตอบรับไม่งั้นส่งชุดเดิมวนตลอด
   assert.ok(validatePlayBatch({ batchId: ID, rows: [row({ day: "2026-10-29" })] }, NOW).ok);
   assert.ok(validatePlayBatch({ batchId: ID, rows: [row({ day: "2026-09-23" })] }, NOW).ok);
 });

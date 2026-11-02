@@ -339,7 +339,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     setErr("");
     setUploading(true);
     try {
-      const t = await createMediaUploadTicket("land", f.name, mime);
+      const t = await createMediaUploadTicket("land", f.name, mime).catch(() => ({ ok: false as const, error: "อัปโหลดไม่สำเร็จ — ตรวจการเชื่อมต่อแล้วลองใหม่" }));
       if (!t.ok) { setErr(t.error); return; }
       const e2 = await uploadWithProgress(t.path, t.token, f, () => {}).promise;
       if (e2) { setErr(e2); return; }

@@ -1,7 +1,8 @@
 /* รายงานการออกอากาศ /signage/report (ชุด C, ตัวย่อ nxsrp-) — ยกจากบล็อก "ของใหม่" ของ docs/mockups/signage-report.src.html
    ใช้คู่กับ nx-signage.css (nxsn-card / nxsn-top / nxsn-k / nxsn-head) · จุดตัดจอแคบคิดจากความกว้างของกรอบเนื้อหา (container) */
 .nxsrp { display: grid; gap: 14px; container-type: inline-size; }
-.nxsrp-crumb { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.nxsrp-crumb { color: inherit; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; }
+.nxsrp-limit { font-size: 13.5px; color: var(--nx-crit); }
 .nxsrp-ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; grid-column: 1 / -1; }
 .nxsrp-ctl > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 .nxsrp-ctl .nx-seg { max-width: 100%; overflow-x: auto; }

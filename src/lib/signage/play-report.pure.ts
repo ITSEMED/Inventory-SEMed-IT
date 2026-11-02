@@ -48,6 +48,8 @@ export function listDays(r: Range): string[] {
 }
 
 /** ช่วงวันจากค่าใน URL: "7" | "14" | "m" (เดือนนี้ถึงวันนี้) | "pm" (เดือนก่อนทั้งเดือน) | "yyyy-mm-dd..yyyy-mm-dd" · ผิดรูป = 14 วัน */
+/** ช่วงวันกำหนดเองยาวสุด — ยอดดิบรายชั่วโมงทั้งช่วงถูกส่งลงเบราว์เซอร์ */
+export const MAX_CUSTOM_DAYS = 92;
 export function resolveRange(key: string, todayISO: string): Range {
   const last = (n: number) => ({ from: addDays(todayISO, -(n - 1)), to: todayISO });
   if (key === "7") return last(7);
@@ -58,7 +60,7 @@ export function resolveRange(key: string, todayISO: string): Range {
     return { from: `${lastPrev.slice(0, 8)}01`, to: lastPrev };
   }
   const m = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(key);
-  if (m && isDay(m[1]) && isDay(m[2]) && m[1] <= m[2] && listDays({ from: m[1], to: m[2] }).length <= 366) return { from: m[1], to: m[2] };
+  if (m && isDay(m[1]) && isDay(m[2]) && m[1] <= m[2] && listDays({ from: m[1], to: m[2] }).length <= MAX_CUSTOM_DAYS) return { from: m[1], to: m[2] };
   return last(14);
 }
 
@@ -135,13 +137,12 @@ export function mediaReport(args: { stats: StatRow[]; media: ReportMedia[]; scre
 
 // ───────────── ต่อจอ ─────────────
 
-export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; range: Range; holidays: string[]; nowMs: number; dataFrom?: string | null }): ScreenRow[] {
+export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; range: Range; holidays: string[]; nowMs: number; dataFrom?: string | null; firstByScreen?: Record<number, string> }): ScreenRow[] {
   const { stats, screens, range, nowMs } = args;
   const holidays = new Set(args.holidays);
   const days = listDays(range);
   const todayTh = new Date(nowMs + TH_OFFSET_MS).toISOString().slice(0, 10);
-  const before = (d: string) => !!args.dataFrom && d < args.dataFrom; // ก่อนเริ่มเก็บข้อมูล = ยังไม่มีข้อมูล ไม่ตัดสิน
-  const elapsedDays = days.filter((d) => d <= todayTh && !before(d)).length;
+  const before = (d: string, screenId: number) => { const f = args.firstByScreen?.[screenId] ?? args.dataFrom; return !!f && d < f; }; // ก่อนจอนี้เริ่มเก็บข้อมูล = ยังไม่มีข้อมูล ไม่ตัดสิน
   /** ชั่วโมงนี้ยังไม่ตัดสิน (ยังไม่จบ หรือจบไม่ถึง 10 นาที) */
   const pending = (day: string, hour: number) => Date.parse(`${day}T00:00:00Z`) - TH_OFFSET_MS + (hour + 1) * 3600_000 > nowMs - PENDING_MS;
 
@@ -168,6 +169,7 @@ export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; 
   }
 
   return screens.map((scr): ScreenRow => {
+    const elapsedDays = days.filter((d) => d <= todayTh && !before(d, scr.id)).length;
     const m = byScreen.get(scr.id) ?? new Map<string, Cell>();
     const cells: Record<string, CellKind[]> = {};
     const gaps: Gap[] = [];
@@ -181,7 +183,7 @@ export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; 
         const on = c ? c.media + c.bcast + c.guest + c.idle : 0;
         const playing = c ? c.media + c.bcast + c.guest : 0;
         const exp = expectedMinutes(scr.hours, day, h, holidays);
-        const wait = pending(day, h) || before(day);
+        const wait = pending(day, h) || before(day, scr.id);
         onlineSec += on;
         plays += c?.plays ?? 0;
         let kind: CellKind;
@@ -198,7 +200,7 @@ export function screenReport(args: { stats: StatRow[]; screens: ReportScreen[]; 
         }
       }
       cells[day] = row;
-      if (!before(day)) gaps.push(...dayGaps(day, judged, scr.hours, dayHasPending));
+      if (!before(day, scr.id)) gaps.push(...dayGaps(day, judged, scr.hours, dayHasPending));
     }
     const pm = perMedia.get(scr.id) ?? new Map();
     const pct = expMin > 0 ? Math.min(1, coveredSec / (expMin * 60)) : null;

@@ -409,7 +409,14 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     else if (kind === "rca_case") await prisma.rcaCase.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "price_comparison") await prisma.priceComparison.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "signage_screen") await prisma.signageScreen.update({ where: { id }, data: { deletedAt: null } });
-    else if (kind === "signage_media") await prisma.signageMedia.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "signage_media") {
+      // สื่อหมดอายุ: งานรายวันลบไฟล์/เอกสารทิ้งแล้ว กู้คืนได้แค่ชื่อเปล่า ๆ ซึ่งเล่นไม่ได้
+      const m = await prisma.signageMedia.findUnique({ where: { id }, select: { kind: true, landPath: true, portPath: true, doc: true } });
+      if (m && ((m.kind === "file" && !m.landPath && !m.portPath) || (m.kind === "text" && m.doc === null))) {
+        return { ok: false, error: "สื่อนี้หมดอายุและไฟล์ถูกลบไปแล้ว กู้คืนไม่ได้ — ลงสื่อใหม่แทน" };
+      }
+      await prisma.signageMedia.update({ where: { id }, data: { deletedAt: null } });
+    }
     else if (kind === "idea") await prisma.improvementIdea.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "budget_project") await prisma.budgetProject.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "expense") await prisma.expense.update({ where: { id }, data: { deletedAt: null } });

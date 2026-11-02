@@ -361,6 +361,7 @@ function BroadcastBar({ b, data, can, onEdit, onDone }: { b: SignageBroadcastRow
       </div>
       <div>
         <b>{b.active ? `กำลังประกาศด่วนบน ${b.screenCount} จอ` : `ตั้งเวลาประกาศด่วน ${t(b.startsAt)}`} · {where || "ไม่มีจอ"}</b>
+        {b.mediaGone && <span className="nxsn-bad" role="alert">สื่อของประกาศนี้ถูกลบหรือหมดอายุแล้ว จอจะไม่แสดง — แก้ไขเลือกสื่อใหม่ หรือปิดประกาศ</span>}
         <span>&quot;{b.title}&quot;{b.mediaName ? ` (สื่อ ${b.mediaName})` : ""} · {b.active ? `เริ่ม ${t(b.startsAt)}` : `${b.screenCount} จอ`} · {until}{b.createdByEmail ? ` · โดย ${b.createdByEmail.split("@")[0]}` : ""}</span>
       </div>
       {can.update && (

@@ -9,6 +9,12 @@ export const SLIDE_REF: Record<Ori, [number, number]> = { land: [1920, 1080], po
 export const SLIDE_FONTS = ["Noto Sans Thai", "Noto Serif Thai", "Sarabun", "Kanit", "Prompt", "Mitr"] as const;
 export type SlideFont = (typeof SLIDE_FONTS)[number];
 
+/** น้ำหนักที่ฝังจริง (slide-fonts.ts) — ฟอนต์ variable มีครบ · ฟอนต์อื่นเลือกนอกช่วงจะได้น้ำหนักใกล้เคียงแทนเงียบ ๆ */
+export function fontWeights(f: SlideFont): number[] {
+  if (f === "Noto Sans Thai" || f === "Noto Serif Thai") return [300, 400, 500, 600, 700, 800, 900];
+  return f === "Mitr" ? [400, 500, 600, 700] : [400, 500, 600, 700, 800];
+}
+
 export const TEMPLATE_KEYS = ["notice", "urgent", "closed", "welcome", "hours", "health", "guest", "led"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 

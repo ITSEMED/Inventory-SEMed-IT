@@ -14,6 +14,7 @@ export type PlayReportData = {
   nowISO: string;
   range: Range;
   rangeKey: string;
+  firstByScreen: Record<number, string>; // วันแรกที่จอแต่ละจอมียอด
   firstDay: string | null; // วันแรกที่มียอดในระบบ (ก่อนหน้านั้น = ยังไม่มีข้อมูล ไม่ใช่ 0)
   sites: { id: number; name: string }[]; // สาขาที่มีจอ
   siteId: number | null;
@@ -41,7 +42,7 @@ export async function loadPlayReport(rangeKey: string, siteId: number | null): P
   const range = resolveRange(rangeKey, todayISO);
   const from = dateOnly(range.from), to = dateOnly(range.to);
 
-  const [bh, screenRows, configs, first] = await Promise.all([
+  const [bh, screenRows, configs, firsts] = await Promise.all([
     loadBusinessHours(),
     prisma.signageScreen.findMany({
       where: { deletedAt: null },
@@ -49,7 +50,7 @@ export async function loadPlayReport(rangeKey: string, siteId: number | null): P
       orderBy: [{ siteId: "asc" }, { id: "asc" }],
     }),
     prisma.signageSiteConfig.findMany(),
-    prisma.signagePlayStat.findFirst({ orderBy: { day: "asc" }, select: { day: true } }),
+    prisma.signagePlayStat.groupBy({ by: ["screenId"], _min: { day: true } }),
   ]);
   const cfgBySite = new Map(configs.map((c) => [c.siteId, c]));
   const sites = [...new Map(screenRows.map((s) => [s.siteId, { id: s.siteId, name: s.site.name }])).values()];
@@ -105,8 +106,10 @@ export async function loadPlayReport(rangeKey: string, siteId: number | null): P
     }),
   ];
 
+  const firstByScreen = Object.fromEntries(firsts.flatMap((f) => (f._min.day ? [[f.screenId, dayOf(f._min.day)]] : []))) as Record<number, string>;
+  const firstDays = Object.values(firstByScreen);
   return {
-    todayISO, nowISO: now.toISOString(), range, rangeKey, firstDay: first ? dayOf(first.day) : null,
+    todayISO, nowISO: now.toISOString(), range, rangeKey, firstDay: firstDays.length ? firstDays.reduce((a, b) => (a < b ? a : b)) : null, firstByScreen,
     sites, siteId, screens, media, stats,
     holidays: [...bh.config.holidays].filter((d) => d >= range.from && d <= range.to),
   };

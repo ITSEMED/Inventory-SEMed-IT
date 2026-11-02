@@ -6,6 +6,11 @@ import {
 } from "./play-report.pure";
 import type { MediaLite } from "./signage.pure";
 
+test("resolveRange: กำหนดเองได้ไม่เกิน 92 วัน เกินแล้วกลับค่าเริ่มต้น", () => {
+  assert.deepEqual(resolveRange("2026-08-01..2026-10-31", "2026-11-02"), { from: "2026-08-01", to: "2026-10-31" });
+  assert.notEqual(resolveRange("2026-07-31..2026-10-31", "2026-11-02").from, "2026-07-31");
+});
+
 const H = { open: "07:30", close: "16:00", days: [1, 2, 3, 4, 5, 6] }; // จ.–ส.
 const scr = (id: number, siteId = 1, o: ReportScreen["orientation"] = "land"): ReportScreen => ({ id, name: `จอ ${id}`, siteId, siteName: "รพ.", orientation: o, hours: H });
 const lite = (id: number, o: Partial<MediaLite> = {}): MediaLite => ({
@@ -157,4 +162,14 @@ test("screenReport: วันก่อนเริ่มเก็บข้อม
   assert.equal(r.pct, 1);
   assert.equal(r.status, "ok");
   assert.equal(r.expectedMinPerDay, 510); // หารเฉพาะวันที่มีข้อมูลแล้ว
+});
+
+test("screenReport: วันแรกที่มีข้อมูลแยกต่อจอ — จอใหม่ไม่ถูกนับว่าขาดช่วงก่อนเริ่มใช้", () => {
+  const range = { from: "2026-10-05", to: "2026-10-07" }; // จ.–พ.
+  const nowMs = Date.parse("2026-10-08T12:00:00+07:00");
+  const rows = screenReport({ stats: [], screens: [scr(1), scr(2)], range, holidays: [], nowMs, dataFrom: "2026-10-05", firstByScreen: { 1: "2026-10-05", 2: "2026-10-07" } });
+  const down = (r: (typeof rows)[number], d: string) => r.cells[d].includes("down");
+  assert.equal(down(rows[0], "2026-10-05"), true);
+  assert.equal(down(rows[1], "2026-10-05"), false);
+  assert.equal(down(rows[1], "2026-10-07"), true);
 });

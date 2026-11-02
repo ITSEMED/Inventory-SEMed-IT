@@ -5,7 +5,7 @@ import type { Manifest, ManifestItem } from "@/lib/signage/signage-server"; // t
 import { RtClient } from "@/lib/signage/rt-client";
 import { downloadBlob, openMediaStore, type MediaStore } from "@/lib/signage/tv-cache";
 import {
-  type BootLog, type PendingBatch, afterSend, segOnOpen, cachePaths, extraPlays, manifestSignature, nextBatch, tvSlideOffset, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
+  type BootLog, type PendingBatch, afterSend, segOnOpen, cachePaths, extraPlays, manifestSignature, nextBatch, nextBroadcastEdge, shouldRestartPlayback, tvSlideOffset, tvSlideScale, msUntilNextReload, pairExpired, recordFirstBeat, reloadDecision, shouldReload,
 } from "@/lib/signage/tv-player.pure";
 import { type PlayKind, type Tally, addPlay, addSpan, capSpan, trimTally } from "@/lib/signage/play-tally.pure";
 import { nextAfter, playableNow, thaiClock } from "@/lib/signage/schedule.pure";
@@ -133,6 +133,7 @@ export function TvPlayer() {
     let curIds = ""; // รายการที่เล่นได้ ณ ตอนเลือกชิ้นล่าสุด
     let curKind: ManifestItem["kind"] | null = null;
     let curBroadcast: number | null = null; // ประกาศด่วนที่กำลังแสดง (null = ไม่มี)
+    let edgeTimer: ReturnType<typeof setTimeout> | null = null;
     let clockOffset = 0; // เวลาเซิร์ฟเวอร์ − เวลาทีวี (จาก header Date ของ manifest) — กันนาฬิกาทีวีเพี้ยน
     let playGen = 0;
     let playTimer: ReturnType<typeof setTimeout> | null = null;
@@ -393,6 +394,9 @@ export function TvPlayer() {
         const assets = it.assets ?? {};
         void Promise.all(Object.entries(assets).map(([p, u]) => ensure(p, u).then((o) => [p, o] as const))).then((pairs) => {
           if (gen !== playGen || dead || !it.doc) return;
+          // โหลดรูปนานจนข้ามขอบช่วงเวลาฉาย → ชิ้นนี้อาจไม่ควรเล่นแล้ว (กฎเดียวกับคลิป/รูป)
+          const liveList = manifest ? playable(manifest) : [];
+          if (!liveList.some((x) => x.id === it.id)) { lastId = null; next(); return; }
           currentMediaId = it.id;
           openSeg("media", it.id);
           setStatus("");
@@ -528,11 +532,22 @@ export function TvPlayer() {
         }, wait);
       }
       const nextSig = sigOf(m);
-      if (nextSig !== sig || !m.items.length) {
+      if (shouldRestartPlayback(nextSig, sig, m.items.length, broadcastNow(m) !== null)) {
         sig = nextSig;
         lastId = null;
         next();
       }
+      armBroadcastEdge(m);
+    };
+
+    /** ประกาศเริ่ม/จบตรงเวลา ไม่ต้องรอจังหวะเช็ก 30 วิ */
+    const armBroadcastEdge = (m: Manifest) => {
+      if (edgeTimer) clearTimeout(edgeTimer);
+      edgeTimer = null;
+      const edge = nextBroadcastEdge(m.broadcasts ?? [], Date.now() + clockOffset);
+      if (edge === null) return;
+      const wait = edge - (Date.now() + clockOffset) + 200;
+      if (wait < MAX_TIMEOUT) edgeTimer = setTimeout(() => { scheduleTick(); if (manifest) armBroadcastEdge(manifest); }, Math.max(0, wait));
     };
 
     // ---------- เครือข่าย ----------
@@ -718,6 +733,7 @@ export function TvPlayer() {
       document.removeEventListener("visibilitychange", onVisibility);
       for (const t of timers) clearInterval(t);
       if (reloadTimer) clearTimeout(reloadTimer);
+      if (edgeTimer) clearTimeout(edgeTimer);
       if (playTimer) clearTimeout(playTimer);
       if (overrideTimer) clearTimeout(overrideTimer);
       rt?.close();

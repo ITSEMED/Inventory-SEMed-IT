@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  backoffMs, cachePaths, canAutoStart, extraPlays, msUntilNextReload, playlistSignature, recordFirstBeat, shouldReload, thaiDayKey,
+  backoffMs, cachePaths, canAutoStart, extraPlays, msUntilNextReload, nextBroadcastEdge, playlistSignature, recordFirstBeat, shouldReload, shouldRestartPlayback, thaiDayKey,
 } from "./tv-player.pure";
 
 test("extraPlays: รอบเพิ่มหลังรอบแรก · ไม่มีค่า/ผิด = 0 · เพดาน 10 รอบ", () => {
@@ -179,4 +179,21 @@ import { segOnOpen } from "./tv-player.pure";
 test("segOnOpen: แท็บซ่อนอยู่ → ไม่เปิดช่วงนับ จำไว้เปิดตอนกลับมา · แสดงอยู่ → เปิดช่วงทันที", () => {
   assert.deepEqual(segOnOpen(true, "media", 5, 1000), { seg: null, hiddenSeg: { kind: "media", ref: 5 } });
   assert.deepEqual(segOnOpen(false, "media", 5, 1000), { seg: { kind: "media", ref: 5, lastMs: 1000 }, hiddenSeg: null });
+});
+
+test("shouldRestartPlayback: ลายเซ็นเปลี่ยน = เริ่มใหม่ · จอว่างเริ่มใหม่เพื่อกลับจอพัก · ประกาศที่เล่นอยู่ไม่ถูกขัดเมื่อ manifest รีเฟรช", () => {
+  assert.equal(shouldRestartPlayback("a", "b", 1, false), true);
+  assert.equal(shouldRestartPlayback("a", "a", 1, false), false);
+  assert.equal(shouldRestartPlayback("a", "a", 0, false), true);
+  assert.equal(shouldRestartPlayback("a", "a", 0, true), false);
+});
+
+test("nextBroadcastEdge: เวลาเริ่ม/จบที่ใกล้ที่สุดหลังตอนนี้ · ไม่มี = null · ค่าเสียข้าม", () => {
+  const t = (s: string) => new Date(s).toISOString();
+  const now = Date.parse("2026-11-02T10:00:00+07:00");
+  const list = [{ startsAt: t("2026-11-02T09:00:00+07:00"), endsAt: t("2026-11-02T10:05:00+07:00") }, { startsAt: t("2026-11-02T10:02:00+07:00"), endsAt: null }];
+  assert.equal(nextBroadcastEdge(list, now), Date.parse("2026-11-02T10:02:00+07:00"));
+  assert.equal(nextBroadcastEdge([{ startsAt: t("2026-11-02T09:00:00+07:00"), endsAt: null }], now), null);
+  assert.equal(nextBroadcastEdge([], now), null);
+  assert.equal(nextBroadcastEdge([{ startsAt: "เสีย", endsAt: null }], now), null);
 });

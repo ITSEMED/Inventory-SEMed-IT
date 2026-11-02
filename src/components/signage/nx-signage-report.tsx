@@ -9,6 +9,7 @@ import type { PlayReportData } from "@/lib/signage/play-report-load";
 import {
   type CellKind, type MediaRow, type ScreenRow, type Status,
   listDays, mediaReport, screenReport,
+  MAX_CUSTOM_DAYS,
 } from "@/lib/signage/play-report.pure";
 import {
   MEDIA_STATUS, SCREEN_STATUS, dayLabel, durLabel, fullDayLabel, gapText, hours1, mediaPill, nf, rangeLabel, screenPill, weekdayLabel,
@@ -79,10 +80,11 @@ export function NxSignageReport({ data, initial, preparedBy }: {
   const [custom, setCustom] = useState<{ from: string; to: string }>(data.range);
   const [busy, setBusy] = useState<string | null>(null);
   const customOn = !RANGES.some(([k]) => k === data.rangeKey);
+  const customDays = Math.round((Date.parse(custom.to) - Date.parse(custom.from)) / 86_400_000) + 1 || 0;
 
   const nowMs = Date.parse(data.nowISO);
   const mediaRows = useMemo(() => mediaReport({ stats: data.stats, media: data.media, screens: data.screens, range: data.range, dataFrom: data.firstDay }), [data]);
-  const screenRows = useMemo(() => screenReport({ stats: data.stats, screens: data.screens, range: data.range, holidays: data.holidays, nowMs, dataFrom: data.firstDay }), [data, nowMs]);
+  const screenRows = useMemo(() => screenReport({ stats: data.stats, screens: data.screens, range: data.range, holidays: data.holidays, nowMs, dataFrom: data.firstDay, firstByScreen: data.firstByScreen }), [data, nowMs]);
   const mediaName = useMemo(() => new Map(mediaRows.map((m) => [m.key, m.name])), [mediaRows]);
   const screenName = useMemo(() => new Map(data.screens.map((s) => [s.id, s.name])), [data.screens]);
 
@@ -170,7 +172,8 @@ export function NxSignageReport({ data, initial, preparedBy }: {
           <form className="nxsrp-custom" onSubmit={(e) => { e.preventDefault(); go({ range: `${custom.from}..${custom.to}` }); }}>
             <label><span>ตั้งแต่</span><input type="date" value={custom.from} max={data.todayISO} onChange={(e) => setCustom({ ...custom, from: e.target.value })} /></label>
             <label><span>ถึง</span><input type="date" value={custom.to} max={data.todayISO} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></label>
-            <button type="submit" className="nx-chip">ใช้ช่วงนี้</button>
+            <button type="submit" className="nx-chip" disabled={customDays < 1 || customDays > MAX_CUSTOM_DAYS}>ใช้ช่วงนี้</button>
+            {customDays > MAX_CUSTOM_DAYS && <span role="alert" className="nxsrp-limit">เลือกได้ไม่เกิน {MAX_CUSTOM_DAYS} วัน (ตอนนี้ {customDays} วัน)</span>}
           </form>
         )}
         <div className="nxsn-strip nxsrp-tiles" role="group" aria-label="สรุป — กดเพื่อกรอง">

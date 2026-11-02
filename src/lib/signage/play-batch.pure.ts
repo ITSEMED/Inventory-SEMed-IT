@@ -1,6 +1,7 @@
 // ตรวจชุดยอดการเล่นที่ทีวีส่งมา (POST /api/signage/plays) — pure
 // สเปก: docs/superpowers/specs/2026-10-28-signage-play-report-design.md ข้อ 2
-// 400 = รูปแบบผิด · 422 = รูปแบบถูกแต่ค่าเป็นไปไม่ได้ (วันนอกช่วง / วินาทีต่อชั่วโมงเกิน) — ทั้งสองแบบหน้าเล่นทิ้งชุดนั้น ไม่ส่งซ้ำ
+// แถวเก่าเกินช่วงที่รับ = ข้ามเฉพาะแถวนั้น (ทีวีออฟไลน์นาน ถ้าปฏิเสธทั้งชุดจะเสียยอดวันที่ยังรับได้)
+// 400 = รูปแบบผิด · 422 = รูปแบบถูกแต่ค่าเป็นไปไม่ได้ (วันอนาคต / วินาทีต่อชั่วโมงเกิน) — ทั้งสองแบบหน้าเล่นทิ้งชุดนั้น ไม่ส่งซ้ำ
 import { type PlayKind, type PlayRow, thHourParts } from "./play-tally.pure";
 
 export const PLAY_BATCH_MAX_ROWS = 2000;
@@ -41,7 +42,8 @@ export function validatePlayBatch(body: unknown, nowMs: number): Result {
       return { ok: false, status: 400, error: "value" };
     }
     if ((kind === "guest" || kind === "idle") && r.ref !== 0) return { ok: false, status: 400, error: "ref" };
-    if (r.day > maxDay || r.day < minDay) return { ok: false, status: 422, error: "day-range" };
+    if (r.day > maxDay) return { ok: false, status: 422, error: "day-range" };
+    if (r.day < minDay) continue;
     const key = `${r.day}|${r.hour}|${kind}|${r.ref}`;
     const cur = merged.get(key);
     if (cur) { cur.plays += r.plays; cur.sec += r.sec; }

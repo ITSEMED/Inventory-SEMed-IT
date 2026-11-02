@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
   try {
     await prisma.$transaction(async (tx) => {
       await tx.signagePlayBatch.create({ data: { screenId: screen.id, batchId: v.batchId } });
+      if (rows.length === 0) return; // ทุกแถวเก่าเกินช่วง: รับชุดไว้ ทีวีจะได้เลิกส่งซ้ำ
       await tx.$executeRaw`
         INSERT INTO signage_play_stats (day, hour, screen_id, kind, ref_id, plays, seconds, updated_at)
         SELECT d, h, ${screen.id}, k, r, p, s, now()

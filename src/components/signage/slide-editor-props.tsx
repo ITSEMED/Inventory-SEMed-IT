@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ImageFx, type ImageLayer, type LayerAnim, type LedLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideLayer, type TextLayer, ENTER_ANIMS, EXIT_ANIMS, MAX_LED_TEXT, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
+import { type ImageFx, type ImageLayer, type LayerAnim, type LedLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideLayer, type TextLayer, ENTER_ANIMS, EXIT_ANIMS, MAX_LED_TEXT, fontWeights, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
 import { TEMPLATES } from "@/lib/signage/slide-templates.pure";
 import { type Hsv, hexToHsv, hsvToHex, parseNumInput } from "@/lib/signage/slide-edit.pure";
 import { fontFamily } from "@/lib/signage/slide-render.pure";
@@ -350,7 +350,7 @@ export function PropsPanel({
         <Num label="ขนาด" unit="px" value={t.size} min={12} max={400} onLive={(v) => pt((l) => ({ ...l, size: v }), true)} onCommit={commit} />
         <div className="nxsle-f"><span>น้ำหนัก</span>
           <select className="nxsle-inp" aria-label="น้ำหนักตัวอักษร" value={t.weight} onChange={(e) => pt((l) => ({ ...l, weight: Number(e.target.value) }))}>
-            {WEIGHTS.map(([v, n]) => <option key={v} value={v}>{v} · {n}</option>)}
+            {WEIGHTS.filter(([v]) => v === t.weight || fontWeights(t.font).includes(v)).map(([v, n]) => <option key={v} value={v}>{v} · {n}</option>)}
           </select>
         </div>
         <div className="nxsle-f"><span>รูปแบบ</span>

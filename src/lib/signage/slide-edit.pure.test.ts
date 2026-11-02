@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
+import { TEMPLATE_KEYS, fontWeights, parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
 import { templateDoc } from "./slide-templates.pure";
 import { HIST_MAX, alignToCanvas, copyLayout, eraseInk, extendInk, newDrawLayer, newShapeLayer, histInit, histPush, histRedo, histUndo, layoutTargetNote, moveLayer, placeLayer, resizeBox, snapMove } from "./slide-edit.pure";
 
@@ -145,4 +145,12 @@ test("ลายเส้นพิกัดผิดหรือจำนวน�
   const d = templateDoc("notice"), ink = newDrawLayer(90);
   ink.ink.port = [{ c: "#ff0000", w: 10, pts: [1, 2, 3] }];
   assert.match(validateSlideDoc({ ...d, layers: [...d.layers, ink] })!, /ลายเส้น/);
+});
+
+test("เอกสารทุกแบบเริ่มต้นใช้น้ำหนักตัวอักษรที่ฟอนต์นั้นมีจริง", () => {
+  for (const k of TEMPLATE_KEYS) for (const l of templateDoc(k).layers) {
+    if (l.type === "text") assert.ok(fontWeights(l.font).includes(l.weight), `${k}/${l.name}`);
+  }
+  assert.deepEqual(fontWeights("Kanit"), [400, 500, 600, 700, 800]);
+  assert.ok(fontWeights("Noto Sans Thai").includes(900));
 });

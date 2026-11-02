@@ -85,6 +85,20 @@ export function manifestSignature(items: SigItem[], overrideUrl: string | null, 
   return `${active ? `B:${active.id}:${playlistSignature([active.content])}|` : ""}${overrideUrl ? `O:${overrideUrl}|` : ""}${playlistSignature(items)}`;
 }
 
+/** ต้องเริ่มเล่นใหม่ไหมเมื่อได้ manifest ใหม่ — จอว่างเริ่มใหม่เพื่อกลับจอพัก แต่ห้ามขัดประกาศที่เล่นอยู่ (manifest เปลี่ยน etag ทุก 30 นาที) */
+export function shouldRestartPlayback(nextSig: string, sig: string, itemCount: number, broadcasting: boolean): boolean {
+  return nextSig !== sig || (itemCount === 0 && !broadcasting);
+}
+
+/** เวลาเริ่ม/จบของประกาศที่ใกล้ที่สุดหลังตอนนี้ (ms) — ตั้งเวลาให้จอเปลี่ยนตรงวินาที ไม่ต้องรอรอบเช็ก 30 วิ */
+export function nextBroadcastEdge(list: { startsAt: string; endsAt: string | null }[], nowMs: number): number | null {
+  let best: number | null = null;
+  for (const b of list) for (const t of [Date.parse(b.startsAt), b.endsAt === null ? NaN : Date.parse(b.endsAt)]) {
+    if (t > nowMs && (best === null || t < best)) best = t;
+  }
+  return best;
+}
+
 /** สเกลของผืนสไลด์บนทีวี จากขนาดหน้าต่าง (จอตั้งหมุน 90° ด้วย CSS → กว้าง/สูงสลับ) — ไม่พึ่ง ResizeObserver (WebView เก่า) */
 export function tvSlideScale(orientation: "land" | "port_right" | "port_left", innerW: number, innerH: number): number {
   const land = orientation === "land";
