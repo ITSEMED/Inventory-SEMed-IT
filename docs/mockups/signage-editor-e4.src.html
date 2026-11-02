@@ -1,0 +1,481 @@
+<title>จอประชาสัมพันธ์ — ตัวแก้ไขสไลด์ E4</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600;700;800;900&family=Noto+Serif+Thai:wght@400;600;700;800&family=Sarabun:wght@400;600;700;800&family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;600;700;800&family=Mitr:wght@400;500;600;700&display=swap">
+<style>
+/* mockup E4 (2569-11-02) ต่อยอดตัวแก้ไขจริง slide-editor.tsx (แบบเดิมผู้ใช้อนุมัติแล้ว: docs/mockups/signage-editor.src.html)
+   สไลด์ในภาพเป็นข้อมูลสมมติ · ชื่อจอ "จอทดสอบ TCL" แนวนอน = จอจริงในระบบ (อ่าน signage_screens 2569-11-02) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: monospace; }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; overflow: hidden; }
+/*__NX_THEME__*/
+[hidden] { display: none !important; }
+.nasx.ed { height: 100dvh; padding: 0; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); overflow: hidden; background: var(--nx-bg); }
+.nasx .ib { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.nasx .ib:hover:not(:disabled):not([aria-pressed="true"]) { background: rgb(var(--nx-w) / .08); }
+.nasx .ib[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nasx .go { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font: inherit; font-weight: 500; font-size: 14.5px; border: 0; cursor: pointer; }
+
+/* แถบบน + แถบชุดงาน + แถบบอกจอ */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--nx-line); background: var(--nx-surface); }
+.nasx .top h1 { margin: 0 auto 0 4px; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.grp { display: flex; gap: 6px; align-items: center; }
+.sets { display: flex; gap: 6px; padding: 8px 14px; overflow-x: auto; border-bottom: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .02); align-items: center; }
+.sets > span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; margin-right: 4px; }
+.nasx .setb { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.nasx .setb[aria-pressed="true"] { border-color: var(--nx-text); color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--nx-text); }
+.where { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 8px 16px; font-size: 13.5px; color: var(--nx-soft); border-bottom: 1px solid var(--nx-line); }
+.where b { font-weight: 500; color: var(--nx-text); }
+.where.warn { background: color-mix(in srgb, var(--nx-warn, #e0902a) 12%, transparent); color: var(--nx-text); }
+.where i { font-style: normal; width: 22px; height: 14px; border: 1.5px solid currentColor; border-radius: 3px; display: inline-block; }
+.where i.p { width: 12px; height: 20px; }
+
+/* โครงสามคอลัมน์ */
+.body { display: grid; grid-template-columns: 276px minmax(0, 1fr) 340px; min-height: 0; }
+.left, .right { overflow: auto; background: var(--nx-surface); min-height: 0; }
+.left { border-right: 1px solid var(--nx-line); padding: 12px; display: grid; align-content: start; gap: 14px; }
+.right { border-left: 1px solid var(--nx-line); }
+.nasx .h { font-size: 13px; font-weight: 500; color: var(--nx-muted); margin: 0 0 6px; }
+.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.nasx .tool { min-height: 60px; padding: 6px 2px; border-radius: 12px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 13px; display: grid; justify-items: center; align-content: center; gap: 2px; cursor: pointer; }
+.nasx .tool b { font-size: 19px; font-weight: 400; line-height: 1.1; }
+.nasx .tool:hover:not([aria-pressed="true"]) { background: rgb(var(--nx-w) / .08); }
+.nasx .tool[aria-pressed="true"] { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+.shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.nasx .shapes button { min-height: 44px; border-radius: 10px; border: 1px solid var(--nx-line); background: none; color: var(--nx-text); font-size: 18px; padding: 0; cursor: pointer; }
+
+/* ชั้น: ลากสลับได้ทั้งแถว · ชื่อยาวตัดสองบรรทัด · ลบเป็นสีแดง */
+.lys { display: grid; gap: 4px; }
+.ly { display: grid; grid-template-columns: 28px 40px minmax(0, 1fr) 40px 40px; align-items: center; border-radius: 10px; border: 1px solid transparent; touch-action: none; }
+.ly.on { border-color: #3b82f6; background: rgb(59 130 246 / .1); }
+.ly.drag { opacity: .35; }
+.ly.over { box-shadow: 0 -2px 0 #3b82f6; }
+.ly .gr { cursor: grab; text-align: center; color: var(--nx-muted); font-size: 16px; user-select: none; }
+.nasx .ly button { min-height: 44px; border: 0; background: none; color: var(--nx-soft); font: inherit; font-size: 14px; cursor: pointer; padding: 0; }
+.nasx .ly .nm { text-align: left; color: var(--nx-text); padding: 4px; font-size: 13.5px; min-width: 0; }
+.ly .nm span { line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.nasx .ly .del { color: var(--nx-crit, #e5484d); font-size: 16px; }
+.nasx .ly .del:hover { background: color-mix(in srgb, var(--nx-crit, #e5484d) 15%, transparent); border-radius: 8px; }
+.ly.hid .nm { opacity: .45; }
+
+/* ผืนงาน */
+.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; background: repeating-conic-gradient(rgb(var(--nx-w) / .05) 0 25%, transparent 0 50%) 0 0 / 22px 22px; }
+.stage.pen { cursor: crosshair; }
+.doc { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / .2), 0 20px 60px rgb(0 0 0 / .35); background: linear-gradient(160deg, #fdfdf8, #d9e4c9); }
+.lay { position: absolute; box-sizing: border-box; cursor: move; }
+.lay .bx { position: absolute; inset: 0; }
+.lay .tx { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 24px; box-sizing: border-box; white-space: pre-wrap; line-height: 1.25; outline: none; }
+.lay .tx[contenteditable="true"] { cursor: text; outline: 4px dashed #3b82f6; outline-offset: -4px; }
+.lay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lay .ph { position: absolute; inset: 0; overflow: hidden; }
+.lay .ph i { position: absolute; inset: 0; background: linear-gradient(150deg, #5fa8d3 0 42%, #cfe8c8 42% 58%, #4f8f46 58%); }
+.lay .ph i::after { content: ""; position: absolute; left: 62%; top: 12%; width: 16%; aspect-ratio: 1; border-radius: 50%; background: #ffe48a; }
+.sel { position: absolute; pointer-events: none; outline: calc(2px / var(--s)) solid #3b82f6; z-index: 20; }
+.sel .g { position: absolute; width: calc(14px / var(--s)); height: calc(14px / var(--s)); background: #fff; border: calc(2px / var(--s)) solid #3b82f6; border-radius: calc(3px / var(--s)); pointer-events: auto; box-sizing: border-box; translate: -50% -50%; }
+.sel .g.n { left: 50%; top: 0; cursor: ns-resize; } .sel .g.s { left: 50%; top: 100%; cursor: ns-resize; }
+.sel .g.e { left: 100%; top: 50%; cursor: ew-resize; } .sel .g.w { left: 0; top: 50%; cursor: ew-resize; }
+.sel .g.nw { left: 0; top: 0; cursor: nwse-resize; } .sel .g.se { left: 100%; top: 100%; cursor: nwse-resize; }
+.sel .g.ne { left: 100%; top: 0; cursor: nesw-resize; } .sel .g.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.play { position: absolute; left: 12px; bottom: 12px; z-index: 5; }
+.hint { position: absolute; right: 12px; bottom: 12px; font-size: 13px; color: var(--nx-muted); background: var(--nx-surface); border: 1px solid var(--nx-line); padding: 8px 12px; border-radius: 12px; z-index: 5; max-width: 340px; line-height: 1.5; }
+
+/* แผงขวา */
+.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--nx-line); position: sticky; top: 0; background: var(--nx-surface); z-index: 3; }
+.nasx .tabs button { min-height: 48px; border: 0; background: none; color: var(--nx-muted); font: inherit; font-size: 14px; cursor: pointer; box-shadow: inset 0 -2px 0 transparent; }
+.nasx .tabs button[aria-selected="true"] { color: var(--nx-text); box-shadow: inset 0 -2px 0 var(--nx-text); }
+.pp { border-bottom: 1px solid var(--nx-line); padding: 12px 16px 16px; display: grid; gap: 10px; }
+.nasx .pp h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-text); }
+.f { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13.5px; color: var(--nx-soft); }
+.num { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+.ed input[type="range"] { width: 100%; min-height: 44px; accent-color: #3b82f6; margin: 0; }
+.nasx .inp { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14px; width: 100%; box-sizing: border-box; min-width: 0; }
+.nasx textarea.inp { min-height: 72px; padding: 10px; resize: vertical; line-height: 1.5; }
+.ed input[type="color"] { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--nx-line-hi); background: none; padding: 3px; box-sizing: border-box; cursor: pointer; }
+.tgl { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.nasx button.sw { position: relative; width: 56px; height: 44px; border: 0; background: none; flex: none; cursor: pointer; padding: 0; }
+.nasx button.sw::before { content: ""; position: absolute; left: 2px; top: 7px; width: 52px; height: 30px; border-radius: 99px; background: rgb(var(--nx-w) / .18); }
+.nasx button.sw::after { content: ""; position: absolute; top: 10px; left: 5px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+.nasx button.sw[aria-checked="true"]::before { background: #3b82f6; }
+.nasx button.sw[aria-checked="true"]::after { transform: translateX(22px); }
+.tb { display: flex; flex-wrap: wrap; gap: 4px; }
+.nasx .tb button { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nasx .tb button[aria-pressed="true"] { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+.nasx .note { margin: 0; font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nasx .ib.danger { color: var(--nx-crit, #e5484d); border-color: color-mix(in srgb, var(--nx-crit, #e5484d) 55%, transparent); }
+.nasx .ib.danger:hover { background: color-mix(in srgb, var(--nx-crit, #e5484d) 14%, transparent) !important; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+@keyframes a-fade { from { opacity: 0; } }
+@keyframes a-up { from { opacity: 0; translate: 0 120px; } }
+@keyframes a-left { from { opacity: 0; translate: 200px 0; } }
+@keyframes a-zoom { from { opacity: 0; scale: .5; } }
+@keyframes a-pop { 0% { opacity: 0; scale: .3; } 70% { opacity: 1; scale: 1.1; } 100% { scale: 1; } }
+@keyframes x-fade { to { opacity: 0; } }
+@keyframes x-down { to { opacity: 0; translate: 0 120px; } }
+@keyframes x-zoom { to { opacity: 0; scale: .5; } }
+@keyframes mq { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+
+@media (max-width: 1180px) { .body { grid-template-columns: 240px minmax(0, 1fr) 300px; } .hint { display: none; } }
+@media (max-width: 900px) {
+  .nasx.ed { display: block; overflow: auto; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 44dvh auto auto; }
+  .stage { order: -1; position: sticky; top: 0; z-index: 4; }
+  .left { border-right: 0; border-bottom: 1px solid var(--nx-line); } .right { border-left: 0; }
+  .tabs { position: static; }
+}
+</style>
+
+<div class="nasx ed" id="root">
+  <div class="top">
+    <h1>แต่งสไลด์ · ตัวอย่าง E4 (ข้อมูลสมมติ)</h1>
+    <div class="grp" role="group" aria-label="แนวจอ">
+      <button class="ib" data-ori="land" aria-pressed="true">▭ จอนอน</button>
+      <button class="ib" data-ori="port" aria-pressed="false">▯ จอตั้ง</button>
+    </div>
+    <button class="ib" id="th" type="button">สลับโหมดสี</button>
+    <button class="go" type="button">เสร็จ</button>
+  </div>
+  <div class="sets" role="group" aria-label="ดูทีละชุดงาน">
+    <span>ดูทีละชุด</span>
+    <button class="setb" data-set="1" aria-pressed="true">1 ชั้น + พิมพ์บนภาพ</button>
+    <button class="setb" data-set="2" aria-pressed="false">2 กล่อง รูป เงา 3 มิติ</button>
+    <button class="setb" data-set="3" aria-pressed="false">3 รูปทรง ปากกา ยางลบ</button>
+    <button class="setb" data-set="4" aria-pressed="false">4 การเคลื่อนไหว + ป้าย LED</button>
+  </div>
+  <div class="where" id="where"></div>
+  <div class="body">
+    <aside class="left" aria-label="เครื่องมือและชั้น">
+      <div>
+        <p class="h">เครื่องมือ</p>
+        <div class="tools" role="group" aria-label="เครื่องมือ">
+          <button class="tool" data-tool="move" aria-pressed="true"><b>↖</b>เลือก</button>
+          <button class="tool" data-tool="pen" aria-pressed="false"><b>✎</b>ปากกา</button>
+          <button class="tool" data-tool="erase" aria-pressed="false"><b>⌫</b>ยางลบ</button>
+          <button class="tool" data-add="text" aria-pressed="false"><b>T</b>ข้อความ</button>
+          <button class="tool" data-add="image" aria-pressed="false"><b>▣</b>รูป</button>
+          <button class="tool" data-add="led" aria-pressed="false"><b>⠿</b>ป้าย LED</button>
+        </div>
+        <div class="shapes" role="group" aria-label="เพิ่มรูปทรง">
+          <button data-shape="rect" aria-label="เพิ่มสี่เหลี่ยม">▭</button>
+          <button data-shape="circle" aria-label="เพิ่มวงกลม">◯</button>
+          <button data-shape="tri" aria-label="เพิ่มสามเหลี่ยม">△</button>
+          <button data-shape="star" aria-label="เพิ่มดาว">☆</button>
+          <button data-shape="line" aria-label="เพิ่มเส้นตรง">╱</button>
+          <button data-shape="arrow" aria-label="เพิ่มลูกศร">→</button>
+        </div>
+      </div>
+      <div>
+        <p class="h">ชั้น · ลากแถวเพื่อสลับลำดับ (บนสุดอยู่บน)</p>
+        <div class="lys" id="lys"></div>
+      </div>
+    </aside>
+    <div class="stage" id="stage">
+      <div class="doc" id="doc"></div>
+      <button class="ib play" id="play" type="button">▶ เล่นตัวอย่างสไลด์</button>
+      <div class="hint" id="hint"></div>
+    </div>
+    <aside class="right" aria-label="คุณสมบัติ">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="style" aria-selected="true">หน้าตา</button>
+        <button role="tab" data-tab="motion" aria-selected="false">การเคลื่อนไหว</button>
+      </div>
+      <div id="props"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const FONTS = ["Noto Sans Thai", "Noto Serif Thai", "Sarabun", "Kanit", "Prompt", "Mitr"];
+const REF = { land: [1920, 1080], port: [1080, 1920] };
+const ENTER = [["none", "ไม่มี"], ["a-fade", "ค่อย ๆ ปรากฏ"], ["a-up", "ลอยขึ้น"], ["a-left", "เลื่อนจากขวา"], ["a-zoom", "ขยายเข้า"], ["a-pop", "เด้ง"]];
+const EXIT = [["none", "ไม่มี"], ["x-fade", "ค่อย ๆ จาง"], ["x-down", "เลื่อนลง"], ["x-zoom", "ย่อหาย"]];
+const base = { hidden: false, enter: "none", exit: "none", delay: 0, dur: 0.8 };
+const mk = (o) => ({ ...base, font: "Kanit", shadow: false, d3: 0, d3c: "#1d3a6b", bw: 0, bc: "#ffffff", radius: 0, alpha: 100, ...o });
+let id = 1;
+let layers = [
+  mk({ id: id++, type: "image", name: "รูปอาคารโรงพยาบาลซีเมดลีฟวิ่งแคร์ (รูปสมมติ) ชื่อชั้นยาวแสดงครบสองบรรทัด", land: [1240, 150, 540, 400], port: [140, 1180, 800, 560], radius: 28, bw: 8, shadow: true, zoom: 100, ox: 50, oy: 50 }),
+  mk({ id: id++, type: "shape", shape: "star", name: "ดาว", land: [120, 760, 200, 200], port: [80, 80, 180, 180], fill: "#e2b84a" }),
+  mk({ id: id++, type: "text", name: "หัวข้อ", text: "ยินดีต้อนรับ", size: 150, color: "#ffffff", weight: 800, land: [110, 170, 1060, 330], port: [90, 300, 900, 300], boxOn: true, bg: "#2f7d4a", alpha: 100, radius: 40, bw: 6, bc: "#e2b84a", shadow: true, d3: 12, d3c: "#1c4f2e", enter: "a-pop" }),
+  mk({ id: id++, type: "text", name: "ข้อความรอง", text: "คลิกตัวอักษรบนภาพแล้วพิมพ์ได้เลย", size: 56, color: "#2f4a1e", weight: 500, land: [110, 560, 1060, 110], port: [90, 680, 900, 200], boxOn: false, bg: "#ffffff", alpha: 80, enter: "a-up", delay: .3 }),
+];
+let ori = "land", sel = 3, tool = "move", tab = "style", penW = 10, penC = "#b3121b", eraseW = 40, s = .5, drawLayer = null, playing = false;
+const $ = (q) => document.querySelector(q);
+const L = (i = sel) => layers.find((x) => x.id === i);
+const hex2 = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16} ${(n >> 8) & 255} ${n & 255} / ${a / 100})`; };
+const stack = (n, c) => Array.from({ length: n }, (_, i) => `${i + 1}px ${i + 1}px 0 ${c}`).join(",");
+
+function shapeSvg(l) {
+  const f = l.fill, st = l.bw ? `stroke="${l.bc}" stroke-width="${l.bw}"` : "", W = l[ori][2], H = l[ori][3];
+  const p = { rect: `<rect x="0" y="0" width="${W}" height="${H}" rx="${l.radius}" fill="${f}" ${st}/>`,
+    circle: `<ellipse cx="${W / 2}" cy="${H / 2}" rx="${W / 2}" ry="${H / 2}" fill="${f}" ${st}/>`,
+    tri: `<polygon points="${W / 2},0 ${W},${H} 0,${H}" fill="${f}" ${st}/>`,
+    star: `<polygon points="${[...Array(10)].map((_, i) => { const r = i % 2 ? .4 : 1, t = -Math.PI / 2 + i * Math.PI / 5; return `${W / 2 + (W / 2) * r * Math.cos(t)},${H / 2 + (H / 2) * r * Math.sin(t)}`; }).join(" ")}" fill="${f}" ${st}/>`,
+    line: `<line x1="0" y1="${H}" x2="${W}" y2="0" stroke="${f}" stroke-width="${Math.max(6, l.bw || 12)}"/>`,
+    arrow: `<polygon points="0,${H * .35} ${W * .65},${H * .35} ${W * .65},0 ${W},${H / 2} ${W * .65},${H} ${W * .65},${H * .65} 0,${H * .65}" fill="${f}" ${st}/>` };
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${p[l.shape]}</svg>`;
+}
+
+/* ป้าย LED: วาดข้อความลงผืนความละเอียดต่ำ แล้ววาดเม็ดกลมต่อจุด · เลื่อนทีละเม็ดแบบป้ายจริง (เบากว่าเลื่อนทีละพิกเซล) */
+function drawLed(cv, l, off = 0) {
+  const W = l[ori][2], H = l[ori][3], d = l.dot, cols = Math.floor(W / d), rows = Math.floor(H / d);
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"); c.fillStyle = "#0a0505"; c.fillRect(0, 0, W, H);
+  const t = document.createElement("canvas"), lines = l.text.split("\n"), lh = Math.floor(rows / lines.length);
+  t.width = cols * 4; t.height = rows;
+  const x = t.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.textBaseline = "middle"; x.font = `700 ${Math.floor(lh * .78)}px "${l.font}"`;
+  l.tw = Math.max(...lines.map((tx) => x.measureText(tx).width));
+  lines.forEach((tx, i) => x.fillText(tx, l.scroll ? cols - off : Math.max(0, (cols - x.measureText(tx).width) / 2), lh * i + lh / 2));
+  const px = x.getImageData(0, 0, cols, rows).data;
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const on = px[(r * cols + q) * 4 + 3] > 110;
+    c.fillStyle = on ? l.led : "#2a1414"; c.beginPath(); c.arc(q * d + d / 2, r * d + d / 2, d * .4, 0, 7); c.fill();
+  }
+}
+
+function paint() {
+  const [RW, RH] = REF[ori], doc = $("#doc"), st = $("#stage");
+  s = Math.min((st.clientWidth - 48) / RW, (st.clientHeight - 48) / RH);
+  doc.style.cssText = `width:${RW}px;height:${RH}px;transform:translate(${(st.clientWidth - RW * s) / 2}px,${(st.clientHeight - RH * s) / 2}px) scale(${s});--s:${s}`;
+  doc.innerHTML = "";
+  for (const l of layers) {
+    if (l.hidden) continue;
+    const [x, y, w, h] = l[ori], el = document.createElement("div");
+    el.className = "lay"; el.dataset.id = l.id;
+    el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+    if (l.type === "text") {
+      const bx = document.createElement("div"); bx.className = "bx";
+      if (l.boxOn) bx.style.cssText = `background:${hex2(l.bg, l.alpha)};border-radius:${l.radius}px;${l.bw ? `border:${l.bw}px solid ${l.bc};` : ""}box-shadow:${[l.d3 ? stack(l.d3, l.d3c) : "", l.shadow ? "0 18px 40px rgb(0 0 0 / .35)" : ""].filter(Boolean).join(",") || "none"}`;
+      const t = document.createElement("div"); t.className = "tx"; t.textContent = l.text;
+      t.style.cssText = `font-size:${l.size}px;font-weight:${l.weight};color:${l.color};font-family:'${l.font}';text-shadow:${[!l.boxOn && l.d3 ? stack(l.d3, l.d3c) : "", !l.boxOn && l.shadow ? "0 8px 18px rgb(0 0 0 / .4)" : ""].filter(Boolean).join(",") || "none"};`;
+      if (l.marquee) { t.style.whiteSpace = "nowrap"; t.style.justifyContent = "flex-start"; t.style.width = "max-content"; t.style.animation = `mq ${l.mqs}s linear infinite`; el.style.overflow = "hidden"; }
+      el.append(bx, t);
+    } else if (l.type === "image") {
+      const p = document.createElement("div"); p.className = "ph"; p.style.cssText = `border-radius:${l.radius}px;opacity:${l.alpha / 100};${l.bw ? `border:${l.bw}px solid ${l.bc};` : ""}${l.shadow ? "box-shadow:0 18px 40px rgb(0 0 0 / .35);" : ""}`;
+      p.innerHTML = `<i style="transform-origin:${l.ox}% ${l.oy}%;transform:scale(${l.zoom / 100})"></i>`; el.append(p);
+    } else if (l.type === "shape") {
+      el.innerHTML = shapeSvg(l); el.style.filter = [l.d3 ? `drop-shadow(${l.d3}px ${l.d3}px 0 ${l.d3c})` : "", l.shadow ? "drop-shadow(0 14px 18px rgb(0 0 0 / .35))" : ""].filter(Boolean).join(" ") || "none"; el.style.opacity = l.alpha / 100;
+    } else if (l.type === "draw") { el.append(l.cvs[ori]); el.style.pointerEvents = tool === "move" ? "" : "none"; }
+    else if (l.type === "led") { const cv = document.createElement("canvas"); el.append(cv); drawLed(cv, l, l.off || 0); l.view = cv; }
+    doc.append(el);
+  }
+  const l = L();
+  if (l && !l.hidden && tool === "move") {
+    const [x, y, w, h] = l[ori], b = document.createElement("div"); b.className = "sel"; b.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    b.innerHTML = ["n", "s", "e", "w", "nw", "ne", "sw", "se"].map((k) => `<span class="g ${k}" data-h="${k}"></span>`).join(""); doc.append(b);
+  }
+  lyrs(); where();
+}
+
+function lyrs() {
+  const r = $("#lys"); r.innerHTML = "";
+  [...layers].reverse().forEach((l) => {
+    const d = document.createElement("div"); d.className = `ly${l.id === sel ? " on" : ""}${l.hidden ? " hid" : ""}`; d.dataset.ly = l.id;
+    const ic = { text: "T", image: "▣", shape: "◇", draw: "✎", led: "⠿" }[l.type];
+    d.innerHTML = `<span class="gr" aria-hidden="true">⋮⋮</span><button aria-label="${l.hidden ? "แสดง" : "ซ่อน"} ${l.name}">${l.hidden ? "◌" : "◉"}</button><button class="nm" title="${l.name}"><span>${ic}  ${l.name}</span></button><button aria-label="ล็อก ${l.name}"><span style="opacity:.3">🔒</span></button><button class="del" aria-label="ลบชั้น ${l.name}" title="ลบชั้น">✕</button>`;
+    const [v, n, , x] = d.querySelectorAll("button");
+    v.onclick = () => { l.hidden = !l.hidden; paint(); };
+    n.onclick = () => pick(l.id);
+    x.onclick = () => del(l.id);
+    d.querySelector(".gr").onpointerdown = (e) => reorder(e, l.id);
+    r.append(d);
+  });
+}
+function reorder(e, id0) {
+  e.preventDefault();
+  const row = e.target.closest(".ly"); row.classList.add("drag");
+  let tgt = null;
+  const mv = (ev) => {
+    document.querySelectorAll(".ly.over").forEach((x) => x.classList.remove("over"));
+    tgt = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.(".ly") ?? null;
+    if (tgt && tgt !== row) tgt.classList.add("over");
+  };
+  const up = () => {
+    removeEventListener("pointermove", mv); removeEventListener("pointerup", up);
+    row.classList.remove("drag");
+    if (tgt && tgt !== row) {
+      const a = layers.findIndex((x) => x.id === id0), it = layers.splice(a, 1)[0];
+      layers.splice(layers.findIndex((x) => x.id === Number(tgt.dataset.ly)) + 1, 0, it);
+    }
+    paint();
+  };
+  addEventListener("pointermove", mv); addEventListener("pointerup", up);
+}
+function del(i) { layers = layers.filter((x) => x.id !== i); if (L(i)?.type === "draw") drawLayer = null; if (sel === i) sel = null; if (!layers.some((x) => x.type === "draw")) drawLayer = null; paint(); props(); }
+function pick(i) { sel = i; paint(); props(); }
+
+function where() {
+  const w = $("#where");
+  if (ori === "land") { w.className = "where"; w.innerHTML = `<i></i><span>แบบจอนอนนี้จะขึ้นบน <b>1 จอแนวนอน</b>: จอทดสอบ TCL</span>`; }
+  else { w.className = "where warn"; w.innerHTML = `<i class="p"></i><span><b>ยังไม่มีจอแนวตั้งในปลายทาง</b> — แบบนี้จะยังไม่ขึ้นจอไหน แต่เก็บไว้ได้สำหรับจอตั้งในอนาคต</span>`; }
+}
+
+/* ── แผงขวา ── */
+const num = (lbl, k, min, max, step = 1, l = L()) => `<div class="f"><span>${lbl}</span><div class="num"><input type="range" aria-label="${lbl}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${l[k]}"><span>${l[k]}</span></div></div>`;
+const col = (lbl, k) => `<div class="f"><span>${lbl}</span><input type="color" aria-label="${lbl}" data-k="${k}" value="${L()[k]}"></div>`;
+const fontSel = () => `<div class="f"><span>ฟอนต์</span><select class="inp" aria-label="ฟอนต์" data-k="font">${FONTS.map((n) => `<option value="${n}"${L().font === n ? " selected" : ""}>${n}</option>`).join("")}</select></div>`;
+const tgl = (lbl, k) => `<div class="tgl"><span>${lbl}</span><button class="sw" role="switch" aria-label="${lbl}" data-t="${k}" aria-checked="${!!L()[k]}"></button></div>`;
+const eff = () => `<section class="pp"><h3>เงาและยกนูน 3 มิติ</h3>${tgl("เงา", "shadow")}${num("ยกนูน 3 มิติ", "d3", 0, 40)}${col("สีด้านข้าง", "d3c")}</section>`;
+const border = (t) => `<section class="pp"><h3>${t}</h3>${num("ความหนาเส้น", "bw", 0, 40)}${col("สีเส้น", "bc")}${num("มุมโค้ง", "radius", 0, 200)}</section>`;
+const acts = () => `<section class="pp"><div class="row2"><button class="ib" data-dup>⧉ ทำซ้ำ</button><button class="ib danger" data-del>✕ ลบชั้นนี้</button></div></section>`;
+function props() {
+  const p = $("#props"), l = L();
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  if (tool === "pen" || tool === "erase") {
+    p.innerHTML = tool === "pen"
+      ? `<section class="pp"><h3>ปากกา</h3><div class="f"><span>ความหนา</span><div class="num"><input type="range" aria-label="ความหนาปากกา" id="pw" min="2" max="80" value="${penW}"><span>${penW}</span></div></div><div class="f"><span>สี</span><input type="color" aria-label="สีปากกา" id="pc" value="${penC}"></div><p class="note">ลายเส้นแยกกันต่อแนวจอ เหมือนตำแหน่งของชิ้นอื่น — วาดบนจอตั้งไม่ไปโผล่บนจอนอน</p></section>`
+      : `<section class="pp"><h3>ยางลบ</h3><div class="f"><span>ความหนา</span><div class="num"><input type="range" aria-label="ความหนายางลบ" id="ew" min="8" max="160" value="${eraseW}"><span>${eraseW}</span></div></div><p class="note">ลบเฉพาะลายเส้นจากปากกา ไม่ลบข้อความหรือรูป</p></section>`;
+    const a = $("#pw"), b = $("#pc"), c = $("#ew");
+    if (a) a.oninput = () => { penW = +a.value; a.nextElementSibling.textContent = penW; }; if (b) b.oninput = () => (penC = b.value);
+    if (c) c.oninput = () => { eraseW = +c.value; c.nextElementSibling.textContent = eraseW; };
+    return;
+  }
+  if (!l) { p.innerHTML = `<section class="pp"><p class="note">คลิกชิ้นงานบนผืนงานหรือในรายการชั้นเพื่อแก้</p></section>`; return; }
+  if (tab === "motion") {
+    const sel2 = (lbl, k, opts) => `<div class="f"><span>${lbl}</span><select class="inp" aria-label="${lbl}" data-k="${k}">${opts.map(([v, n]) => `<option value="${v}"${l[k] === v ? " selected" : ""}>${n}</option>`).join("")}</select></div>`;
+    p.innerHTML = `<section class="pp"><h3>${l.name.slice(0, 40)}</h3>${sel2("ตอนเข้า", "enter", ENTER)}${num("เริ่มหลัง (วิ)", "delay", 0, 5, .1)}${num("นาน (วิ)", "dur", .2, 3, .1)}${sel2("ตอนออก", "exit", EXIT)}<p class="note">ตอนออกเล่นก่อนสไลด์นี้จบ — สไลด์ "ค้างไว้" ไม่มีตอนออก</p></section>`
+      + (l.type === "text" ? `<section class="pp"><h3>ตัวอักษรวิ่ง</h3>${tgl("วิ่งแบบป้ายไฟ", "marquee")}${l.marquee ? num("รอบละ (วิ)", "mqs", 4, 30) : ""}</section>` : "")
+      + (l.type === "led" ? `<section class="pp"><h3>ตัวอักษรวิ่ง</h3>${tgl("วิ่งวนตลอดเวลา", "scroll")}${num("ความเร็ว (เม็ด/วิ)", "speed", 5, 60)}<p class="note">วนเองไม่มีสิ้นสุดจนกว่าสไลด์จะจบ — สไลด์ค้างไว้ก็วนตลอด · ปิด = ข้อความนิ่งกลางป้าย</p></section>` : "");
+  } else if (l.type === "text") {
+    p.innerHTML = `<section class="pp"><h3>ข้อความ</h3><textarea class="inp" aria-label="ข้อความ" data-k="text">${l.text}</textarea>${fontSel()}${num("ขนาด", "size", 12, 400)}${col("สีตัวอักษร", "color")}</section><section class="pp"><h3>กล่องพื้นหลังข้อความ</h3>${tgl("เปิดกล่อง", "boxOn")}${col("สีกล่อง", "bg")}${num("ความทึบ", "alpha", 0, 100)}${num("ความหนาเส้น", "bw", 0, 40)}${col("สีเส้น", "bc")}${num("มุมโค้ง", "radius", 0, 200)}</section>${eff()}${acts()}`;
+  } else if (l.type === "image") {
+    p.innerHTML = `${border("กรอบรูป")}<section class="pp"><h3>รูป</h3>${num("ความทึบ", "alpha", 0, 100)}${tgl("เงา", "shadow")}</section><section class="pp"><h3>ครอปรูป</h3>${num("ซูม", "zoom", 100, 300)}${num("เลื่อนแนวนอน", "ox", 0, 100)}${num("เลื่อนแนวตั้ง", "oy", 0, 100)}</section>${acts()}`;
+  } else if (l.type === "shape") {
+    p.innerHTML = `<section class="pp"><h3>รูปทรง</h3>${col("สีพื้น", "fill")}${num("ความทึบ", "alpha", 0, 100)}</section>${border("เส้นขอบ")}${eff()}${acts()}`;
+  } else if (l.type === "led") {
+    p.innerHTML = `<section class="pp"><h3>ป้าย LED แบบเม็ด</h3><textarea class="inp" aria-label="ข้อความบนป้าย" data-k="text">${l.text}</textarea>${fontSel()}${col("สีเม็ดไฟ", "led")}${num("ขนาดเม็ด", "dot", 8, 24)}<div class="tb" role="group" aria-label="สีสำเร็จรูป">${[["#ff2a1f", "แดง"], ["#ffb300", "เหลืองอำพัน"], ["#29e36b", "เขียว"]].map(([c, n]) => `<button data-led="${c}" aria-pressed="${l.led === c}">${n}</button>`).join("")}</div></section>${acts()}`;
+  } else p.innerHTML = `<section class="pp"><h3>ลายเส้น</h3><p class="note">ใช้ปากกาหรือยางลบเพื่อแก้ชั้นนี้</p></section>${acts()}`;
+  p.querySelectorAll("[data-k]").forEach((i) => {
+    i.oninput = () => { const k = i.dataset.k; l[k] = i.type === "range" ? +i.value : i.value; if (i.type === "range") i.nextElementSibling.textContent = l[k]; if (k === "font") document.fonts.load(`700 40px "${l.font}"`).then(paint); paint(); };
+  });
+  p.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { const k = b.dataset.t; l[k] = !l[k]; if (k === "marquee" && !l.mqs) l.mqs = 12; if (k === "scroll") ledRun(); paint(); props(); }));
+  p.querySelectorAll("[data-led]").forEach((b) => (b.onclick = () => { l.led = b.dataset.led; paint(); props(); }));
+  const dl = p.querySelector("[data-del]"), dp = p.querySelector("[data-dup]");
+  if (dl) dl.onclick = () => del(l.id);
+  if (dp) dp.onclick = () => { const c = { ...structuredClone({ ...l, view: undefined }), id: id++, name: l.name + " (สำเนา)" }; c.land[0] += 30; c.land[1] += 30; layers.push(c); pick(c.id); };
+}
+
+/* ── ลาก/ยืด/พิมพ์ ── */
+const docPt = (e) => { const r = $("#doc").getBoundingClientRect(); return [(e.clientX - r.left) / s, (e.clientY - r.top) / s]; };
+let act = null, last = null;
+function ensureDraw() {
+  if (drawLayer && layers.includes(drawLayer)) return drawLayer;
+  const cvs = {}; for (const o of ["land", "port"]) { const c = document.createElement("canvas"); [c.width, c.height] = REF[o]; cvs[o] = c; }
+  drawLayer = mk({ id: id++, type: "draw", name: "ลายเส้น", land: [0, 0, 1920, 1080], port: [0, 0, 1080, 1920], cvs }); layers.push(drawLayer); return drawLayer;
+}
+const stageEl = $("#stage");
+stageEl.onpointerdown = (e) => {
+  if (e.target.closest(".play, .hint")) return;
+  if (tool !== "move") {
+    const c = ensureDraw(); paint(); last = docPt(e); act = { draw: c.cvs[ori].getContext("2d") }; stageEl.setPointerCapture(e.pointerId); stroke(e); return;
+  }
+  if (e.target.isContentEditable) return;
+  const g = e.target.closest("[data-h]"), lay = e.target.closest("[data-id]");
+  if (!g && !lay) { commitEdit(); sel = null; paint(); props(); return; }
+  const i = g ? sel : +lay.dataset.id, l = L(i);
+  const wasSel = sel === i, isTx = !g && l.type === "text" && e.target.closest(".tx");
+  if (!wasSel) pick(i);
+  e.preventDefault();
+  act = { l, k: g ? g.dataset.h : "move", s: [...l[ori]], pt: docPt(e), moved: false, tx: wasSel && isTx };
+  stageEl.setPointerCapture(e.pointerId);
+};
+stageEl.onpointermove = (e) => {
+  if (!act) return;
+  if (act.draw) { stroke(e); return; }
+  const [px, py] = docPt(e), dx = px - act.pt[0], dy = py - act.pt[1], [x, y, w, h] = act.s, k = act.k, a = act.l[ori];
+  if (Math.abs(dx) + Math.abs(dy) > 3) act.moved = true;
+  if (k === "move") { a[0] = Math.round(x + dx); a[1] = Math.round(y + dy); }
+  else {
+    if (k.includes("e")) a[2] = Math.max(40, Math.round(w + dx));
+    if (k.includes("s")) a[3] = Math.max(40, Math.round(h + dy));
+    if (k.includes("w")) { a[2] = Math.max(40, Math.round(w - dx)); a[0] = x + w - a[2]; }
+    if (k.includes("n")) { a[3] = Math.max(40, Math.round(h - dy)); a[1] = y + h - a[3]; }
+    if (e.shiftKey) {
+      const fx = a[2] / w, fy = a[3] / h, f = k.length === 2 ? Math.max(fx, fy) : k === "e" || k === "w" ? fx : fy;
+      a[2] = Math.round(w * f); a[3] = Math.round(h * f);
+      a[0] = k.includes("w") ? x + w - a[2] : k.includes("e") ? x : Math.round(x + (w - a[2]) / 2);
+      a[1] = k.includes("n") ? y + h - a[3] : k.includes("s") ? y : Math.round(y + (h - a[3]) / 2);
+    }
+  }
+  paint();
+};
+stageEl.onpointerup = () => {
+  const a = act; act = null; last = null;
+  if (a && a.tx && !a.moved) edit(a.l);
+};
+function stroke(e) {
+  const p = docPt(e), c = act.draw;
+  c.globalCompositeOperation = tool === "pen" ? "source-over" : "destination-out";
+  c.strokeStyle = penC; c.lineWidth = tool === "pen" ? penW : eraseW; c.lineCap = c.lineJoin = "round";
+  c.beginPath(); c.moveTo(...last); c.lineTo(...p); c.stroke(); last = p;
+}
+function edit(l) {
+  const t = document.querySelector(`[data-id="${l.id}"] .tx`);
+  if (!t) return;
+  t.contentEditable = "true"; t.focus();
+  document.querySelector(".sel")?.remove();
+  const r = document.createRange(); r.selectNodeContents(t); getSelection().removeAllRanges(); getSelection().addRange(r);
+  t.oninput = () => { l.text = t.innerText; const ta = document.querySelector('#props textarea[data-k="text"]'); if (ta) ta.value = l.text; };
+  t.onblur = () => paint();
+  t.onkeydown = (e) => { if (e.key === "Escape") t.blur(); };
+}
+function commitEdit() { document.activeElement?.blur?.(); }
+
+/* ── เล่นตัวอย่าง ── */
+function playAll() {
+  if (playing) return; playing = true; const bt = $("#play"); bt.textContent = "กำลังเล่น…";
+  sel = null; paint();
+  let end = 0;
+  layers.forEach((l) => {
+    const el = document.querySelector(`[data-id="${l.id}"]`); if (!el || l.enter === "none") return;
+    el.style.animation = `${l.enter} ${l.dur}s ease-out ${l.delay}s both`; end = Math.max(end, l.delay + l.dur);
+  });
+  const hold = end + 1200 / 1000;
+  setTimeout(() => {
+    let e2 = 0;
+    layers.forEach((l) => { const el = document.querySelector(`[data-id="${l.id}"]`); if (!el || l.exit === "none") return; el.style.animation = `${l.exit} .7s ease-in both`; e2 = .7; });
+    setTimeout(() => { playing = false; bt.textContent = "▶ เล่นตัวอย่างสไลด์"; paint(); props(); }, e2 * 1000 + 300);
+  }, hold * 1000);
+}
+$("#play").onclick = playAll;
+/* วนตลอด: ความเร็วอ่านใหม่ทุกจังหวะ · รอบ = ความกว้างป้าย + ความยาวข้อความ */
+function ledTick() {
+  const v = layers.filter((x) => x.type === "led" && x.scroll && x.view?.isConnected);
+  for (const l of v) { l.off = ((l.off || 0) + 1) % (Math.floor(l[ori][2] / l.dot) + Math.ceil(l.tw || 1)); drawLed(l.view, l, l.off); }
+  setTimeout(ledTick, 1000 / (v[0]?.speed || 20));
+}
+const ledRun = () => {};
+
+/* ── แถบบน/เครื่องมือ ── */
+const HINTS = { 1: "ลากแถบ ⋮⋮ ในรายการชั้นเพื่อสลับลำดับ · ✕ แดง = ลบชั้น · คลิกตัวอักษรที่เลือกอยู่แล้วพิมพ์ได้เลย", 2: "ลากมือจับ 8 จุด ยืดอิสระทุกทิศ · Shift ค้าง = รักษาสัดส่วน · ปรับเส้นขอบ เงา ยกนูน 3 มิติ ทางขวา · กดรูปเพื่อดูครอป", 3: "กดรูปทรงทางซ้าย · Shift ค้างตอนยืด = รักษาสัดส่วน · เลือกปากกา/ยางลบแล้ววาดบนผืนงาน", 4: "กด เล่นตัวอย่างสไลด์ · แท็บการเคลื่อนไหวอยู่ขวาบน · ป้าย LED เลื่อนทีละเม็ด" };
+function setTool(t) { tool = t; document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tool === t)); stageEl.classList.toggle("pen", t !== "move"); paint(); props(); }
+document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+const adders = {
+  text: () => mk({ id: id++, type: "text", name: "ข้อความใหม่", text: "ข้อความใหม่", size: 90, color: "#141414", weight: 600, land: [600, 420, 720, 200], port: [120, 800, 840, 260], boxOn: false, bg: "#ffffff", alpha: 80 }),
+  image: () => mk({ id: id++, type: "image", name: "รูปใหม่", land: [700, 300, 520, 400], port: [200, 700, 680, 520], zoom: 100, ox: 50, oy: 50 }),
+  led: () => mk({ id: id++, type: "led", name: "ป้าย LED", text: "ยินดีต้อนรับ\nผู้มาเยือน", led: "#ff2a1f", dot: 12, speed: 20, scroll: true, land: [260, 240, 1400, 600], port: [60, 600, 960, 520] }),
+};
+document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { const l = adders[b.dataset.add](); layers.push(l); setTool("move"); pick(l.id); }));
+document.querySelectorAll("[data-shape]").forEach((b) => (b.onclick = () => {
+  const k = b.dataset.shape, n = { rect: "สี่เหลี่ยม", circle: "วงกลม", tri: "สามเหลี่ยม", star: "ดาว", line: "เส้นตรง", arrow: "ลูกศร" }[k];
+  const l = mk({ id: id++, type: "shape", shape: k, name: n, fill: "#1d4ed8", land: [820, 420, 280, 240], port: [400, 800, 280, 240] }); layers.push(l); setTool("move"); pick(l.id);
+}));
+document.querySelectorAll("[data-ori]").forEach((b) => (b.onclick = () => { ori = b.dataset.ori; document.querySelectorAll("[data-ori]").forEach((x) => x.setAttribute("aria-pressed", x === b)); paint(); }));
+document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; props(); }));
+document.querySelectorAll("[data-set]").forEach((b) => (b.onclick = () => setSet(b.dataset.set)));
+function setSet(n) {
+  document.querySelectorAll("[data-set]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.set === n));
+  $("#hint").textContent = HINTS[n];
+  tab = n === "4" ? "motion" : "style"; setTool("move");
+  if (n === "1" || n === "2") pick(n === "1" ? layers.find((l) => l.name === "ข้อความรอง")?.id ?? sel : layers.find((l) => l.name === "หัวข้อ")?.id ?? sel);
+  if (n === "3") { if (!layers.some((l) => l.type === "shape" && l.shape === "arrow")) layers.push(mk({ id: id++, type: "shape", shape: "arrow", name: "ลูกศร", fill: "#b3121b", land: [1300, 640, 420, 200], port: [330, 1000, 420, 200], d3: 8, d3c: "#6d0b10" })); pick(layers.at(-1).id); }
+  if (n === "4") { let l = layers.find((x) => x.type === "led"); if (!l) { l = adders.led(); l.scroll = true; layers.push(l); } pick(l.id); ledRun(); }
+}
+function theme(t) { document.documentElement.dataset.theme = t; document.documentElement.classList.toggle("dark", t === "dark"); }
+$("#th").onclick = () => theme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+theme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+new ResizeObserver(() => paint()).observe(stageEl);
+ledTick();
+$("#hint").textContent = HINTS[1];
+sel = 4; paint(); props();
+document.fonts?.ready?.then(() => paint());
+</script>
