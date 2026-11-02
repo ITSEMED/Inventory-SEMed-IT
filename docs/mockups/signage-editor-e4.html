@@ -529,10 +529,12 @@ const REF = { land: [1920, 1080], port: [1080, 1920] };
 const ENTER = [["none", "ไม่มี"], ["a-fade", "ค่อย ๆ ปรากฏ"], ["a-up", "ลอยขึ้น"], ["a-left", "เลื่อนจากขวา"], ["a-zoom", "ขยายเข้า"], ["a-pop", "เด้ง"]];
 const EXIT = [["none", "ไม่มี"], ["x-fade", "ค่อย ๆ จาง"], ["x-down", "เลื่อนลง"], ["x-zoom", "ย่อหาย"]];
 const base = { hidden: false, enter: "none", exit: "none", delay: 0, dur: 0.8 };
+const IMG0 = { bright: 100, contrast: 100, satur: 100, hue: 0, warm: 0, gray: 0, blur: 0, sharp: 0, flipX: false, flipY: false };
+const imgFilter = (l) => [`brightness(${l.bright}%)`, `contrast(${l.contrast}%)`, `saturate(${l.satur}%)`, l.hue ? `hue-rotate(${l.hue}deg)` : "", l.warm ? `sepia(${l.warm}%)` : "", l.gray ? `grayscale(${l.gray}%)` : "", l.blur ? `blur(${l.blur}px)` : "", l.sharp ? `url(#sh${l.id})` : ""].filter(Boolean).join(" ");
 const mk = (o) => ({ ...base, font: "Kanit", shadow: false, d3: 0, d3c: "#1d3a6b", bw: 0, bc: "#ffffff", radius: 0, alpha: 100, ...o });
 let id = 1;
 let layers = [
-  mk({ id: id++, type: "image", name: "รูปอาคารโรงพยาบาลซีเมดลีฟวิ่งแคร์ (รูปสมมติ) ชื่อชั้นยาวแสดงครบสองบรรทัด", land: [1240, 150, 540, 400], port: [140, 1180, 800, 560], radius: 28, bw: 8, shadow: true, zoom: 100, ox: 50, oy: 50 }),
+  mk({ id: id++, type: "image", name: "รูปอาคารโรงพยาบาลซีเมดลีฟวิ่งแคร์ (รูปสมมติ) ชื่อชั้นยาวแสดงครบสองบรรทัด", land: [1240, 150, 540, 400], port: [140, 1180, 800, 560], radius: 28, bw: 8, shadow: true, zoom: 100, ox: 50, oy: 50, ...IMG0 }),
   mk({ id: id++, type: "shape", shape: "star", name: "ดาว", land: [120, 760, 200, 200], port: [80, 80, 180, 180], fill: "#e2b84a" }),
   mk({ id: id++, type: "text", name: "หัวข้อ", text: "ยินดีต้อนรับ", size: 150, color: "#ffffff", weight: 800, land: [110, 170, 1060, 330], port: [90, 300, 900, 300], boxOn: true, bg: "#2f7d4a", alpha: 100, radius: 40, bw: 6, bc: "#e2b84a", shadow: true, d3: 12, d3c: "#1c4f2e", enter: "a-pop" }),
   mk({ id: id++, type: "text", name: "ข้อความรอง", text: "คลิกตัวอักษรบนภาพแล้วพิมพ์ได้เลย", size: 56, color: "#2f4a1e", weight: 500, land: [110, 560, 1060, 110], port: [90, 680, 900, 200], boxOn: false, bg: "#ffffff", alpha: 80, enter: "a-up", delay: .3 }),
@@ -555,10 +557,13 @@ function shapeSvg(l) {
 }
 
 /* ป้าย LED: วาดข้อความลงผืนความละเอียดต่ำ แล้ววาดเม็ดกลมต่อจุด · เลื่อนทีละเม็ดแบบป้ายจริง (เบากว่าเลื่อนทีละพิกเซล) */
+const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(" ")})`; };
 function drawLed(cv, l, off = 0) {
   const W = l[ori][2], H = l[ori][3], d = l.dot, cols = Math.floor(W / d), rows = Math.floor(H / d);
   cv.width = W; cv.height = H;
-  const c = cv.getContext("2d"); c.fillStyle = "#0a0505"; c.fillRect(0, 0, W, H);
+  const c = cv.getContext("2d"); c.clearRect(0, 0, W, H);
+  if (!l.ledClear) { c.fillStyle = l.ledbg; c.fillRect(0, 0, W, H); }
+  const dimC = mix(l.ledClear ? "#000000" : l.ledbg, l.led, .16);
   const t = document.createElement("canvas"), lines = l.text.split("\n"), lh = Math.floor(rows / lines.length);
   t.width = cols * 4; t.height = rows;
   const x = t.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.textBaseline = "middle"; x.font = `700 ${Math.floor(lh * l.fsz / 100)}px "${l.font}"`;
@@ -567,7 +572,8 @@ function drawLed(cv, l, off = 0) {
   const px = x.getImageData(0, 0, cols, rows).data;
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
     const on = px[(r * cols + q) * 4 + 3] > 110;
-    c.fillStyle = on ? l.led : "#2a1414"; c.beginPath(); c.arc(q * d + d / 2, r * d + d / 2, d * .4, 0, 7); c.fill();
+    if (!on && !l.dim) continue;
+    c.fillStyle = on ? l.led : dimC; c.beginPath(); c.arc(q * d + d / 2, r * d + d / 2, d * .4, 0, 7); c.fill();
   }
 }
 
@@ -590,7 +596,8 @@ function paint() {
       el.append(bx, t);
     } else if (l.type === "image") {
       const p = document.createElement("div"); p.className = "ph"; p.style.cssText = `border-radius:${l.radius}px;opacity:${l.alpha / 100};${l.bw ? `border:${l.bw}px solid ${l.bc};` : ""}${l.shadow ? "box-shadow:0 18px 40px rgb(0 0 0 / .35);" : ""}`;
-      p.innerHTML = `<i style="transform-origin:${l.ox}% ${l.oy}%;transform:scale(${l.zoom / 100})"></i>`; el.append(p);
+      const a = l.sharp / 25;
+      p.innerHTML = `${l.sharp ? `<svg width="0" height="0" style="position:absolute;width:0;height:0"><filter id="sh${l.id}"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 ${-a} 0 ${-a} ${1 + 4 * a} ${-a} 0 ${-a} 0"/></filter></svg>` : ""}<i style="transform-origin:${l.ox}% ${l.oy}%;transform:scale(${(l.flipX ? -1 : 1) * l.zoom / 100},${(l.flipY ? -1 : 1) * l.zoom / 100});filter:${imgFilter(l)}"></i>`; el.append(p);
     } else if (l.type === "shape") {
       el.innerHTML = shapeSvg(l); el.style.filter = [l.d3 ? `drop-shadow(${l.d3}px ${l.d3}px 0 ${l.d3c})` : "", l.shadow ? "drop-shadow(0 14px 18px rgb(0 0 0 / .35))" : ""].filter(Boolean).join(" ") || "none"; el.style.opacity = l.alpha / 100;
     } else if (l.type === "draw") { el.append(l.cvs[ori]); el.style.pointerEvents = tool === "move" ? "" : "none"; }
@@ -677,17 +684,20 @@ function props() {
   } else if (l.type === "text") {
     p.innerHTML = `<section class="pp"><h3>ข้อความ</h3><textarea class="inp" aria-label="ข้อความ" data-k="text">${l.text}</textarea>${fontSel()}${num("ขนาด", "size", 12, 400)}${col("สีตัวอักษร", "color")}</section><section class="pp"><h3>กล่องพื้นหลังข้อความ</h3>${tgl("เปิดกล่อง", "boxOn")}${col("สีกล่อง", "bg")}${num("ความทึบ", "alpha", 0, 100)}${num("ความหนาเส้น", "bw", 0, 40)}${col("สีเส้น", "bc")}${num("มุมโค้ง", "radius", 0, 200)}</section>${eff()}${acts()}`;
   } else if (l.type === "image") {
-    p.innerHTML = `${border("กรอบรูป")}<section class="pp"><h3>รูป</h3>${num("ความทึบ", "alpha", 0, 100)}${tgl("เงา", "shadow")}</section><section class="pp"><h3>ครอปรูป</h3>${num("ซูม", "zoom", 100, 300)}${num("เลื่อนแนวนอน", "ox", 0, 100)}${num("เลื่อนแนวตั้ง", "oy", 0, 100)}</section>${acts()}`;
+    p.innerHTML = `${border("กรอบรูป")}<section class="pp"><h3>รูป</h3>${num("ความทึบ", "alpha", 0, 100)}${tgl("เงา", "shadow")}</section><section class="pp"><h3>ปรับแสงและสี</h3>${num("ความสว่าง", "bright", 0, 200)}${num("ความเปรียบต่าง", "contrast", 0, 200)}${num("ความสดของสี", "satur", 0, 200)}${num("เฉดสี", "hue", -180, 180)}${num("โทนอุ่น", "warm", 0, 100)}${num("ขาวดำ", "gray", 0, 100)}${num("ความคมชัด", "sharp", 0, 100)}${num("เบลอ", "blur", 0, 20)}<button class="ib" data-imgreset>ล้างค่าปรับแต่ง</button></section><section class="pp"><h3>พลิกรูป</h3><div class="row2"><button class="ib" data-flip="flipX" aria-pressed="${l.flipX}">⇋ ซ้าย-ขวา</button><button class="ib" data-flip="flipY" aria-pressed="${l.flipY}">⇅ บน-ล่าง</button></div></section><section class="pp"><h3>ครอปรูป</h3>${num("ซูม", "zoom", 100, 300)}${num("เลื่อนแนวนอน", "ox", 0, 100)}${num("เลื่อนแนวตั้ง", "oy", 0, 100)}</section>${acts()}`;
   } else if (l.type === "shape") {
     p.innerHTML = `<section class="pp"><h3>รูปทรง</h3>${col("สีพื้น", "fill")}${num("ความทึบ", "alpha", 0, 100)}</section>${border("เส้นขอบ")}${eff()}${acts()}`;
   } else if (l.type === "led") {
-    p.innerHTML = `<section class="pp"><h3>ป้าย LED แบบเม็ด</h3><textarea class="inp" aria-label="ข้อความบนป้าย" data-k="text">${l.text}</textarea>${fontSel()}${col("สีเม็ดไฟ", "led")}${num("ขนาดตัวอักษร (%)", "fsz", 30, 120)}${num("ขนาดเม็ด", "dot", 8, 24)}<p class="note">100% = เต็มความสูงหนึ่งบรรทัดของป้าย เกินนั้นหัวหรือหางตัวอักษรอาจถูกตัด · เม็ดเล็กลง = ตัวอักษรคมขึ้น</p><div class="tb" role="group" aria-label="สีสำเร็จรูป">${[["#ff2a1f", "แดง"], ["#ffb300", "เหลืองอำพัน"], ["#29e36b", "เขียว"]].map(([c, n]) => `<button data-led="${c}" aria-pressed="${l.led === c}">${n}</button>`).join("")}</div></section>${acts()}`;
+    p.innerHTML = `<section class="pp"><h3>ป้าย LED แบบเม็ด</h3><textarea class="inp" aria-label="ข้อความบนป้าย" data-k="text">${l.text}</textarea>${fontSel()}${col("สีเม็ดไฟ", "led")}${num("ขนาดตัวอักษร (%)", "fsz", 30, 120)}${num("ขนาดเม็ด", "dot", 8, 24)}<p class="note">100% = เต็มความสูงหนึ่งบรรทัดของป้าย เกินนั้นหัวหรือหางตัวอักษรอาจถูกตัด · เม็ดเล็กลง = ตัวอักษรคมขึ้น</p><div class="tb" role="group" aria-label="สีสำเร็จรูป">${[["#ff2a1f", "แดง"], ["#ffb300", "เหลืองอำพัน"], ["#29e36b", "เขียว"]].map(([c, n]) => `<button data-led="${c}" aria-pressed="${l.led === c}">${n}</button>`).join("")}</div></section><section class="pp"><h3>พื้นป้าย</h3>${tgl("พื้นโปร่งใส", "ledClear")}${l.ledClear ? "" : `${col("สีพื้น", "ledbg")}<div class="tb" role="group" aria-label="สีพื้นสำเร็จรูป">${[["#0a0505", "ดำ"], ["#3a0a0a", "แดงเข้ม"], ["#0b1f4d", "กรมท่า"], ["#0c3320", "เขียวเข้ม"], ["#3a2a06", "น้ำตาลทอง"], ["#f4f1e6", "ครีม"]].map(([c, n]) => `<button data-lbg="${c}" aria-pressed="${l.ledbg === c}">${n}</button>`).join("")}</div>`}${tgl("แสดงเม็ดไฟที่ดับ", "dim")}<p class="note">สีเม็ดที่ดับคำนวณจากสีพื้นกับสีเม็ดไฟให้เอง</p></section>${acts()}`;
   } else p.innerHTML = `<section class="pp"><h3>ลายเส้น</h3><p class="note">ใช้ปากกาหรือยางลบเพื่อแก้ชั้นนี้</p></section>${acts()}`;
   p.querySelectorAll("[data-k]").forEach((i) => {
     i.oninput = () => { const k = i.dataset.k; l[k] = i.type === "range" ? +i.value : i.value; if (i.type === "range") i.nextElementSibling.textContent = l[k]; if (k === "font") document.fonts.load(`700 40px "${l.font}"`).then(paint); paint(); };
   });
   p.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { const k = b.dataset.t; l[k] = !l[k]; if (k === "marquee" && !l.mqs) l.mqs = 12; if (k === "scroll") ledRun(); paint(); props(); }));
   p.querySelectorAll("[data-led]").forEach((b) => (b.onclick = () => { l.led = b.dataset.led; paint(); props(); }));
+  p.querySelectorAll("[data-lbg]").forEach((b) => (b.onclick = () => { l.ledbg = b.dataset.lbg; paint(); props(); }));
+  p.querySelector("[data-imgreset]")?.addEventListener("click", () => { Object.assign(l, IMG0); paint(); props(); });
+  p.querySelectorAll("[data-flip]").forEach((b) => (b.onclick = () => { l[b.dataset.flip] = !l[b.dataset.flip]; paint(); props(); }));
   const dl = p.querySelector("[data-del]"), dp = p.querySelector("[data-dup]");
   if (dl) dl.onclick = () => del(l.id);
   if (dp) dp.onclick = () => { const c = { ...structuredClone({ ...l, view: undefined }), id: id++, name: l.name + " (สำเนา)" }; c.land[0] += 30; c.land[1] += 30; layers.push(c); pick(c.id); };
@@ -785,13 +795,13 @@ function ledTick() {
 const ledRun = () => {};
 
 /* ── แถบบน/เครื่องมือ ── */
-const HINTS = { 1: "ลากแถบ ⋮⋮ ในรายการชั้นเพื่อสลับลำดับ · ✕ แดง = ลบชั้น · คลิกตัวอักษรที่เลือกอยู่แล้วพิมพ์ได้เลย", 2: "ลากมือจับ 8 จุด ยืดอิสระทุกทิศ · Shift ค้าง = รักษาสัดส่วน · ปรับเส้นขอบ เงา ยกนูน 3 มิติ ทางขวา · กดรูปเพื่อดูครอป", 3: "กดรูปทรงทางซ้าย · Shift ค้างตอนยืด = รักษาสัดส่วน · เลือกปากกา/ยางลบแล้ววาดบนผืนงาน", 4: "กด เล่นตัวอย่างสไลด์ · แท็บการเคลื่อนไหวอยู่ขวาบน · ป้าย LED เลื่อนทีละเม็ด" };
+const HINTS = { 1: "ลากแถบ ⋮⋮ ในรายการชั้นเพื่อสลับลำดับ · เลือกชั้นแล้วกด Delete หรือ ✕ แดง = ลบ · คลิกตัวอักษรที่เลือกอยู่แล้วพิมพ์ได้เลย", 2: "ลากมือจับ 8 จุด ยืดอิสระทุกทิศ · Shift ค้าง = รักษาสัดส่วน · รูปปรับแสงและสีได้ที่แผงขวา · ปรับเส้นขอบ เงา ยกนูน 3 มิติ ทางขวา · กดรูปเพื่อดูครอป", 3: "กดรูปทรงทางซ้าย · Shift ค้างตอนยืด = รักษาสัดส่วน · เลือกปากกา/ยางลบแล้ววาดบนผืนงาน", 4: "กด เล่นตัวอย่างสไลด์ · แท็บการเคลื่อนไหวอยู่ขวาบน · ป้าย LED เลื่อนทีละเม็ด" };
 function setTool(t) { tool = t; document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tool === t)); stageEl.classList.toggle("pen", t !== "move"); paint(); props(); }
 document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
 const adders = {
   text: () => mk({ id: id++, type: "text", name: "ข้อความใหม่", text: "ข้อความใหม่", size: 90, color: "#141414", weight: 600, land: [600, 420, 720, 200], port: [120, 800, 840, 260], boxOn: false, bg: "#ffffff", alpha: 80 }),
-  image: () => mk({ id: id++, type: "image", name: "รูปใหม่", land: [700, 300, 520, 400], port: [200, 700, 680, 520], zoom: 100, ox: 50, oy: 50 }),
-  led: () => mk({ id: id++, type: "led", name: "ป้าย LED", text: "ยินดีต้อนรับ\nผู้มาเยือน", led: "#ff2a1f", dot: 12, fsz: 78, speed: 20, scroll: true, land: [260, 240, 1400, 600], port: [60, 600, 960, 520] }),
+  image: () => mk({ id: id++, type: "image", name: "รูปใหม่", land: [700, 300, 520, 400], port: [200, 700, 680, 520], zoom: 100, ox: 50, oy: 50, ...IMG0 }),
+  led: () => mk({ id: id++, type: "led", name: "ป้าย LED", text: "ยินดีต้อนรับ\nผู้มาเยือน", led: "#ff2a1f", ledbg: "#0a0505", dim: true, ledClear: false, dot: 12, fsz: 78, speed: 20, scroll: true, land: [260, 240, 1400, 600], port: [60, 600, 960, 520] }),
 };
 document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { const l = adders[b.dataset.add](); layers.push(l); setTool("move"); pick(l.id); }));
 document.querySelectorAll("[data-shape]").forEach((b) => (b.onclick = () => {
@@ -809,6 +819,12 @@ function setSet(n) {
   if (n === "3") { if (!layers.some((l) => l.type === "shape" && l.shape === "arrow")) layers.push(mk({ id: id++, type: "shape", shape: "arrow", name: "ลูกศร", fill: "#b3121b", land: [1300, 640, 420, 200], port: [330, 1000, 420, 200], d3: 8, d3c: "#6d0b10" })); pick(layers.at(-1).id); }
   if (n === "4") { let l = layers.find((x) => x.type === "led"); if (!l) { l = adders.led(); l.scroll = true; layers.push(l); } pick(l.id); ledRun(); }
 }
+addEventListener("keydown", (e) => {
+  const t = e.target;
+  if (t.closest?.("input, textarea, select") || t.isContentEditable) return;
+  if (e.key === "Escape") { sel = null; paint(); props(); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) { e.preventDefault(); del(sel); }
+});
 function theme(t) { document.documentElement.dataset.theme = t; document.documentElement.classList.toggle("dark", t === "dark"); }
 $("#th").onclick = () => theme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 theme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
