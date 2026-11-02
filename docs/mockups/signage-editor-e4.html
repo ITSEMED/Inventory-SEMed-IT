@@ -559,22 +559,39 @@ function shapeSvg(l) {
 /* ป้าย LED: วาดข้อความลงผืนความละเอียดต่ำ แล้ววาดเม็ดกลมต่อจุด · เลื่อนทีละเม็ดแบบป้ายจริง (เบากว่าเลื่อนทีละพิกเซล) */
 const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(" ")})`; };
 function drawLed(cv, l, off = 0) {
-  const W = l[ori][2], H = l[ori][3], d = l.dot, cols = Math.floor(W / d), rows = Math.floor(H / d);
+  const W = l[ori][2], H = l[ori][3], d = l.dot, cols = Math.floor(W / d), rows = Math.floor(H / d), m = l.frame ? 3 : 0;
   cv.width = W; cv.height = H;
   const c = cv.getContext("2d"); c.clearRect(0, 0, W, H);
   if (!l.ledClear) { c.fillStyle = l.ledbg; c.fillRect(0, 0, W, H); }
-  const dimC = mix(l.ledClear ? "#000000" : l.ledbg, l.led, .16);
-  const t = document.createElement("canvas"), lines = l.text.split("\n"), lh = Math.floor(rows / lines.length);
-  t.width = cols * 4; t.height = rows;
+  // เม็ดดับเป็นเทากลาง ไม่ผสมสีไฟ — พื้นดำจึงดำสนิทไม่อมแดง
+  const dimC = mix(l.ledClear ? "#000000" : l.ledbg, "#ffffff", .1);
+  const useR = rows - m * 2, useC = cols - m * 2;
+  const t = document.createElement("canvas"), lines = l.text.split("\n"), lh = Math.floor(useR / lines.length);
+  t.width = useC * 4; t.height = useR;
   const x = t.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.textBaseline = "middle"; x.font = `700 ${Math.floor(lh * l.fsz / 100)}px "${l.font}"`;
   l.tw = Math.max(...lines.map((tx) => x.measureText(tx).width));
-  lines.forEach((tx, i) => x.fillText(tx, l.scroll ? cols - off : Math.max(0, (cols - x.measureText(tx).width) / 2), lh * i + lh / 2));
-  const px = x.getImageData(0, 0, cols, rows).data;
-  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
-    const on = px[(r * cols + q) * 4 + 3] > 110;
+  lines.forEach((tx, i) => x.fillText(tx, l.scroll ? useC - off : Math.max(0, (useC - x.measureText(tx).width) / 2), lh * i + lh / 2));
+  const px = x.getImageData(0, 0, useC, useR).data;
+  const lit = document.createElement("canvas"); lit.width = W; lit.height = H;
+  const g = lit.getContext("2d");
+  const tone = (q) => { // สีผูกกับตำแหน่งบนข้อความ สีจึงวิ่งไปกับตัวอักษร
+    const tq = l.scroll ? q - (useC - off) : q;
+    if (l.ledmode === "rainbow") return `hsl(${(tq * 4 % 360 + 360) % 360} 100% 58%)`;
+    if (l.ledmode === "tri") return [l.led, l.led2, l.led3][Math.floor(((tq % 60) + 60) % 60 / 20)];
+    return l.led;
+  };
+  for (let r = 0; r < useR; r++) for (let q = 0; q < useC; q++) {
+    const on = px[(r * useC + q) * 4 + 3] > 110, X = (q + m) * d + d / 2, Y = (r + m) * d + d / 2;
     if (!on && !l.dim) continue;
-    c.fillStyle = on ? l.led : dimC; c.beginPath(); c.arc(q * d + d / 2, r * d + d / 2, d * .4, 0, 7); c.fill();
+    const k = on ? g : c; k.fillStyle = on ? tone(q) : dimC; k.beginPath(); k.arc(X, Y, d * .4, 0, 7); k.fill();
   }
+  if (l.frame) {
+    g.strokeStyle = l.ledmode === "one" ? l.led : l.led2; g.lineWidth = d * .6;
+    g.beginPath(); g.roundRect(d, d, W - d * 2, H - d * 2, d * 3); g.stroke();
+  }
+  // แสงเรือง: วาดเม็ดที่ติดแบบเบลอหนึ่งชั้นใต้เม็ดจริง · ทั้งแผ่นทีเดียว ไม่ทำต่อเม็ด (เบากว่ามากบนทีวี)
+  if (l.glow) { c.save(); c.filter = `blur(${d * l.glow / 60}px)`; c.globalAlpha = .9; c.drawImage(lit, 0, 0); c.drawImage(lit, 0, 0); c.restore(); }
+  c.drawImage(lit, 0, 0);
 }
 
 function paint() {
@@ -688,13 +705,14 @@ function props() {
   } else if (l.type === "shape") {
     p.innerHTML = `<section class="pp"><h3>รูปทรง</h3>${col("สีพื้น", "fill")}${num("ความทึบ", "alpha", 0, 100)}</section>${border("เส้นขอบ")}${eff()}${acts()}`;
   } else if (l.type === "led") {
-    p.innerHTML = `<section class="pp"><h3>ป้าย LED แบบเม็ด</h3><textarea class="inp" aria-label="ข้อความบนป้าย" data-k="text">${l.text}</textarea>${fontSel()}${col("สีเม็ดไฟ", "led")}${num("ขนาดตัวอักษร (%)", "fsz", 30, 120)}${num("ขนาดเม็ด", "dot", 8, 24)}<p class="note">100% = เต็มความสูงหนึ่งบรรทัดของป้าย เกินนั้นหัวหรือหางตัวอักษรอาจถูกตัด · เม็ดเล็กลง = ตัวอักษรคมขึ้น</p><div class="tb" role="group" aria-label="สีสำเร็จรูป">${[["#ff2a1f", "แดง"], ["#ffb300", "เหลืองอำพัน"], ["#29e36b", "เขียว"]].map(([c, n]) => `<button data-led="${c}" aria-pressed="${l.led === c}">${n}</button>`).join("")}</div></section><section class="pp"><h3>พื้นป้าย</h3>${tgl("พื้นโปร่งใส", "ledClear")}${l.ledClear ? "" : `${col("สีพื้น", "ledbg")}<div class="tb" role="group" aria-label="สีพื้นสำเร็จรูป">${[["#0a0505", "ดำ"], ["#3a0a0a", "แดงเข้ม"], ["#0b1f4d", "กรมท่า"], ["#0c3320", "เขียวเข้ม"], ["#3a2a06", "น้ำตาลทอง"], ["#f4f1e6", "ครีม"]].map(([c, n]) => `<button data-lbg="${c}" aria-pressed="${l.ledbg === c}">${n}</button>`).join("")}</div>`}${tgl("แสดงเม็ดไฟที่ดับ", "dim")}<p class="note">สีเม็ดที่ดับคำนวณจากสีพื้นกับสีเม็ดไฟให้เอง</p></section>${acts()}`;
+    p.innerHTML = `<section class="pp"><h3>ป้าย LED แบบเม็ด</h3><textarea class="inp" aria-label="ข้อความบนป้าย" data-k="text">${l.text}</textarea>${fontSel()}<div class="tb" role="group" aria-label="รูปแบบสีไฟ">${[["one", "สีเดียว"], ["tri", "สามสี"], ["rainbow", "ไล่สีรุ้ง"]].map(([v, n]) => `<button data-lmode="${v}" aria-pressed="${l.ledmode === v}">${n}</button>`).join("")}</div>${l.ledmode === "rainbow" ? "" : col(l.ledmode === "tri" ? "สีที่ 1" : "สีเม็ดไฟ", "led")}${l.ledmode === "tri" ? col("สีที่ 2", "led2") + col("สีที่ 3", "led3") : ""}${num("ขนาดตัวอักษร (%)", "fsz", 30, 120)}${num("ขนาดเม็ด", "dot", 8, 24)}${num("แสงเรือง", "glow", 0, 100)}${tgl("กรอบนีออน", "frame")}<p class="note">100% = เต็มความสูงหนึ่งบรรทัดของป้าย เกินนั้นหัวหรือหางตัวอักษรอาจถูกตัด · เม็ดเล็กลง = ตัวอักษรคมขึ้น</p><div class="tb" role="group" aria-label="สีสำเร็จรูป">${[["#ff2a1f", "แดง"], ["#ffb300", "อำพัน"], ["#29e36b", "เขียว"], ["#38d6ff", "ฟ้า"], ["#ff3fa4", "ชมพู"]].map(([c, n]) => `<button data-led="${c}" aria-pressed="${l.led === c}">${n}</button>`).join("")}</div></section><section class="pp"><h3>พื้นป้าย</h3>${tgl("พื้นโปร่งใส", "ledClear")}${l.ledClear ? "" : `${col("สีพื้น", "ledbg")}<div class="tb" role="group" aria-label="สีพื้นสำเร็จรูป">${[["#000000", "ดำสนิท"], ["#3a0a0a", "แดงเข้ม"], ["#0b1f4d", "กรมท่า"], ["#0c3320", "เขียวเข้ม"], ["#3a2a06", "น้ำตาลทอง"], ["#f4f1e6", "ครีม"]].map(([c, n]) => `<button data-lbg="${c}" aria-pressed="${l.ledbg === c}">${n}</button>`).join("")}</div>`}${tgl("แสดงเม็ดไฟที่ดับ", "dim")}<p class="note">เม็ดที่ดับเป็นเทาเข้มตามสีพื้น · ปิดสวิตช์นี้ = พื้นดำล้วน เห็นเฉพาะเม็ดที่ติด</p></section>${acts()}`;
   } else p.innerHTML = `<section class="pp"><h3>ลายเส้น</h3><p class="note">ใช้ปากกาหรือยางลบเพื่อแก้ชั้นนี้</p></section>${acts()}`;
   p.querySelectorAll("[data-k]").forEach((i) => {
     i.oninput = () => { const k = i.dataset.k; l[k] = i.type === "range" ? +i.value : i.value; if (i.type === "range") i.nextElementSibling.textContent = l[k]; if (k === "font") document.fonts.load(`700 40px "${l.font}"`).then(paint); paint(); };
   });
   p.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { const k = b.dataset.t; l[k] = !l[k]; if (k === "marquee" && !l.mqs) l.mqs = 12; if (k === "scroll") ledRun(); paint(); props(); }));
   p.querySelectorAll("[data-led]").forEach((b) => (b.onclick = () => { l.led = b.dataset.led; paint(); props(); }));
+  p.querySelectorAll("[data-lmode]").forEach((b) => (b.onclick = () => { l.ledmode = b.dataset.lmode; paint(); props(); }));
   p.querySelectorAll("[data-lbg]").forEach((b) => (b.onclick = () => { l.ledbg = b.dataset.lbg; paint(); props(); }));
   p.querySelector("[data-imgreset]")?.addEventListener("click", () => { Object.assign(l, IMG0); paint(); props(); });
   p.querySelectorAll("[data-flip]").forEach((b) => (b.onclick = () => { l[b.dataset.flip] = !l[b.dataset.flip]; paint(); props(); }));
@@ -801,7 +819,7 @@ document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTo
 const adders = {
   text: () => mk({ id: id++, type: "text", name: "ข้อความใหม่", text: "ข้อความใหม่", size: 90, color: "#141414", weight: 600, land: [600, 420, 720, 200], port: [120, 800, 840, 260], boxOn: false, bg: "#ffffff", alpha: 80 }),
   image: () => mk({ id: id++, type: "image", name: "รูปใหม่", land: [700, 300, 520, 400], port: [200, 700, 680, 520], zoom: 100, ox: 50, oy: 50, ...IMG0 }),
-  led: () => mk({ id: id++, type: "led", name: "ป้าย LED", text: "ยินดีต้อนรับ\nผู้มาเยือน", led: "#ff2a1f", ledbg: "#0a0505", dim: true, ledClear: false, dot: 12, fsz: 78, speed: 20, scroll: true, land: [260, 240, 1400, 600], port: [60, 600, 960, 520] }),
+  led: () => mk({ id: id++, type: "led", name: "ป้าย LED", text: "ยินดีต้อนรับ\nผู้มาเยือน", led: "#ff2a1f", led2: "#29e36b", led3: "#2a7bff", ledmode: "one", glow: 28, frame: false, ledbg: "#000000", dim: true, ledClear: false, dot: 16, fsz: 78, speed: 20, scroll: true, land: [260, 240, 1400, 600], port: [60, 600, 960, 520] }),
 };
 document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { const l = adders[b.dataset.add](); layers.push(l); setTool("move"); pick(l.id); }));
 document.querySelectorAll("[data-shape]").forEach((b) => (b.onclick = () => {
