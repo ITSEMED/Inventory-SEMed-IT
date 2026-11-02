@@ -25,8 +25,10 @@ const LS_BOOTLOG = "semed-tv-bootlog";
 const LS_RELOAD = "semed-tv-reload-at";
 const LS_TALLY = "semed-tv-tally"; // ยอดการเล่นที่ยังไม่ได้ส่ง (ชุด C)
 const LS_TALLY_PENDING = "semed-tv-tally-pending"; // ชุดที่ส่งแล้วรอเซิร์ฟเวอร์ยืนยัน — ส่งซ้ำด้วย batchId เดิม
-const POLL_MS = 5 * 60_000;
-const BEAT_MS = 5 * 60_000;
+// รอบสำรอง — การเปลี่ยนสื่อ/ประกาศด่วนมาทางสัญญาณ realtime แล้วดึงทันที · ลดจาก 5 นาทีเพื่อประหยัด Fluid Active CPU ของ Vercel
+const POLL_MS = 15 * 60_000;
+// ต้องสั้นกว่า SCREEN_FRESH_MINUTES (30 นาที) หลายเท่า พลาดสองรอบต้องยังไม่นับว่าจอหลุด
+const BEAT_MS = 10 * 60_000;
 const PAIR_POLL_MS = 3_000;
 const MAX_TIMEOUT = 2_000_000_000;
 
@@ -535,7 +537,7 @@ export function TvPlayer() {
       await sendPlays();
     }
 
-    /** ส่งยอดการเล่นเป็นชุด (ทุก 5 นาทีต่อจาก beat) — ชุดที่ยังไม่ได้ยืนยันส่งซ้ำด้วย batchId เดิม กันนับซ้ำ */
+    /** ส่งยอดการเล่นเป็นชุด (ทุก 10 นาทีต่อจาก beat) — ชุดที่ยังไม่ได้ยืนยันส่งซ้ำด้วย batchId เดิม กันนับซ้ำ */
     async function sendPlays(): Promise<void> {
       if (dead || !token || sendingPlays) return;
       flushSeg();

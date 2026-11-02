@@ -11,7 +11,7 @@ export type MediaLite = {
 };
 export type Hours = { open: string; close: string; days: number[] }; // days 0=อาทิตย์
 
-/** จอถือว่า "เห็นล่าสุดใหม่" เมื่อ heartbeat (ทุก 5 นาที) ไม่เก่ากว่านี้ — ตรงกับ "หลุด = เลยเวลาเปิด 30 นาที" */
+/** จอถือว่า "เห็นล่าสุดใหม่" เมื่อ heartbeat (ทุก 10 นาที) ไม่เก่ากว่านี้ — ตรงกับ "หลุด = เลยเวลาเปิด 30 นาที" */
 export const SCREEN_FRESH_MINUTES = 30;
 
 const THAI_OFFSET_MS = 7 * 3600_000;
