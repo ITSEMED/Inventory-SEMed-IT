@@ -257,6 +257,14 @@ button.nxsn-slot:hover, .nxsn-slot.over { background: rgb(var(--nx-w) / 0.04); }
 .nxsn-thumb { display: grid; gap: 6px; justify-items: start; min-height: 44px; padding: 0; background: none; border: 0; color: var(--nx-soft); font: inherit; font-size: 13px; text-align: left; cursor: zoom-in; }
 .nxsn-thumb > i { position: relative; display: grid; place-items: center; border-radius: 6px; overflow: hidden; background: linear-gradient(140deg, var(--nx-c7), var(--nx-c1)); box-shadow: 0 0 0 1px rgb(var(--nx-w) / 0.15); transition: box-shadow .15s; }
 .nxsn-thumb > i :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* จออีกแนวในตัวอย่าง: ไฟล์แนวเดียววาดตามแบบที่เลือก — กล่องหมุนกว้าง = ความสูงกรอบ สูง = ความกว้างกรอบ (ค่าเดียวกับ .nxin-scr.lb) */
+.nxsn-thumb > i.cross { background: #000; }
+.nxsn-thumb > i.cross[data-f="contain"] :is(img, video) { object-fit: contain; }
+.nxsn-thumb > i.cross:is([data-f="cw"], [data-f="ccw"]) :is(img, video) { inset: auto; left: 50%; top: 50%; }
+.nxsn-thumb > i.cross[data-o="land"]:is([data-f="cw"], [data-f="ccw"]) :is(img, video) { width: 72px; height: 128px; }
+.nxsn-thumb > i.cross[data-o="port"]:is([data-f="cw"], [data-f="ccw"]) :is(img, video) { width: 72px; height: 41px; }
+.nxsn-thumb > i.cross[data-f="cw"] :is(img, video) { transform: translate(-50%, -50%) rotate(90deg); }
+.nxsn-thumb > i.cross[data-f="ccw"] :is(img, video) { transform: translate(-50%, -50%) rotate(-90deg); }
 .nxsn-thumb:hover > i, .nxsn-thumb:focus-visible > i { box-shadow: 0 0 0 2px var(--nx-text); }
 .nxsn-thumb em { font-style: normal; color: var(--nx-info); }
 .nxsn-play { position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); color: #fff; font-size: 13px; font-style: normal; }

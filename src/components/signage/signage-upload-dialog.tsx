@@ -562,13 +562,15 @@ export function SignageUploadDialog({
   };
 
   const thumb = (k: SlotKey) => {
-    const s = slots[k];
+    // ไฟล์แนวเดียว + เล่นบนจออีกแนว → จอที่ไม่มีไฟล์ของตัวเองวาดไฟล์อีกแนวตามแบบที่เลือก (ตรงกับแผงควบคุม)
+    const cross = !(slots[k]?.state === "ok") && boxed;
+    const s = cross ? slots[k === "land" ? "port" : "land"] : slots[k];
     const land = k === "land";
     const sz = land ? { width: 128, height: 72 } : { width: 41, height: 72 };
     const lbl = land ? "จอแนวนอน" : "จอแนวตั้ง";
     if (!s || s.state !== "ok") return <figure key={k}><i className="miss" style={sz}>ไม่มี</i>{lbl}</figure>;
     const inner = (
-      <i style={sz}>
+      <i style={sz} className={cross ? "cross" : undefined} data-f={cross ? crossFit : undefined} data-o={cross ? k : undefined}>
         {s.preview && (s.meta?.mime.startsWith("video/")
           ? <video src={s.preview} muted playsInline preload="metadata" />
           // eslint-disable-next-line @next/next/no-img-element -- blob: ของไฟล์ในเครื่อง
