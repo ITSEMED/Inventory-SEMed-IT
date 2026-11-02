@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { IMAGE_FX_DEFAULT as FX0, parseSlideDoc as parseDoc, validateSlideDoc as checkDoc } from "./slide-doc.pure";
 import { type SlideDoc, docPaths, docSummary, nextLayerId, parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
 import { TEMPLATE_KEYS, templateDoc } from "./slide-templates.pure";
 
@@ -97,4 +98,22 @@ test("docSummary + nextLayerId", () => {
   const d = templateDoc("notice");
   assert.equal(docSummary(d), "เปิดรับบริจาคโลหิต");
   assert.equal(nextLayerId(d), Math.max(...d.layers.map((l) => l.id)) + 1);
+});
+
+test("เอกสารเก่าที่ยังไม่มีฟิลด์ E4: parse เติมค่าเริ่มต้นและผ่านการตรวจ", () => {
+  const old = { v: 1, tpl: "notice", bg: { kind: "tpl" }, layers: [
+    { id: 1, type: "text", name: "ก", text: "ก", land: { x: 0, y: 0, w: 100, r: 0 }, port: { x: 0, y: 0, w: 100, r: 0 } },
+    { id: 2, type: "image", name: "ข", src: { builtin: "semed-logo" }, land: { x: 0, y: 0, w: 100, r: 0 }, port: { x: 0, y: 0, w: 100, r: 0 } },
+  ] };
+  const d = parseDoc(old)!;
+  assert.equal(checkDoc(d), null);
+  assert.deepEqual((d.layers[1] as { img: unknown }).img, FX0);
+  assert.equal(d.layers[0].land.h, undefined);
+});
+
+test("ความสูงและค่าปรับรูปนอกช่วงไม่ผ่าน", () => {
+  const base = { id: 1, type: "image", name: "ข", src: null, land: { x: 0, y: 0, w: 100, r: 0, h: 5 }, port: { x: 0, y: 0, w: 100, r: 0 } };
+  assert.match(checkDoc(parseDoc({ v: 1, tpl: "notice", bg: { kind: "tpl" }, layers: [base] })!)!, /ความสูง/);
+  const ok = { ...base, land: { x: 0, y: 0, w: 100, r: 0, h: 50 }, img: { bright: 999 } };
+  assert.match(checkDoc(parseDoc({ v: 1, tpl: "notice", bg: { kind: "tpl" }, layers: [ok] })!)!, /ปรับแสงสี/);
 });

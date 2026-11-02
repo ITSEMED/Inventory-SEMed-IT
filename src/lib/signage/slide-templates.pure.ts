@@ -1,7 +1,7 @@
 // แบบเริ่มต้น (template) ของสไลด์ข้อความ 7 แบบ — ค่ายกมาจาก docs/mockups/signage-editor.src.html (TEMPLATES/tplDoc)
 // CSS พื้นหลังอยู่ที่นี่ที่เดียว (เอกสารเก็บแค่คีย์) · {{SW}} = ขนาดลายโค้ง ตัววาดแทนเป็นพิกเซลตามแนวจอ
 import {
-  type ImageLayer, type ImageSrc, type Pos, type SlideDoc, type TemplateKey, type TextLayer, TEMPLATE_KEYS,
+  type ImageLayer, type ImageSrc, type Pos, type SlideDoc, type TemplateKey, type TextLayer, IMAGE_FX_DEFAULT, TEMPLATE_KEYS,
 } from "./slide-doc.pure";
 
 export { TEMPLATE_KEYS, type TemplateKey };
@@ -33,11 +33,12 @@ function factory() {
     align: o.align ?? "center", lh: o.lh ?? 1.3, ls: 0, color: o.color ?? "#3e5122", opacity: 100,
     stroke: { on: false, w: 4, color: "#ffffff" },
     shadow: { on: !!o.shadow, x: 0, y: 6, blur: 14, alpha: 45, color: "#000000", ...(o.shadow ?? {}) },
-    box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24, ...(o.box ?? {}) },
+    box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24, bw: 0, bc: "#ffffff", sh: false, d3: 0, d3c: "#000000", ...(o.box ?? {}) },
+    d3: { w: 0, color: "#000000" },
     land: o.land, port: o.port,
   });
   const IMGL = (name: string, src: ImageSrc, land: Pos, port: Pos): ImageLayer => ({
-    id: seq++, type: "image", name, hidden: false, locked: false, src, opacity: 100,
+    id: seq++, type: "image", name, hidden: false, locked: false, src, opacity: 100, img: { ...IMAGE_FX_DEFAULT },
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" }, land, port,
   });
   return { TXT, IMGL };

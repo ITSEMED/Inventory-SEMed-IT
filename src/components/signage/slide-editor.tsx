@@ -9,7 +9,7 @@ import { type Ori, type Pos, type SlideDoc, type SlideLayer, type TextLayer, SLI
 import { TEMPLATES, templateDoc } from "@/lib/signage/slide-templates.pure";
 import { type AssetResolver, fitScale, rgba, textStyle } from "@/lib/signage/slide-render.pure";
 import {
-  type Guide, type Hist, HIST_MAX, alignToCanvas, copyLayout, histInit, histRedo, histUndo, layoutTargetNote, moveLayer, newImageLayer, newTextLayer, placeLayer, snapMove,
+  type Guide, type Handle, type Hist, HIST_MAX, alignToCanvas, copyLayout, histInit, histRedo, histUndo, layoutTargetNote, moveLayer, newImageLayer, newTextLayer, placeLayer, resizeBox, snapMove,
 } from "@/lib/signage/slide-edit.pure";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { SlideCanvas, SlideThumb } from "./slide-canvas";
@@ -23,7 +23,7 @@ import "./slide-editor.css";
 // handler ของ pointer/คีย์บอร์ดอ่านสถานะจาก ref เสมอ (กับดัก: pointerup มาก่อน React render แล้วอ่าน state เก่า)
 
 const MAX_IMG_BYTES = 50 * 1024 * 1024;
-type Act = { kind: "move" | "e" | "w" | "se" | "nw" | "r"; id: number; start: Pos; pt: { x: number; y: number }; size: number; h: number; moved: boolean; typeOnClick: boolean };
+type Act = { kind: "move" | "r" | Handle; id: number; start: Pos; pt: { x: number; y: number }; size: number; h: number; moved: boolean; typeOnClick: boolean };
 
 export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCancel }: {
   title: string; initial: SlideDoc; initialUrls: Record<string, string>;
@@ -141,14 +141,11 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
       const r = e.altKey ? { x: Math.round(box.x), y: Math.round(box.y), guides: [] } : snapMove(box, others, ori, 8 / scaleRef.current);
       p = { ...s0, x: r.x, y: r.y };
       setGuides(r.guides);
-    } else if (a.kind === "e") p.w = Math.max(40, Math.round(s0.w + dx));
-    else if (a.kind === "w") { const w = Math.max(40, Math.round(s0.w - dx)); p = { ...s0, x: s0.x + (s0.w - w), w }; }
-    else if (a.kind === "se" || a.kind === "nw") {
-      const f = Math.max(0.15, a.kind === "se" ? (s0.w + dx) / s0.w : (s0.w - dx) / s0.w);
-      p.w = Math.min(4000, Math.round(s0.w * f));
-      if (a.size) size = Math.max(8, Math.min(600, Math.round(a.size * f)));
-      if (a.kind === "nw") { p.x = Math.round(s0.x + s0.w - p.w); p.y = Math.round(s0.y + a.h - a.h * f); }
-    } else if (a.kind === "r") {
+    } else if (a.kind !== "r") {
+      const r = resizeBox(s0, a.h, a.kind, dx, dy, e.shiftKey);
+      p = r.pos;
+      if (r.f !== null && a.size) size = Math.max(8, Math.min(600, Math.round(a.size * r.f)));
+    } else {
       const cx = s0.x + s0.w / 2, cy = s0.y + a.h / 2;
       let deg = (Math.atan2(pt.y - cy, pt.x - cx) * 180) / Math.PI + 90;
       if (e.shiftKey) deg = Math.round(deg / 15) * 15;
@@ -236,6 +233,9 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     if (!l) return "#000000";
     if (k === "color") return (l as TextLayer).color;
     if (k === "box.color") return (l as TextLayer).box.color;
+    if (k === "box.bc") return (l as TextLayer).box.bc;
+    if (k === "box.d3c") return (l as TextLayer).box.d3c;
+    if (k === "d3.color") return (l as TextLayer).d3.color;
     return l[k === "stroke.color" ? "stroke" : "shadow"].color;
   };
   const setColor = (k: ColorKey, hex: string) => {
@@ -246,6 +246,9 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     patchLayer(true)((l) => {
       if (k === "color") return { ...(l as TextLayer), color: hex };
       if (k === "box.color") return { ...(l as TextLayer), box: { ...(l as TextLayer).box, color: hex } };
+      if (k === "box.bc") return { ...(l as TextLayer), box: { ...(l as TextLayer).box, bc: hex } };
+      if (k === "box.d3c") return { ...(l as TextLayer), box: { ...(l as TextLayer).box, d3c: hex } };
+      if (k === "d3.color") return { ...(l as TextLayer), d3: { ...(l as TextLayer).d3, color: hex } };
       const part = k === "stroke.color" ? "stroke" : "shadow";
       return { ...l, [part]: { ...l[part], color: hex } } as SlideLayer;
     });
@@ -372,9 +375,9 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
               <SlideCanvas doc={shown} ori={ori} resolve={resolve} editing
                 onLayerDoubleClick={(id) => { const l = L(id); if (l?.type === "text" && !l.locked) { pick(id); setTyping(id); } }} />
               {selLayer && !selLayer.hidden && typing === null && (
-                <div className="nxsle-sel" style={{ left: selLayer[ori].x, top: selLayer[ori].y, width: selLayer[ori].w, height: heights[selLayer.id] ?? 100, transform: `rotate(${selLayer[ori].r}deg)` }}>
+                <div className="nxsle-sel" style={{ left: selLayer[ori].x, top: selLayer[ori].y, width: selLayer[ori].w, height: selLayer[ori].h ?? heights[selLayer.id] ?? 100, transform: `rotate(${selLayer[ori].r}deg)` }}>
                   <span className="tag">{selLayer.name}{selLayer.locked ? " · ล็อก" : ""}</span>
-                  {!selLayer.locked && (["r", "nw", "w", "e", "se"] as const).map((k) => <span key={k} className={`h ${k}`} data-h={k} />)}
+                  {!selLayer.locked && (["r", "n", "s", "e", "w", "nw", "ne", "sw", "se"] as const).map((k) => <span key={k} className={`h ${k}`} data-h={k} />)}
                 </div>
               )}
               {guides.map((g, i) => (g.v !== undefined
@@ -401,7 +404,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
               <button type="button" className="nxsle-ib" aria-label="ขยาย" onClick={() => setZoom(Math.min(2, s * 1.25))}>＋</button>
               <button type="button" className="nxsle-ib" onClick={() => setZoom(null)}>พอดี</button>
             </div>
-            <div className="nxsle-hint">ลาก = ย้าย · มือจับข้าง = ความกว้าง · มุม = ขยายทั้งชิ้น · วงกลมบน = หมุน (Shift = ทีละ 15°) · Alt = ไม่ดูดเส้นนำแนว · คลิกตัวอักษรของชิ้นที่เลือกอยู่ = พิมพ์ · ลูกศร = ขยับ 1px (Shift = 10) · Del = ลบ · Ctrl+D = ทำซ้ำ</div>
+            <div className="nxsle-hint">ลาก = ย้าย · มือจับ 8 จุด = ยืดอิสระ · Shift ค้างตอนยืด = รักษาสัดส่วน · วงกลมบน = หมุน (Shift = ทีละ 15°) · Alt = ไม่ดูดเส้นนำแนว · คลิกตัวอักษรของชิ้นที่เลือกอยู่ = พิมพ์ · ลูกศร = ขยับ 1px (Shift = 10) · Del = ลบ · Ctrl+D = ทำซ้ำ</div>
           </div>
           <aside className="nxsle-right" aria-label="คุณสมบัติ">
             <PropsPanel

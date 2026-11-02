@@ -1,6 +1,6 @@
 // ตรรกะ pure ของตัวแก้ไขสไลด์ — เส้นนำแนว, คัดลอกตำแหน่งข้ามแนว, ลำดับชั้น, จัดวางเทียบจอ, ประวัติเลิกทำ/ทำซ้ำ
 // ยกจาก docs/mockups/signage-editor.src.html (pointermove/copyLayout/data-al/commit) · ห้ามพึ่ง DOM ที่นี่
-import { type ImageLayer, type ImageSrc, type Ori, type Pos, type SlideDoc, type TextLayer, SLIDE_REF } from "./slide-doc.pure";
+import { type ImageLayer, type ImageSrc, type Ori, type Pos, type SlideDoc, type TextLayer, IMAGE_FX_DEFAULT, SLIDE_REF } from "./slide-doc.pure";
 
 export type Guide = { v?: number; h?: number };
 
@@ -38,7 +38,7 @@ export function copyLayout(doc: SlideDoc, from: Ori): SlideDoc {
     ...doc,
     layers: doc.layers.map((l) => {
       const q = l[from];
-      return { ...l, [to]: { x: Math.round((q.x / W1) * W2), y: Math.round((q.y / H1) * H2), w: Math.max(20, Math.round((q.w / W1) * W2)), r: q.r } };
+      return { ...l, [to]: { x: Math.round((q.x / W1) * W2), y: Math.round((q.y / H1) * H2), w: Math.max(20, Math.round((q.w / W1) * W2)), r: q.r, ...(q.h !== undefined ? { h: Math.max(20, Math.round((q.h / H1) * H2)) } : {}) } };
     }),
   };
 }
@@ -122,16 +122,41 @@ export function newTextLayer(id: number): TextLayer {
     id, type: "text", name: "ข้อความใหม่", hidden: false, locked: false, text: "พิมพ์ข้อความ", font: "Noto Sans Thai", size: 72, weight: 700,
     italic: false, underline: false, align: "center", lh: 1.3, ls: 0, color: "#3e5122", opacity: 100,
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 6, blur: 14, alpha: 45, color: "#000000" },
-    box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24 },
+    box: { on: false, color: "#ffffff", alpha: 80, radius: 16, pad: 24, bw: 0, bc: "#ffffff", sh: false, d3: 0, d3c: "#000000" }, d3: { w: 0, color: "#000000" },
     land: { x: 560, y: 480, w: 800, r: 0 }, port: { x: 140, y: 880, w: 800, r: 0 },
   };
 }
 export function newImageLayer(id: number, src: ImageSrc): ImageLayer {
   return {
-    id, type: "image", name: "โลโก้ / รูปใหม่", hidden: false, locked: false, src, opacity: 100,
+    id, type: "image", name: "โลโก้ / รูปใหม่", hidden: false, locked: false, src, opacity: 100, img: { ...IMAGE_FX_DEFAULT },
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
     land: { x: 810, y: 470, w: 300, r: 0 }, port: { x: 390, y: 900, w: 300, r: 0 },
   };
+}
+
+export type Handle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+/**
+ * ยืดชิ้นงานจากมือจับ 8 จุด — ยืดอิสระแยกกว้าง/สูง · keep (Shift ค้าง) = รักษาสัดส่วน: มุมยึดมุมตรงข้าม ขอบขยายรอบแกนกลาง
+ * h = ความสูงตอนเริ่มลาก (ของจริงที่วาดอยู่ แม้ชั้นยังสูงอัตโนมัติ) · คืนตัวคูณ f เมื่อรักษาสัดส่วน เพื่อให้ตัวอักษรขยายตาม
+ */
+export function resizeBox(s: Pos, h: number, k: Handle, dx: number, dy: number, keep: boolean): { pos: Pos; f: number | null } {
+  const MIN = 40, MAX = 4000, cl = (v: number) => Math.min(MAX, Math.max(MIN, Math.round(v)));
+  const E = k.includes("e"), W = k.includes("w"), S = k.includes("s"), N = k.includes("n");
+  let nw = E ? cl(s.w + dx) : W ? cl(s.w - dx) : s.w;
+  let nh = S ? cl(h + dy) : N ? cl(h - dy) : h;
+  let f: number | null = null;
+  if (keep) {
+    const fx = nw / s.w, fy = nh / h;
+    f = k.length === 2 ? Math.max(fx, fy) : E || W ? fx : fy;
+    f = Math.max(MIN / Math.min(s.w, h), Math.min(MAX / Math.max(s.w, h), f));
+    nw = Math.round(s.w * f);
+    nh = Math.round(h * f);
+  }
+  const x = W ? s.x + s.w - nw : E ? s.x : Math.round(s.x + (s.w - nw) / 2);
+  const y = N ? Math.round(s.y + h - nh) : S ? s.y : Math.round(s.y + (h - nh) / 2);
+  const touchH = keep || N || S;
+  const pos: Pos = { ...s, x, y, w: nw, ...(touchH ? { h: nh } : {}) };
+  return { pos, f };
 }
 
 /** ค่าจากช่องตัวเลขระหว่างพิมพ์ — ไม่ใช่ตัวเลข/ยังไม่อยู่ในช่วง = null (ยังไม่เปลี่ยนค่าจริง ไม่บังคับค่าทับสิ่งที่กำลังพิมพ์) */

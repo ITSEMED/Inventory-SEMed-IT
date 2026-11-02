@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateSlideDoc } from "./slide-doc.pure";
 import { templateDoc } from "./slide-templates.pure";
-import { HIST_MAX, alignToCanvas, copyLayout, histInit, histPush, histRedo, histUndo, layoutTargetNote, moveLayer, placeLayer, snapMove } from "./slide-edit.pure";
+import { HIST_MAX, alignToCanvas, copyLayout, histInit, histPush, histRedo, histUndo, layoutTargetNote, moveLayer, placeLayer, resizeBox, snapMove } from "./slide-edit.pure";
 
 test("placeLayer: ลากขึ้นและลงได้ตำแหน่งของเป้าหมาย · เป้าหมายไม่มีจริง = เอกสารเดิม", () => {
   const d = templateDoc("notice"), ids = d.layers.map((l) => l.id), [a, b] = [ids[0], ids[ids.length - 1]];
@@ -20,6 +20,32 @@ test("layoutTargetNote: แยกตามแนวจอ · จอตั้ง�
   assert.match(layoutTargetNote("port", [land]).text, /ไม่มีจอแนวตั้ง/);
   assert.match(layoutTargetNote("land", []).text, /ยังไม่ได้เลือกจอปลายทาง/);
   assert.match(layoutTargetNote("land", [land, land, land, land, land]).text, /และอีก 2 จอ$/);
+});
+
+test("resizeBox: ยืดอิสระทุกทิศ · ขอบซ้าย/บนยึดด้านตรงข้าม · ยืดข้างไม่สร้างความสูง", () => {
+  const s = { x: 100, y: 100, w: 400, r: 0 };
+  assert.deepEqual(resizeBox(s, 200, "e", 50, 0, false).pos, { ...s, w: 450 });
+  assert.deepEqual(resizeBox(s, 200, "s", 0, 60, false).pos, { ...s, h: 260 });
+  assert.deepEqual(resizeBox(s, 200, "n", 0, -60, false).pos, { ...s, y: 40, h: 260 });
+  assert.deepEqual(resizeBox(s, 200, "nw", -40, -20, false).pos, { ...s, x: 60, y: 80, w: 440, h: 220 });
+  assert.equal(resizeBox(s, 200, "e", -999, 0, false).pos.w, 40);
+});
+
+test("resizeBox: Shift รักษาสัดส่วน · มุมยึดมุมตรงข้าม · ขอบขยายรอบแกนกลาง · คืนตัวคูณ", () => {
+  const s = { x: 100, y: 100, w: 400, r: 0 };
+  const a = resizeBox(s, 200, "se", 100, 10, true);
+  assert.equal(a.f, 1.25);
+  assert.deepEqual(a.pos, { ...s, w: 500, h: 250 });
+  const b = resizeBox(s, 200, "nw", -100, 0, true).pos;
+  assert.deepEqual([b.x + b.w, b.y + b.h!], [500, 300]);
+  const c = resizeBox(s, 200, "s", 0, 100, true).pos;
+  assert.deepEqual(c, { ...s, x: 0, w: 600, h: 300 });
+});
+
+test("copyLayout: ความสูงที่ตั้งไว้แปลงสัดส่วนตามแนวจอ", () => {
+  const d = templateDoc("notice"), id = d.layers[0].id;
+  const set = { ...d, layers: d.layers.map((l) => (l.id === id ? { ...l, land: { ...l.land, h: 540 } } : l)) };
+  assert.equal(copyLayout(set, "land").layers.find((l) => l.id === id)!.port.h, 960);
 });
 
 test("snapMove: ขอบซ้ายห่างกึ่งกลางจอ ≤ เกณฑ์ → ดูดเข้า พร้อมเส้นนำแนว", () => {

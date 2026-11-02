@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Ori, type SlideDoc, type SlideLayer, type TextLayer, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
+import { type ImageFx, type ImageLayer, type Ori, type SlideDoc, type SlideLayer, type TextLayer, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
 import { TEMPLATES } from "@/lib/signage/slide-templates.pure";
 import { type Hsv, hexToHsv, hsvToHex, parseNumInput } from "@/lib/signage/slide-edit.pure";
 import { fontFamily } from "@/lib/signage/slide-render.pure";
@@ -9,7 +9,7 @@ import { fontFamily } from "@/lib/signage/slide-render.pure";
 // แผงคุณสมบัติ + ถาดสี ของตัวแก้ไขสไลด์ — ยกจาก renderProps/drawCp ใน docs/mockups/signage-editor.src.html
 // ค่าเปลี่ยนระหว่างลาก/พิมพ์ = live (ไม่ลงประวัติ) · ปล่อยเมาส์/ออกจากช่อง = commit (ลงประวัติเลิกทำ 1 ขั้น)
 
-export type ColorKey = "color" | "stroke.color" | "shadow.color" | "box.color" | "bg.c1" | "bg.c2";
+export type ColorKey = "color" | "stroke.color" | "shadow.color" | "box.color" | "box.bc" | "box.d3c" | "d3.color" | "bg.c1" | "bg.c2";
 export const BRAND_COLORS = ["#2f7d4a", "#3e5122", "#6aa431", "#e2b84a", "#e0902a", "#b3121b", "#1d3a6b", "#141414", "#ffffff", "#f4f1e6", "#5b5b5b", "#0f9d58", "#1d4ed8", "#ffcc1a", "#dff3ea", "#00000000"];
 const FONT_LABEL: Record<string, string> = { "Noto Serif Thai": "Noto Serif Thai (มีเชิง)" };
 const WEIGHTS: [number, string][] = [[300, "บาง"], [400, "ปกติ"], [500, "กลาง"], [600, "กึ่งหนา"], [700, "หนา"], [800, "หนามาก"], [900, "ดำ"]];
@@ -80,7 +80,7 @@ export function PropsPanel({
   onDelete: () => void; onDuplicate: () => void; onAlign: (how: "l" | "cx" | "r" | "t" | "cy" | "b") => void;
   onUploadImage: () => void; onUploadBg: () => void; uploading: boolean;
 }) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ pos: true, txt: true, fill: true, stroke: true, shadow: true, box: false, bg: true, img: true });
+  const [open, setOpen] = useState<Record<string, boolean>>({ pos: true, txt: true, fill: true, stroke: true, shadow: true, d3: false, box: false, bg: true, img: true, adj: true, crop: false });
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const S = (k: string, title: string, children: ReactNode) => <Sec k={k} title={title} open={!!open[k]} onToggle={toggle}>{children}</Sec>;
 
@@ -114,13 +114,16 @@ export function PropsPanel({
   const p = sel[ori];
   const pl = patchLayer(true);
   const pc = patchLayer(false);
-  const setPos = (k: "x" | "y" | "w" | "r", v: number) => pl((l) => ({ ...l, [ori]: { ...l[ori], [k]: v } }));
-  const posInput = (k: "x" | "y" | "w" | "r", lbl: string, min?: number, max?: number) => (
-    <label>{lbl}<input className="nxsle-inp" type="number" value={Math.round(p[k])} min={min} max={max}
+  const setPos = (k: "x" | "y" | "w" | "r" | "h", v: number) => pl((l) => ({ ...l, [ori]: { ...l[ori], [k]: v } }));
+  const posInput = (k: "x" | "y" | "w" | "r" | "h", lbl: string, min?: number, max?: number) => (
+    <label>{lbl}<input className="nxsle-inp" type="number" value={Math.round(p[k] ?? 0)} min={min} max={max}
       onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) setPos(k, v); }} onBlur={commit} aria-label={lbl === "⟲" ? "มุมหมุน" : lbl} /></label>
   );
   const pos = S("pos", "ตำแหน่งและขนาด", <>
-    <div className="nxsle-xy">{posInput("x", "X")}{posInput("y", "Y")}{posInput("w", "W", 20)}{posInput("r", "⟲", -180, 180)}</div>
+    <div className="nxsle-xy">{posInput("x", "X")}{posInput("y", "Y")}{posInput("w", "W", 20)}{p.h !== undefined && posInput("h", "H", 20)}{posInput("r", "⟲", -180, 180)}</div>
+    {p.h !== undefined && (
+      <button type="button" className="nxsle-ib" onClick={() => pc((l) => { const { h: _h, ...rest } = l[ori]; return { ...l, [ori]: rest }; })}>ใช้ความสูงอัตโนมัติ</button>
+    )}
     <div className="nxsle-f full"><span>จัดวางเทียบกับจอ</span>
       <div className="nxsle-tb" role="group" aria-label="จัดวางเทียบกับจอ">
         {([["l", "⇤", "ชิดซ้ายของจอ"], ["cx", "↔", "กึ่งกลางแนวนอน"], ["r", "⇥", "ชิดขวาของจอ"], ["t", "⤒", "ชิดบน"], ["cy", "↕", "กึ่งกลางแนวตั้ง"], ["b", "⤓", "ชิดล่าง"]] as const).map(([k, ic, t]) => (
@@ -151,6 +154,12 @@ export function PropsPanel({
   </>);
 
   if (sel.type === "image") {
+    const m = sel.img;
+    const setImg = (patch: Partial<ImageFx>, isLive = true) => (isLive ? pl : pc)((l) => ({ ...(l as ImageLayer), img: { ...(l as ImageLayer).img, ...patch } }));
+    const fx = (label: string, k: keyof ImageFx, min: number, max: number, unit?: string) => (
+      <Num key={k} label={label} unit={unit} value={m[k] as number} min={min} max={max} onLive={(v) => setImg({ [k]: v })} onCommit={commit} />
+    );
+    const adjusted = IMAGE_ADJUST_KEYS.some((k) => m[k] !== IMAGE_FX_DEFAULT[k]);
     return (
       <>
         {pos}
@@ -160,6 +169,19 @@ export function PropsPanel({
             <button type="button" className="nxsle-ib" onClick={() => pc((l) => ({ ...l, src: { builtin: "semed-logo" } }) as SlideLayer)}>โลโก้ รพ.</button>
           </div>
           <p className="nxsle-note">PNG หรือ JPG ไม่เกิน 50 MB · PNG พื้นโปร่งใสดูดีที่สุดกับโลโก้</p>
+        </>)}
+        {S("adj", "ปรับแสงและสี", <>
+          {fx("ความสว่าง", "bright", 0, 200, "%")}{fx("ความเปรียบต่าง", "contrast", 0, 200, "%")}{fx("ความสดของสี", "satur", 0, 200, "%")}
+          {fx("เฉดสี", "hue", -180, 180, "องศา")}{fx("โทนอุ่น", "warm", 0, 100, "%")}{fx("ขาวดำ", "gray", 0, 100, "%")}{fx("ความคมชัด", "sharp", 0, 100)}{fx("เบลอ", "blur", 0, 40, "px")}
+          <div className="nxsle-row2">
+            <button type="button" className="nxsle-ib" aria-pressed={m.flipX} onClick={() => setImg({ flipX: !m.flipX }, false)}>⇋ พลิกซ้าย-ขวา</button>
+            <button type="button" className="nxsle-ib" aria-pressed={m.flipY} onClick={() => setImg({ flipY: !m.flipY }, false)}>⇅ พลิกบน-ล่าง</button>
+          </div>
+          <button type="button" className="nxsle-ib" disabled={!adjusted} onClick={() => setImg(Object.fromEntries(IMAGE_ADJUST_KEYS.map((k) => [k, IMAGE_FX_DEFAULT[k]])), false)}>ล้างค่าปรับแต่ง</button>
+        </>)}
+        {S("crop", "กรอบและครอป", <>
+          {fx("มุมโค้ง", "radius", 0, 400, "px")}{fx("ซูม", "zoom", 100, 400, "%")}{fx("เลื่อนแนวนอน", "ox", 0, 100, "%")}{fx("เลื่อนแนวตั้ง", "oy", 0, 100, "%")}
+          <p className="nxsle-note">ยืดกรอบรูปด้วยมือจับบนผืนงาน รูปจะเต็มกรอบและตัดส่วนเกิน</p>
         </>)}
         {strokeSec(30, "เส้นขอบรูป")}
         {shadowSec}
@@ -206,12 +228,21 @@ export function PropsPanel({
       {S("fill", "สี", <Chip label="สีตัวอักษร" value={t.color} onOpen={(b) => openColor("color", b)} />)}
       {strokeSec(40, "เส้นขอบตัวอักษร")}
       {shadowSec}
+      {S("d3", "ยกนูน 3 มิติ (ตัวอักษร)", <>
+        <Num label="ความนูน" unit="px" value={t.d3.w} min={0} max={MAX_DEPTH} onLive={(v) => pt((l) => ({ ...l, d3: { ...l.d3, w: v } }), true)} onCommit={commit} />
+        <Chip label="สีด้านข้าง" value={t.d3.color} onOpen={(b) => openColor("d3.color", b)} />
+      </>)}
       {S("box", "กล่องพื้นหลังข้อความ", <>
         <Tgl label="เปิดกล่อง" on={t.box.on} onChange={(v) => pt((l) => ({ ...l, box: { ...l.box, on: v } }))} />
         <Chip label="สีกล่อง" value={t.box.color} onOpen={(b) => openColor("box.color", b)} />
         <Num label="ความทึบ" unit="%" value={t.box.alpha} min={0} max={100} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, alpha: v } }), true)} onCommit={commit} />
         <Num label="มุมโค้ง" unit="px" value={t.box.radius} min={0} max={200} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, radius: v } }), true)} onCommit={commit} />
         <Num label="ระยะขอบใน" unit="px" value={t.box.pad} min={0} max={120} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, pad: v } }), true)} onCommit={commit} />
+        <Num label="ความหนาเส้น" unit="px" value={t.box.bw} min={0} max={60} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, bw: v } }), true)} onCommit={commit} />
+        <Chip label="สีเส้น" value={t.box.bc} onOpen={(b) => openColor("box.bc", b)} />
+        <Tgl label="เงากล่อง" on={t.box.sh} onChange={(v) => pt((l) => ({ ...l, box: { ...l.box, sh: v } }))} />
+        <Num label="ยกนูน 3 มิติ" unit="px" value={t.box.d3} min={0} max={MAX_DEPTH} onLive={(v) => pt((l) => ({ ...l, box: { ...l.box, d3: v } }), true)} onCommit={commit} />
+        <Chip label="สีด้านข้าง" value={t.box.d3c} onOpen={(b) => openColor("box.d3c", b)} />
       </>)}
     </>
   );

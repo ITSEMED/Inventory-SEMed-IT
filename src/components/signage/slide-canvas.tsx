@@ -3,7 +3,7 @@
 import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useState } from "react";
 import { type Ori, type SlideDoc, SLIDE_REF } from "@/lib/signage/slide-doc.pure";
 import {
-  type AssetResolver, bgCss, fillStyle, fitScale, imageFilter, layerBoxStyle, strokeStyle, textStyle,
+  type AssetResolver, bgCss, fillStyle, fitScale, imageFilter, imageFrameStyle, imageStyle, layerBoxStyle, sharpFilterId, sharpKernel, strokeStyle, textStyle,
 } from "@/lib/signage/slide-render.pure";
 
 // ตัววาดสไลด์ข้อความตัวเดียว — ตัวแก้ไข ภาพย่อหลังบ้าน และหน้าเล่น /tv ใช้ร่วมกัน
@@ -44,16 +44,25 @@ export function SlideCanvas({
           }
           return (
             <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), filter: imageFilter(l) }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt="" draggable={false} style={{ display: "block", width: "100%", height: "auto", pointerEvents: "none", userSelect: "none" }} />
+              {l.img.sharp > 0 && (
+                <svg width={0} height={0} aria-hidden="true" style={{ position: "absolute" }}>
+                  <filter id={sharpFilterId(l.img.sharp)}><feConvolveMatrix order={3} preserveAlpha kernelMatrix={sharpKernel(l.img.sharp)} /></filter>
+                </svg>
+              )}
+              <div style={imageFrameStyle(l, ori)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" draggable={false} style={imageStyle(l, ori)} />
+              </div>
             </div>
           );
         }
         return (
           <div key={l.id} {...ev} style={layerBoxStyle(l, ori)}>
             <div style={textStyle(l)}>
-              {l.stroke.on && <span aria-hidden="true" style={strokeStyle(l)}>{l.text}</span>}
-              <span style={fillStyle(l)}>{l.text}</span>
+              <div style={{ position: "relative", width: "100%" }}>
+                {l.stroke.on && <span aria-hidden="true" style={strokeStyle(l)}>{l.text}</span>}
+                <span style={fillStyle(l)}>{l.text}</span>
+              </div>
             </div>
           </div>
         );

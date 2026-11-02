@@ -32,7 +32,7 @@ export function bgCss(doc: SlideDoc, ori: Ori, resolve: AssetResolver): string {
 
 export function layerBoxStyle(l: SlideLayer, ori: Ori): CSSProperties {
   const p = l[ori];
-  return { position: "absolute", left: p.x, top: p.y, width: p.w, transform: `rotate(${p.r}deg)`, transformOrigin: "50% 50%", opacity: l.opacity / 100 };
+  return { position: "absolute", left: p.x, top: p.y, width: p.w, ...(p.h !== undefined ? { height: p.h } : {}), transform: `rotate(${p.r}deg)`, transformOrigin: "50% 50%", opacity: l.opacity / 100 };
 }
 
 const slug = (f: SlideFont) => f.toLowerCase().replace(/\s+/g, "-");
@@ -42,17 +42,30 @@ export function fontFamily(f: SlideFont): string {
 }
 export const fontVarName = (f: SlideFont) => `--sf-${slug(f)}`;
 
-/** กล่องข้อความ (ฟอนต์ + กล่องพื้นหลัง) */
-export function textStyle(l: TextLayer): CSSProperties {
+/** ยกนูน 3 มิติ = เงาทึบซ้อนทีละพิกเซลไปทางขวาล่าง */
+export function depthShadow(n: number, color: string): string {
+  return Array.from({ length: n }, (_, i) => `${i + 1}px ${i + 1}px 0 ${rgba(color)}`).join(", ");
+}
+
+function boxStyle(b: TextLayer["box"]): CSSProperties {
+  const sh = [b.d3 > 0 ? depthShadow(b.d3, b.d3c) : "", b.sh ? "0 18px 40px rgb(0 0 0 / .35)" : ""].filter(Boolean).join(", ");
   return {
-    position: "relative", whiteSpace: "pre-wrap", overflowWrap: "anywhere",
-    fontFamily: fontFamily(l.font), fontSize: l.size, fontWeight: l.weight, fontStyle: l.italic ? "italic" : "normal",
-    textDecoration: l.underline ? "underline" : "none", lineHeight: l.lh, letterSpacing: `${l.ls / 100}em`, textAlign: l.align,
-    ...(l.box.on ? { background: rgba(l.box.color, l.box.alpha), borderRadius: l.box.radius, padding: l.box.pad } : {}),
+    background: rgba(b.color, b.alpha), borderRadius: b.radius, padding: b.pad, boxSizing: "border-box",
+    ...(b.bw > 0 ? { border: `${b.bw}px solid ${rgba(b.bc)}` } : {}), ...(sh ? { boxShadow: sh } : {}),
   };
 }
 
-const textShadow = (l: TextLayer) => (l.shadow.on ? `${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)}` : undefined);
+/** กล่องข้อความ (ฟอนต์ + กล่องพื้นหลัง) — ยืดสูงแล้วข้อความอยู่กึ่งกลางแนวตั้ง */
+export function textStyle(l: TextLayer): CSSProperties {
+  return {
+    position: "relative", display: "flex", alignItems: "center", height: "100%", whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+    fontFamily: fontFamily(l.font), fontSize: l.size, fontWeight: l.weight, fontStyle: l.italic ? "italic" : "normal",
+    textDecoration: l.underline ? "underline" : "none", lineHeight: l.lh, letterSpacing: `${l.ls / 100}em`, textAlign: l.align,
+    ...(l.box.on ? boxStyle(l.box) : {}),
+  };
+}
+
+const textShadow = (l: TextLayer) => [l.d3.w > 0 ? depthShadow(l.d3.w, l.d3.color) : "", l.shadow.on ? `${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)}` : ""].filter(Boolean).join(", ") || undefined;
 
 /** ชั้นเติมสี (บนสุด) — มีเส้นขอบแล้วเงาย้ายไปอยู่ชั้นเส้นขอบ */
 export function fillStyle(l: TextLayer): CSSProperties {
@@ -64,7 +77,6 @@ export function strokeStyle(l: TextLayer): CSSProperties {
   return {
     position: "absolute", inset: 0, color: "transparent", pointerEvents: "none",
     WebkitTextStroke: `${l.stroke.w * 2}px ${l.stroke.color}`, textShadow: textShadow(l),
-    ...(l.box.on ? { padding: l.box.pad } : {}),
   };
 }
 
@@ -75,6 +87,34 @@ export function imageFilter(l: ImageLayer): string | undefined {
   if (l.stroke.on) for (const [x, y] of DIRS) f.push(`drop-shadow(${(x * l.stroke.w).toFixed(1)}px ${(y * l.stroke.w).toFixed(1)}px 0 ${l.stroke.color})`);
   if (l.shadow.on) f.push(`drop-shadow(${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)})`);
   return f.length ? f.join(" ") : undefined;
+}
+
+/** กรอบรูป: ตัดมุมโค้ง + ส่วนเกินจากครอป */
+export function imageFrameStyle(l: ImageLayer, ori: Ori): CSSProperties {
+  return { overflow: "hidden", borderRadius: l.img.radius, ...(l[ori].h !== undefined ? { height: "100%" } : {}) };
+}
+
+export const sharpFilterId = (sharp: number) => `sf-sharp-${sharp}`;
+/** เมทริกซ์ความคมชัด (unsharp แบบ 3×3) ของ feConvolveMatrix */
+export function sharpKernel(sharp: number): string {
+  const a = sharp / 25;
+  return `0 ${-a} 0 ${-a} ${1 + 4 * a} ${-a} 0 ${-a} 0`;
+}
+
+/** ตัวรูป: ครอป/พลิกด้วย transform · ปรับแสงสีด้วย filter (ใส่เฉพาะค่าที่เปลี่ยนจากเดิม) */
+export function imageStyle(l: ImageLayer, ori: Ori): CSSProperties {
+  const m = l.img, z = m.zoom / 100;
+  const f = [
+    m.bright !== 100 ? `brightness(${m.bright}%)` : "", m.contrast !== 100 ? `contrast(${m.contrast}%)` : "", m.satur !== 100 ? `saturate(${m.satur}%)` : "",
+    m.hue ? `hue-rotate(${m.hue}deg)` : "", m.warm ? `sepia(${m.warm}%)` : "", m.gray ? `grayscale(${m.gray}%)` : "",
+    m.blur ? `blur(${m.blur}px)` : "", m.sharp ? `url(#${sharpFilterId(m.sharp)})` : "",
+  ].filter(Boolean).join(" ");
+  const flip = m.flipX || m.flipY || z !== 1;
+  return {
+    display: "block", width: "100%", height: l[ori].h !== undefined ? "100%" : "auto", objectFit: "cover", pointerEvents: "none", userSelect: "none",
+    ...(flip ? { transform: `scale(${(m.flipX ? -1 : 1) * z}, ${(m.flipY ? -1 : 1) * z})`, transformOrigin: `${m.ox}% ${m.oy}%` } : {}),
+    ...(f ? { filter: f } : {}),
+  };
 }
 
 /** สเกลให้ผืนขนาดอ้างอิงพอดีกล่อง w×h */
