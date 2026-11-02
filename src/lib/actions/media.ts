@@ -13,6 +13,8 @@ type ActionResult = { ok: boolean; error?: string };
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const DOC_TYPES = [...IMAGE_TYPES, "application/pdf"];
 const MB = 1024 * 1024;
+/** รูป 9:16 ที่สูง 1024px กว้างแค่ 576px ไม่พอกับแผงข้างบนจอความละเอียดสูง */
+const PROFILE_PHOTO_MAX_DIM = 1600;
 
 type UploadKind = "image" | "doc";
 
@@ -138,7 +140,7 @@ async function saveUserPhoto(where: { id: number } | { email: string }, formData
 
   const user = await prisma.appUser.findUniqueOrThrow({ where, select: { id: true, photoPath: true, email: true, employeeId: true } });
   const path = `users/${user.id}/photo-${Date.now()}.${extFor(file)}`;
-  await uploadObject(path, file, "image");
+  await uploadObject(path, file, "image", PROFILE_PHOTO_MAX_DIM);
   if (user.photoPath && user.photoPath !== path) await removeObjects([user.photoPath]).catch(() => {});
   await prisma.appUser.update({ where: { id: user.id }, data: { photoPath: path } });
   // ซิงก์รูปไปยังพนักงานที่ผูกกัน (ใช้รูปเดียวกันทั้งสองการ์ด)
@@ -197,7 +199,7 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
 
     const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { photoPath: true, fullName: true } });
     const path = `employees/${employeeId}/photo-${Date.now()}.${extFor(file)}`;
-    await uploadObject(path, file, "image");
+    await uploadObject(path, file, "image", PROFILE_PHOTO_MAX_DIM);
     if (emp.photoPath && emp.photoPath !== path) await removeObjects([emp.photoPath]).catch(() => {});
     await prisma.employee.update({ where: { id: employeeId }, data: { photoPath: path } });
     // ซิงก์รูปไปยังผู้ใช้ที่ผูกกัน

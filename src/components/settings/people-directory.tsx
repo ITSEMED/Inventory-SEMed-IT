@@ -134,7 +134,7 @@ function formatTenure(hireDateIso: string | null | undefined): string | null {
   return [years > 0 ? `${years} ปี` : null, restMonths > 0 ? `${restMonths} เดือน` : null].filter(Boolean).join(" ");
 }
 
-function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit: "cover" | "contain" }) {
+function Photo({ photo, name, fit, sizes }: { photo?: string | null; name: string; fit: "cover" | "contain"; sizes: string }) {
   const [broken, setBroken] = useState(false);
   if (photo && !broken) {
     // next/image: lazy-load (โหลดเฉพาะที่เลื่อนเห็น) + ย่อขนาดตามที่แสดงจริง (AVIF/WebP) → หน้าตั้งค่าเบา/เร็วขึ้น
@@ -147,7 +147,7 @@ function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit:
             alt=""
             aria-hidden="true"
             fill
-            sizes="(max-width: 640px) 50vw, 320px"
+            sizes="64px"
             style={{ objectFit: "cover", scale: "1.15", filter: "blur(22px) brightness(0.55)" }}
           />
         )}
@@ -155,7 +155,8 @@ function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit:
           src={photo}
           alt={name}
           fill
-          sizes="(max-width: 640px) 50vw, 320px"
+          sizes={sizes}
+          quality={90}
           onError={() => setBroken(true)}
           style={{ objectFit: fit, objectPosition: "center top" }}
         />
@@ -530,7 +531,7 @@ function ItemTags({ m, kind }: { m: Person; kind: "employee" | "user" }) {
 function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemProps) {
   return (
     <article className="nxset-pc" onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`} onKeyDown={openOnKey(onOpen)}>
-      <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="contain" /></div>
+      <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="contain" sizes="(max-width: 640px) 100vw, 400px" /></div>
       <div className="nxset-pct">
         <ActiveSwitch m={m} onToggle={onToggle} />
         <span className={cn("nxset-tag", m.isAdmin && "adm")}>{m.permLabel}</span>
@@ -554,7 +555,7 @@ function PersonRow({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemPr
   return (
     <div className={cn("nxset-row open", !m.isActive && "off")} onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`} onKeyDown={openOnKey(onOpen)}>
       <span className="nxset-av" aria-hidden="true">
-        {m.photoUrl ? <Image src={m.photoUrl} alt="" fill sizes="44px" /> : m.name.trim().charAt(0)}
+        {m.photoUrl ? <Image src={m.photoUrl} alt="" fill sizes="44px" quality={90} /> : m.name.trim().charAt(0)}
       </span>
       <div className="nxset-who">
         <b>{employeeDisplayName(m.name, m.nickname)}</b>
@@ -722,7 +723,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
       {/* หัว: รูปเต็มกว้าง ชื่อและสถานะทับบนม่านมืด */}
       <div className={cn("nxpw-hero", !m.photoUrl && "noph")}>
         {/* แผงกว้างกว่า 9:16 ถ้า contain จะเหลือแถบข้าง — เต็มกว้าง เสียปลายล่างของรูปที่ม่านมืดทับอยู่แล้ว */}
-        <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" /></div>
+        <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" sizes="(max-width: 640px) 100vw, 452px" /></div>
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
         {cropFile && <CropDialog file={cropFile} aspect={9 / 16} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
         <div className="nxpw-top">
@@ -1018,7 +1019,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
             const sel = p.id === toId;
             return (
               <button key={p.id} onClick={() => setToId(p.id)} className={cn("flex items-center gap-[11px] rounded-xl border px-3 py-2.5 text-left", sel ? "border-violet/50 bg-violet/[0.14]" : "border-border bg-card/60")}>
-                <div className="relative h-[38px] w-[38px] shrink-0 overflow-hidden rounded-[10px] bg-muted"><Photo photo={p.photoUrl} name={p.name} fit="cover" /></div>
+                <div className="relative h-[38px] w-[38px] shrink-0 overflow-hidden rounded-[10px] bg-muted"><Photo photo={p.photoUrl} name={p.name} fit="cover" sizes="38px" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{p.name}</p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>

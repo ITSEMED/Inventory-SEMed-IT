@@ -84,6 +84,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
+    // รูปโปรไฟล์ใช้ 90 (ค่าที่ไม่อยู่ในรายการถูกปัดเป็นค่าใกล้สุด)
+    qualities: [75, 90],
     remotePatterns: [
       {
         protocol: "https",
