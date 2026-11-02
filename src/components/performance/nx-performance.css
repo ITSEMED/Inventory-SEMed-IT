@@ -25,8 +25,8 @@
 .ini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 200; color: var(--nx-muted); pointer-events: none; }
 
 /* ---------- หน้าเลือก: แถวยืนเรียง ---------- */
-.nxpb-line { display: flex; gap: 10px; height: clamp(440px, 66vh, 660px); min-width: 0; }
-.nasx .nxpb-pan { position: relative; flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; text-align: left; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.06), rgb(var(--nx-w) / 0.015)); color: var(--nx-text); transition: flex-grow .55s cubic-bezier(.16, 1, .3, 1), border-color .25s, box-shadow .3s; animation: nxpb-card .5s cubic-bezier(.2, .9, .25, 1) both; }
+.nxpb-line { --nxpb-h: clamp(440px, 66vh, 660px); --nxpb-clip-w: calc(var(--nxpb-h) * 9 / 16); display: flex; gap: 10px; height: var(--nxpb-h); min-width: 0; container-type: inline-size; }
+.nasx .nxpb-pan { position: relative; flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; text-align: left; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.06), rgb(var(--nx-w) / 0.015)); color: var(--nx-text); transition: flex-grow .55s cubic-bezier(.16, 1, .3, 1), flex-basis .55s cubic-bezier(.16, 1, .3, 1), border-color .25s, box-shadow .3s; animation: nxpb-card .5s cubic-bezier(.2, .9, .25, 1) both; }
 .nasx .nxpb-pan.cur { flex-grow: 4.6; border-color: var(--nx-text); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-pop); }
 .nxpb-pan .ini { font-size: 54px; padding-bottom: 30%; }
 .nxpb-pan.cur .ini { font-size: 96px; }
@@ -262,7 +262,9 @@
   /* แถวยืนเรียงเป็นแนวตั้ง: แผ่นที่ชี้กางลง */
   .nxpb-line { flex-direction: column; height: auto; }
   .nasx .nxpb-pan { flex: none; height: 72px; transition: height .5s cubic-bezier(.16, 1, .3, 1), border-color .25s; }
-  .nasx .nxpb-pan.cur { height: 460px; }
+  /* สูงตามความกว้างให้ได้ 9:16 มีเพดานกันจอแท็บเล็ตสูงเกิน — ติดเพดานแล้วใช้ contain เพื่อไม่ครอปคลิป */
+  .nasx .nxpb-pan.cur { height: min(calc(100cqw * 16 / 9), 78vh); }
+  .nxpb-pan.cur video { object-fit: contain; }
   .nxpb-pan .no { top: 14px; left: 16px; right: auto; text-align: left; }
   .nxpb-pan .away { top: 14px; left: auto; right: 14px; translate: none; }
   .nxpb-pan .foot { padding-top: 40px; }
@@ -284,6 +286,28 @@
 /* ---------- ของที่มาจากหน้าจริงเท่านั้น (mockup ไม่มี) ---------- */
 .nxpb-pan video { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
 .nxpb-pan .ini { z-index: 1; }
+/* แผ่นที่ชี้ต้องไม่ครอปคลิป 9:16 (docs/mockups/performance-portrait.html แบบ A, ผู้ใช้เลือก 2569-11-02)
+   พื้นที่กว้าง: ภาพ 9:16 + แผงข้อมูลข้างภาพ · พื้นที่แคบกว่า 1240px: แผ่นกว้างเท่า 9:16 พอดี ข้อมูลซ้อนบนภาพ
+   ต่ำกว่า 1240px ถ้าเก็บแผงข้างไว้ แผ่นที่หุบจะแคบจนชื่อตัดทีละพยางค์ */
+@container nxr (min-width: 701px) {
+  .nasx .nxpb-pan.cur { flex: 0 0 var(--nxpb-clip-w); }
+  .nxpb-pan.cur .foot { gap: 10px; padding: 56px 16px 16px; }
+  .nxpb-pan.cur .nm { font-size: calc(24px * var(--nxpb-fs)); }
+  .nxpb-pan.cur .nxpb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+  .nxpb-pan.cur .nxpb-facts b:not(.sm) { font-size: calc(24px * var(--nxpb-fs)); }
+  .nxpb-pan.cur .nxpb-facts .push { grid-column: 1 / -1; margin: 0; justify-content: center; }
+}
+@container nxr (min-width: 1240px) {
+  .nasx .nxpb-pan.cur { flex-basis: calc(var(--nxpb-clip-w) + 330px * var(--nxpb-fs)); }
+  .nxpb-pan.cur video { right: auto; width: var(--nxpb-clip-w); }
+  .nxpb-pan.cur .ini { right: auto; width: var(--nxpb-clip-w); padding-bottom: 0; }
+  .nxpb-pan.cur::before { display: none; }
+  .nxpb-pan.cur .no { text-shadow: 0 1px 2px rgb(0 0 0 / .5); }
+  .nxpb-pan.cur .foot { left: var(--nxpb-clip-w); top: 0; align-content: end; gap: 14px; padding: 54px 22px 22px; background: none; border-left: 1px solid var(--nx-line); }
+  .nxpb-pan.cur .nm { font-size: calc(30px * var(--nxpb-fs)); }
+  .nxpb-pan.cur .nxpb-facts { gap: 14px 18px; }
+  .nxpb-pan.cur .nxpb-facts .push { margin-top: 6px; }
+}
 .nxpb-pan::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, color-mix(in srgb, var(--nx-surface) 55%, transparent), transparent 22%); }
 .nasx .nxpb .nxr-btn.nxpb-icon { width: 44px; min-width: 44px; padding: 0; justify-content: center; }
 .nasx .nxpb .nxr-btn.nxpb-icon svg { width: 16px; height: 16px; }
