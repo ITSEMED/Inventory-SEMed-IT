@@ -2,7 +2,7 @@
 
 import { useConfirm } from "@/components/ui/use-confirm";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { LeaveType } from "@prisma/client";
@@ -273,8 +273,9 @@ export function PerformanceBoard({
           <div className="nxpb-sheet">
             <div className="nxpb-head">
               <div>
-                {/* แยกคำให้ตัดบรรทัดที่ช่องว่างเท่านั้น — ชื่อไทยไม่มีช่องว่างในคำ เบราว์เซอร์ตัดกลางนามสกุลได้ */}
-                <h2 aria-live="polite">{nameWords.map((w, i) => <span key={i} className="w">{w}{i < nameWords.length - 1 ? " " : ""}</span>)}</h2>
+                {/* แยกคำให้ตัดบรรทัดที่ช่องว่างเท่านั้น — ชื่อไทยไม่มีช่องว่างในคำ เบราว์เซอร์ตัดกลางนามสกุลได้
+                    ช่องว่างต้องอยู่นอก .w: เป็น inline-block ช่องว่างท้ายกล่องจะถูกยุบ ชื่อกับนามสกุลติดกัน */}
+                <h2 aria-live="polite">{nameWords.map((w, i) => <Fragment key={i}>{i > 0 ? " " : null}<span className="w">{w}</span></Fragment>)}</h2>
                 <div className="rl">
                   <span>{me.jobTitle ?? me.departmentName ?? ""}{me.jobTitle && me.departmentName ? ` · ${me.departmentName}` : ""}</span>
                   <Tag tone={meAway ? "warn" : "ok"}>{meAway ? "ลาอยู่วันนี้" : "ว่าง พร้อมทำงาน"}</Tag>
