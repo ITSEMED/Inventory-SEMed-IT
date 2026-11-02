@@ -36,7 +36,7 @@
 .nxset-sel, .nasx .nxset-sel { height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; max-width: 100%; }
 /* ── การ์ดรูปใหญ่ (ค่าเริ่มต้น) — รูปเต็มใบ ข้อความทับบนม่านมืด จึงใช้สีตายตัวทั้งสองโหมด ── */
 .nxset-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 20px; }
-.nxset-pc { position: relative; display: grid; align-content: end; aspect-ratio: 3 / 4.3; border-radius: 24px; overflow: hidden; border: 1px solid var(--nx-line); background: linear-gradient(160deg, #2b3a55, #151b26 70%); color: #f4f5f7; box-shadow: var(--nx-sh-2); }
+.nxset-pc { position: relative; display: grid; align-content: end; aspect-ratio: 9 / 16; border-radius: 24px; overflow: hidden; border: 1px solid var(--nx-line); background: linear-gradient(160deg, #2b3a55, #151b26 70%); color: #f4f5f7; box-shadow: var(--nx-sh-2); }
 .nxset-pc > em { position: absolute; inset: 0 0 34% 0; display: grid; place-items: center; font-style: normal; font-size: 92px; font-weight: 200; color: rgb(255 255 255 / 0.3); }
 .nxset-pc::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 30%, rgb(8 10 14 / 0.55) 55%, rgb(8 10 14 / 0.94) 82%); pointer-events: none; }
 .nxset-pc > * { position: relative; z-index: 1; }
@@ -135,7 +135,7 @@
 }
 @container nxr (max-width: 640px) {
   .nxset-sep { display: none; } .nxset-tiles { grid-template-columns: minmax(0, 1fr); } .nxset-dem { margin-left: 0; padding: 14px; }
-  .nxset-cards { grid-template-columns: minmax(0, 1fr); } .nxset-pc { aspect-ratio: 3 / 3.6; }
+  .nxset-cards { grid-template-columns: minmax(0, 1fr); }
   .nxset-list { padding: 4px 14px; }
   .nxset-drow { grid-template-columns: minmax(0, 1fr); } .nxset-drow .nxset-ra { grid-column: 1; grid-row: 4; }
 }

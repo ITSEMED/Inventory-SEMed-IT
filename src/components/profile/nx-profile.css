@@ -8,9 +8,9 @@
 .nxme-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
 /* ── บัตรประจำตัว ── */
-.nxme-id { position: sticky; top: 16px; display: grid; gap: 18px; padding: 0; overflow: hidden; }
-/* รูปส่วนมากเป็น 9:16 แต่ยังมีจัตุรัสเดิมค้างอยู่: แสดงเต็มรูปเสมอ (contain) ช่องข้างเติมด้วยรูปเดียวกันแบบเบลอ · max-height กันบัตรสูงเกินจอเตี้ย เพราะบัตร sticky */
-.nxme-ph { position: relative; aspect-ratio: 3 / 4; max-height: 62vh; display: grid; place-items: center; overflow: hidden; background: linear-gradient(160deg, #2b3a55, #151b26 70%); color: #f4f5f7; }
+.nxme-id { display: grid; gap: 18px; padding: 0; overflow: hidden; }
+/* กรอบ 9:16 ตรงกับรูปส่วนมาก ไม่เหลือแถบข้าง · รูปจัตุรัสเดิมแสดงเต็มรูป (contain) ช่องที่เหลือเติมด้วยรูปเดียวกันแบบเบลอ */
+.nxme-ph { position: relative; aspect-ratio: 9 / 16; display: grid; place-items: center; overflow: hidden; background: linear-gradient(160deg, #2b3a55, #151b26 70%); color: #f4f5f7; }
 .nxme-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .nxme-ph img.bg { object-fit: cover; scale: 1.15; filter: blur(22px) brightness(0.55); }
 .nxme-ph > span { font-size: 64px; font-weight: 200; letter-spacing: 0.02em; }
@@ -102,8 +102,7 @@
 @container nxr (min-width: 861px) and (max-width: 1040px) { .nxme-sig { grid-template-columns: minmax(0, 1fr); } .nxme-paper { max-width: 320px; width: 100%; } }
 @container nxr (max-width: 860px) {
   .nxme-cols { grid-template-columns: minmax(0, 1fr); }
-  .nxme-id { position: static; grid-template-columns: 150px minmax(0, 1fr); gap: 0 4px; align-items: center; }
-  .nxme-ph { aspect-ratio: 9 / 16; max-height: none; }
+  .nxme-id { grid-template-columns: 150px minmax(0, 1fr); gap: 0 4px; align-items: center; }
   .nxme-ph > span { font-size: 44px; }
   .nxme-pha { left: 8px; right: 8px; bottom: 8px; }
   .nasx .nxme .nxme-pha .nxr-btn { flex: 1 1 100%; padding: 0 8px; }
@@ -120,7 +119,6 @@
 }
 @container nxr (max-width: 420px) {
   .nxme-id { grid-template-columns: minmax(0, 1fr); }
-  .nxme-ph { aspect-ratio: 3 / 4; max-height: 62vh; }
   .nasx .nxme .nxme-pha .nxr-btn { flex: 0 1 auto; padding: 0 14px; }
   .nxme-who { padding: 16px 20px 0; }
   .nxme-dl, .nxme-idf { padding-inline: 20px; }

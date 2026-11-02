@@ -12,7 +12,7 @@
 .nxpw button { font-family: inherit; }
 
 /* ── หัว: รูปเต็มกว้าง ── */
-.nxpw-hero { position: relative; display: grid; align-content: end; min-height: min(460px, 58dvh); background: linear-gradient(160deg, #2b3a55, #151b26 70%); color: #f4f5f7; overflow: hidden; }
+.nxpw-hero { position: relative; display: grid; align-content: end; min-height: min(620px, 68dvh); background: linear-gradient(160deg, #2b3a55, #151b26 70%); color: #f4f5f7; overflow: hidden; }
 .nxpw-hero > .ph { position: absolute; inset: 0; }
 .nxpw-hero > .ph img { object-fit: cover; object-position: center top; }
 .nxpw-hero > .ph > div { align-items: flex-start; padding-top: 72px; }
