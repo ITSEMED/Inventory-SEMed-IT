@@ -292,7 +292,7 @@
 .nxpb-pan.cur .nxpb-facts b, .nxpb-pan.cur .nxpb-facts b.sm { font-size: calc(18px * var(--nxpb-fs)); font-weight: 400; line-height: 1.25; }
 .nxpb-facts b i { font-style: normal; color: var(--nx-warn); }
 .nxpb-pan.cur .nxpb-facts b small { font-size: 13px; color: var(--nx-muted); }
-.nxpb-pan.cur .nxpb-facts b.none { font-size: 14px; color: var(--nx-muted); }
+.nxpb-pan.cur .nxpb-facts b.none { font-size: 14px; line-height: calc(22.5px * var(--nxpb-fs)); color: var(--nx-muted); }
 .nxpb-facts b em { margin-left: 6px; font-style: normal; font-size: 13px; color: var(--nx-warn); white-space: nowrap; }
 /* แผ่นที่ชี้ต้องไม่ครอปคลิป 9:16 (docs/mockups/performance-portrait.html แบบ A, ผู้ใช้เลือก 2569-11-02)
    พื้นที่กว้าง: ภาพ 9:16 + แผงข้อมูลข้างภาพ · พื้นที่แคบกว่า 1240px: แผ่นกว้างเท่า 9:16 พอดี ข้อมูลซ้อนบนภาพ
@@ -301,7 +301,7 @@
   .nasx .nxpb-pan.cur { flex: 0 0 var(--nxpb-clip-w); }
   .nxpb-pan.cur .foot { gap: 10px; padding: 56px 16px 16px; }
   .nxpb-pan.cur .nm { font-size: calc(24px * var(--nxpb-fs)); }
-  .nxpb-pan.cur .nxpb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+  .nxpb-pan.cur .nxpb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; align-items: start; }
   .nxpb-pan.cur .nxpb-facts .push { grid-column: 1 / -1; margin: 0; justify-content: center; }
 }
 @container nxr (min-width: 1240px) {
