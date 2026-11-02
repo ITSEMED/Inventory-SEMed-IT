@@ -130,27 +130,58 @@ export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
 }
 
 // ─── รูปบุคคลของผู้ใช้งาน (AppUser) ───────────────────────────────────────────
+async function saveUserPhoto(where: { id: number } | { email: string }, formData: FormData, byEmail: string | null): Promise<ActionResult> {
+  const file = formData.get("file") as File | null;
+  if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+  if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
+  if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
+
+  const user = await prisma.appUser.findUniqueOrThrow({ where, select: { id: true, photoPath: true, email: true, employeeId: true } });
+  const path = `users/${user.id}/photo-${Date.now()}.${extFor(file)}`;
+  await uploadObject(path, file, "image");
+  if (user.photoPath && user.photoPath !== path) await removeObjects([user.photoPath]).catch(() => {});
+  await prisma.appUser.update({ where: { id: user.id }, data: { photoPath: path } });
+  // ซิงก์รูปไปยังพนักงานที่ผูกกัน (ใช้รูปเดียวกันทั้งสองการ์ด)
+  if (user.employeeId) await prisma.employee.update({ where: { id: user.employeeId }, data: { photoPath: path } }).catch(() => {});
+  await logAudit({ entity: "user", entityId: user.id, entityRef: user.email, action: "update", byEmail, summary: user.photoPath ? "เปลี่ยนรูปผู้ใช้งาน" : "เพิ่มรูปผู้ใช้งาน" });
+
+  revalidatePhotoPages();
+  return { ok: true };
+}
+
+async function clearUserPhoto(where: { id: number } | { email: string }, byEmail: string | null): Promise<ActionResult> {
+  const user = await prisma.appUser.findUniqueOrThrow({ where, select: { id: true, photoPath: true, email: true } });
+  if (user.photoPath) await removeObjects([user.photoPath]).catch(() => {});
+  await prisma.appUser.update({ where: { id: user.id }, data: { photoPath: null } });
+  // พนักงานที่ผูกกันใช้ไฟล์เดียวกัน — ไม่ล้างจะชี้ไฟล์ที่ลบไปแล้ว รูปแตกทุกหน้าที่อ่านจาก Employee
+  if (user.photoPath) await prisma.employee.updateMany({ where: { photoPath: user.photoPath }, data: { photoPath: null } }).catch(() => {});
+  if (user.photoPath) await logAudit({ entity: "user", entityId: user.id, entityRef: user.email, action: "update", byEmail, summary: "ลบรูปผู้ใช้งาน" });
+  revalidatePhotoPages();
+  return { ok: true };
+}
+
+function revalidatePhotoPages() {
+  revalidatePath("/settings");
+  revalidatePath("/profile");
+  revalidatePath("/performance");
+}
+
 export async function uploadUserPhoto(userId: number, formData: FormData): Promise<ActionResult> {
   try {
     // รูปของบัญชีผู้ใช้ (รวมแอดมิน) — เดิมใช้สิทธิ์ asset:* ใครแก้อุปกรณ์ได้ก็เปลี่ยน/ลบรูปของบัญชีอื่นได้
     const { email } = await requireCap("users:manage");
-    const file = formData.get("file") as File | null;
-    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
-    if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
-    if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
+    return await saveUserPhoto({ id: userId }, formData, email);
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
 
-    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, email: true } });
-    const path = `users/${userId}/photo-${Date.now()}.${extFor(file)}`;
-    await uploadObject(path, file, "image");
-    if (user.photoPath && user.photoPath !== path) await removeObjects([user.photoPath]).catch(() => {});
-    await prisma.appUser.update({ where: { id: userId }, data: { photoPath: path } });
-    // ซิงก์รูปไปยังพนักงานที่ผูกกัน (ใช้รูปเดียวกันทั้งสองการ์ด)
-    const linkedEmp = await prisma.appUser.findUnique({ where: { id: userId }, select: { employeeId: true } });
-    if (linkedEmp?.employeeId) await prisma.employee.update({ where: { id: linkedEmp.employeeId }, data: { photoPath: path } }).catch(() => {});
-    await logAudit({ entity: "user", entityId: userId, entityRef: user.email, action: "update", byEmail: email, summary: user.photoPath ? "เปลี่ยนรูปผู้ใช้งาน" : "เพิ่มรูปผู้ใช้งาน" });
-
-    revalidatePath("/settings");
-    return { ok: true };
+/** เจ้าของบัญชีเปลี่ยนรูปตัวเอง (/profile) — ระบุบัญชีจาก session เท่านั้น ไม่รับ id จาก client */
+export async function uploadMyPhoto(formData: FormData): Promise<ActionResult> {
+  try {
+    const { email } = await requireAuth();
+    if (!email) return { ok: false, error: "ไม่พบบัญชีผู้ใช้" };
+    return await saveUserPhoto({ email }, formData, email);
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -254,12 +285,17 @@ export async function removeEmployeeClip(employeeId: number): Promise<ActionResu
 export async function removeUserPhoto(userId: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("users:manage");
-    const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, email: true } });
-    if (user.photoPath) await removeObjects([user.photoPath]).catch(() => {});
-    await prisma.appUser.update({ where: { id: userId }, data: { photoPath: null } });
-    if (user.photoPath) await logAudit({ entity: "user", entityId: userId, entityRef: user.email, action: "update", byEmail: email, summary: "ลบรูปผู้ใช้งาน" });
-    revalidatePath("/settings");
-    return { ok: true };
+    return await clearUserPhoto({ id: userId }, email);
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeMyPhoto(): Promise<ActionResult> {
+  try {
+    const { email } = await requireAuth();
+    if (!email) return { ok: false, error: "ไม่พบบัญชีผู้ใช้" };
+    return await clearUserPhoto({ email }, email);
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

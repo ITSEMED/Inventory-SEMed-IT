@@ -710,7 +710,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
       <div className={cn("nxpw-hero", !m.photoUrl && "noph")}>
         <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" /></div>
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
-        {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
+        {cropFile && <CropDialog file={cropFile} aspect={9 / 16} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
         <div className="nxpw-top">
           <div>
             <button type="button" className="nxpw-gb" onClick={() => photoRef.current?.click()} disabled={uploading}>
@@ -1080,7 +1080,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
         <div className="mb-[18px] flex justify-center">
           <input ref={photoRef} type="file" accept="image/*" className="hidden"
             onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
-          {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f)); }} />}
+          {cropFile && <CropDialog file={cropFile} aspect={9 / 16} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f)); }} />}
           <button type="button" onClick={() => photoRef.current?.click()} className="relative h-24 w-24 overflow-hidden rounded-2xl border border-dashed border-primary bg-primary/[0.06] p-0">
             {photoPreview ? (
               // eslint-disable-next-line @next/next/no-img-element

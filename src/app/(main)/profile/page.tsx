@@ -6,6 +6,7 @@ import { SignOutForm } from "@/components/layout/signout-form";
 import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
+import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { SignatureCard } from "@/components/profile/signature-card";
 import { NotificationPreferencesCard } from "@/components/profile/notification-preferences-card";
 import { prisma } from "@/lib/prisma";
@@ -45,14 +46,7 @@ export default async function ProfilePage() {
               <div className="nxrp-title"><div><h1>โปรไฟล์ของฉัน</h1></div></div>
               <div className="nxme-cols">
                 <section className="nx-card nx-still nxme-id" aria-label="บัตรประจำตัว">
-                  <div className="nxme-ph">
-                    {photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photoUrl} alt={display} />
-                    ) : (
-                      <span aria-hidden="true">{initials(name, email)}</span>
-                    )}
-                  </div>
+                  <ProfilePhoto photoUrl={photoUrl} display={display} ini={initials(name, email)} />
                   <div className="nxme-who">
                     <h2>{display}</h2>
                     {jobTitle?.trim() && <p>{jobTitle}</p>}
@@ -76,7 +70,7 @@ export default async function ProfilePage() {
                     </div>
                   </dl>
                   <div className="nxme-idf">
-                    <p className="nxme-note">ชื่อ ตำแหน่ง รูป และสิทธิ์ ผู้ดูแลระบบเป็นคนตั้งที่หน้าตั้งค่า</p>
+                    <p className="nxme-note">ชื่อ ตำแหน่ง และสิทธิ์ ผู้ดูแลระบบเป็นคนตั้งที่หน้าตั้งค่า</p>
                     <SignOutForm>
                       <button type="submit" className="nxr-btn crit"><LogOut aria-hidden="true" />ออกจากระบบ</button>
                     </SignOutForm>

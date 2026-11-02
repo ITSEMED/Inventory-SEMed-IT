@@ -6,6 +6,8 @@ import { Check, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
+const MAX_OUTPUT_PX = 2048;
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -18,8 +20,10 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 async function cropToFile(src: string, area: Area, name: string): Promise<File> {
   const img = await loadImage(src);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(area.width));
-  canvas.height = Math.max(1, Math.round(area.height));
+  // รูปมือถือความละเอียดสูงครอปแล้วอาจเกิน 4.5MB ที่ Vercel ตัดทิ้งก่อนถึง server action — server ย่อเหลือ 1024px อยู่ดี
+  const scale = Math.min(1, MAX_OUTPUT_PX / Math.max(area.width, area.height));
+  canvas.width = Math.max(1, Math.round(area.width * scale));
+  canvas.height = Math.max(1, Math.round(area.height * scale));
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas ไม่พร้อม");
   ctx.drawImage(img, area.x, area.y, area.width, area.height, 0, 0, canvas.width, canvas.height);

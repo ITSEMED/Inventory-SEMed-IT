@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/profile เปลี่ยนรูปโปรไฟล์ด้วยตัวเอง</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/profile/nx-profile.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1190px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl button { font: inherit; font-size: 13.5px; color: var(--nx-text); cursor: pointer; background: none; border: 1px solid var(--nx-line-hi); border-radius: 999px; min-height: 44px; padding: 0 16px; }
+.mk-ctl button[aria-pressed="true"] { border-color: var(--nx-info); color: var(--nx-info); }
+.mk-page { max-width: 1190px; margin: 0 auto; }
+.mk-stub { min-height: 180px; padding: 24px; color: var(--nx-muted); font-size: 14px; }
+
+</style>
+
+<div class="nasx">
+  <div class="mk-bar">
+    <p><b>แบบ A — ปุ่มอยู่บนรูปในบัตรประจำตัว</b> เห็นตลอดเวลาทั้งจอคอมและมือถือ กดแล้วเลือกไฟล์ ครอปรูป และบันทึกทันที · รูปใช้ร่วมกับหน้าตั้งค่าและทุกหน้าที่แสดงรูปของคุณ</p>
+    <div class="mk-ctl">
+      <button type="button" data-s="photo" aria-pressed="true">รูป 9:16</button>
+      <button type="button" data-s="square" aria-pressed="false">รูปจัตุรัสเดิม</button>
+      <button type="button" data-s="none" aria-pressed="false">ยังไม่มีรูป</button>
+      <button type="button" data-s="busy" aria-pressed="false">กำลังอัปโหลด</button>
+      <button type="button" data-s="err" aria-pressed="false">อัปโหลดไม่สำเร็จ</button>
+      <button type="button" id="mk-dark" aria-pressed="false">สลับโหมดสี</button>
+    </div>
+  </div>
+
+  <div class="mk-page">
+    <div class="nxr nxrp nxme">
+      <div class="nxr-wrap">
+        <div class="nxrp-title"><div><h1>โปรไฟล์ของฉัน</h1></div></div>
+        <div class="nxme-cols">
+          <section class="nx-card nx-still nxme-id" aria-label="บัตรประจำตัว">
+            <div class="nxme-ph" id="ph">
+              <img id="bg" class="bg" alt="" aria-hidden="true">
+              <img id="img" alt="รูปตัวอย่าง">
+              <span id="ini" aria-hidden="true" hidden>ร</span>
+              <div class="nxme-pha">
+                <button type="button" class="nxr-btn" id="chg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg><span id="chgt">เปลี่ยนรูป</span></button>
+                <button type="button" class="nxr-btn" id="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg>ลบรูป</button>
+              </div>
+            </div>
+            <p class="nxme-pherr" id="err" hidden>ไฟล์ต้องไม่เกิน 5MB</p>
+            <div class="nxme-who">
+              <h2>รัชชานนท์ เสือสิงห์</h2>
+              <p>เจ้าหน้าที่เทคโนโลยีสารสนเทศ</p>
+              <p class="mail">ratchanon.suasing@semed.co.th</p>
+            </div>
+            <dl class="nxme-dl">
+              <div><dt>สิทธิ์</dt><dd>ผู้ดูแลระบบ</dd></div>
+              <div><dt>สถานะ</dt><dd><span class="nxme-st"><i aria-hidden="true"></i>ใช้งาน</span></dd></div>
+            </dl>
+            <div class="nxme-idf">
+              <p class="nxme-note">ชื่อ ตำแหน่ง และสิทธิ์ ผู้ดูแลระบบเป็นคนตั้งที่หน้าตั้งค่า</p>
+              <button type="button" class="nxr-btn crit">ออกจากระบบ</button>
+            </div>
+          </section>
+          <div class="nxme-main">
+            <section class="nx-card nx-still mk-stub">การแจ้งเตือน · ลายเซ็น · รหัสผ่าน คงเดิมทั้งหมด</section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var tall = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 960'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23c0683f'/%3E%3Cstop offset='1' stop-color='%23385a8f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='540' height='960' fill='url(%23g)'/%3E%3Ccircle cx='270' cy='250' r='95' fill='%23efe3d4'/%3E%3Crect x='130' y='370' width='280' height='590' rx='110' fill='%23efe3d4'/%3E%3C/svg%3E";
+  var square = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Crect width='600' height='600' fill='%23475a7a'/%3E%3Ccircle cx='300' cy='230' r='115' fill='%23c9d3e3'/%3E%3Cellipse cx='300' cy='600' rx='210' ry='210' fill='%23c9d3e3'/%3E%3C/svg%3E";
+  function set(s) {
+    var has = s !== "none";
+    var src = s === "square" ? square : tall;
+    $("img").src = src; $("bg").src = src;
+    $("img").style.display = has ? "" : "none"; $("bg").style.display = has ? "" : "none"; $("ini").hidden = has;
+    $("del").style.display = has ? "" : "none";
+    $("chgt").textContent = s === "busy" ? "กำลังอัปโหลด..." : has ? "เปลี่ยนรูป" : "เพิ่มรูป";
+    $("chg").disabled = s === "busy"; $("del").disabled = s === "busy";
+    $("err").hidden = s !== "err";
+    document.querySelectorAll("[data-s]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.s === s)); });
+  }
+  document.querySelectorAll("[data-s]").forEach(function (b) { b.onclick = function () { set(b.dataset.s); }; });
+  set("photo");
+  $("mk-dark").onclick = function () { document.documentElement.classList.toggle("dark"); };
+  if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.classList.add("dark");
+})();
+</script>
