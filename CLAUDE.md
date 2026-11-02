@@ -557,6 +557,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - ผู้ติดต่อของร้าน: ตาราง `VendorContact` เท่านั้น ดึงด้วย `orderBy [{isPrimary:"desc"},{id:"asc"}]` ห้ามอ่าน `Vendor.contact/phone/email`
 - seat ของซอฟต์แวร์นับสดด้วย `loadSeatConsumers()` · M365 มาจาก `Employee.m365Plan` (นำเข้าพนักงานจาก Excel ไม่ตั้งค่านี้)
 - Agent: `agent-script-template.ts` ต้องเป็น ASCII ล้วน และ bump `AGENT_CURRENT_VERSION` ทุกครั้งที่แก้ · ดิสก์ USB ไม่เข้า BOM · `Asset.manufacturerBarcode` ไม่ใช้ค้นหาเครื่อง
+- ไฟล์แนบที่อาจเป็นรูป: ใช้ `<ImagePopupLink href images={viewerImages(ไฟล์ทั้งชุด)}>` (`components/ui/image-popup-link.tsx`) แทน `<a target="_blank">` — กดแล้วเปิด popup ในหน้าเดิม PDF ยังเปิดแท็บใหม่เอง
 - ฟอร์ม/ไดอะล็อก: `DESIGN.md` §7 (error ใต้ช่อง, ปุ่มเปิดเสมอ + guard ฝั่ง server) — เทสต์ของฟอร์มใน `ui-conventions.test.ts` ไม่มี allowlist (มีเฉพาะ `PALETTE_PENDING` ของสี Tailwind ตายตัว ซึ่งห้ามเพิ่ม)
 - มือถือ: `.tap-target`/`.tap-links` ห้ามใช้คู่กับ `truncate`/`overflow-*` ในตัวเดียวกัน · `DataTable` เป็นการ์ดอัตโนมัติเมื่อ ≥4 คอลัมน์ · ห้ามลบ node ของ toast ด้วยสคริปต์ทดสอบ
 
