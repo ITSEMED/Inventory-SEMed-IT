@@ -283,6 +283,23 @@ export function CharacterSelect({
     lineRef.current?.querySelectorAll<HTMLButtonElement>("[data-pan]")[next]?.focus({ preventScroll: true });
   };
 
+  // คีย์บอร์ดใช้ได้ทั้งจอ ไม่ต้องกดแท็บเข้าแถวก่อน — ถ้าโฟกัสอยู่บนแผ่นหรือปุ่มอื่น ให้ตัวนั้นจัดการเอง
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Enter") return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, select, textarea, button, a, [role='dialog']") || document.querySelector("[role='dialog'][data-state='open']")) return;
+      e.preventDefault();
+      if (e.key === "Enter") { if (cursorId != null) choose(cursorId); return; }
+      const i = employees.findIndex((x) => x.id === cursorId);
+      const n = employees.length;
+      point(employees[(i + (e.key === "ArrowLeft" ? -1 : 1) + n) % n].id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employees, cursorId]);
+
   if (employees.length === 0) {
     return (
       <div className="nxpb-cs" data-mode={mode}>
