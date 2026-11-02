@@ -286,6 +286,14 @@
 /* ---------- ของที่มาจากหน้าจริงเท่านั้น (mockup ไม่มี) ---------- */
 .nxpb-pan video { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
 .nxpb-pan .ini { z-index: 1; }
+/* ข้อมูลในแผ่นที่ชี้: ค่าทุกช่องขนาดเดียวกันให้แถว 2×2 สมมาตร · "ทักษะเด่น" กับ "วันนี้" สลับกันแสดงเพื่อคงไว้ 4 ช่องเสมอ
+   (มีแถบทักษะแล้วไม่ต้องมีทักษะเด่น · ไม่มีแถบทักษะ ป้าย "ลาอยู่" มุมแผ่นบอกสถานะวันนี้แทน) */
+.nxpb-pan .mid, .nxpb-facts .f-today { display: none; }
+.nxpb-pan.cur .nxpb-facts b, .nxpb-pan.cur .nxpb-facts b.sm { font-size: calc(18px * var(--nxpb-fs)); font-weight: 400; line-height: 1.25; }
+.nxpb-facts b i { font-style: normal; color: var(--nx-warn); }
+.nxpb-pan.cur .nxpb-facts b small { font-size: 13px; color: var(--nx-muted); }
+.nxpb-pan.cur .nxpb-facts b.none { font-size: 14px; color: var(--nx-muted); }
+.nxpb-facts b em { margin-left: 6px; font-style: normal; font-size: 13px; color: var(--nx-warn); white-space: nowrap; }
 /* แผ่นที่ชี้ต้องไม่ครอปคลิป 9:16 (docs/mockups/performance-portrait.html แบบ A, ผู้ใช้เลือก 2569-11-02)
    พื้นที่กว้าง: ภาพ 9:16 + แผงข้อมูลข้างภาพ · พื้นที่แคบกว่า 1240px: แผ่นกว้างเท่า 9:16 พอดี ข้อมูลซ้อนบนภาพ
    ต่ำกว่า 1240px ถ้าเก็บแผงข้างไว้ แผ่นที่หุบจะแคบจนชื่อตัดทีละพยางค์ */
@@ -294,7 +302,6 @@
   .nxpb-pan.cur .foot { gap: 10px; padding: 56px 16px 16px; }
   .nxpb-pan.cur .nm { font-size: calc(24px * var(--nxpb-fs)); }
   .nxpb-pan.cur .nxpb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
-  .nxpb-pan.cur .nxpb-facts b:not(.sm) { font-size: calc(24px * var(--nxpb-fs)); }
   .nxpb-pan.cur .nxpb-facts .push { grid-column: 1 / -1; margin: 0; justify-content: center; }
 }
 @container nxr (min-width: 1240px) {
@@ -303,10 +310,24 @@
   .nxpb-pan.cur .ini { right: auto; width: var(--nxpb-clip-w); padding-bottom: 0; }
   .nxpb-pan.cur::before { display: none; }
   .nxpb-pan.cur .no { text-shadow: 0 1px 2px rgb(0 0 0 / .5); }
-  .nxpb-pan.cur .foot { left: var(--nxpb-clip-w); top: 0; align-content: end; gap: 14px; padding: 54px 22px 22px; background: none; border-left: 1px solid var(--nx-line); }
+  /* ระยะบนล่างเท่ากัน 40px และขอบซ้ายขวาเท่ากัน 28px พ้นมุมกรอบ (10 + 22px) ทุกด้าน · สามส่วน: ชื่อ | ทักษะ | ข้อมูล+ปุ่ม */
+  .nxpb-pan.cur .foot { left: var(--nxpb-clip-w); top: 0; align-content: stretch; gap: 0; padding: 40px 28px; background: none; border-left: 1px solid var(--nx-line); }
+  .nxpb-pan.cur .full { height: 100%; align-content: end; gap: 14px; }
   .nxpb-pan.cur .nm { font-size: calc(30px * var(--nxpb-fs)); }
-  .nxpb-pan.cur .nxpb-facts { gap: 14px 18px; }
-  .nxpb-pan.cur .nxpb-facts .push { margin-top: 6px; }
+  .nxpb-pan.cur .nxpb-facts { gap: 12px 18px; }
+  .nxpb-pan .mid .h { font-size: 13px; color: var(--nx-muted); margin-bottom: 4px; }
+  .nxpb-pan .row { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; gap: 10px; align-items: center; min-height: 26px; font-size: 14px; color: var(--nx-soft); }
+  .nxpb-pan .row .lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nxpb-pan .row.top { color: var(--nx-text); font-weight: 500; }
+  .nxpb-pan .row .nxpb-pips i { width: 16px; height: 9px; }
+  .nxpb-pan .row b { text-align: right; font-family: var(--nx-mono); font-weight: 400; font-size: 13.5px; }
+  /* ความสูงพอสำหรับทักษะ 7 แถว: วางสามส่วน ส่วนกลางอยู่กึ่งกลางระหว่างชื่อกับข้อมูล (โหมด TV ตัวอักษรใหญ่จึงต้องการความสูงมากกว่า) */
+  @media (min-height: 791px) {
+    .nxpb-cs:not([data-mode="tv"]) .nxpb-pan.cur .full { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
+    .nxpb-cs:not([data-mode="tv"]) .nxpb-pan.cur .mid { display: grid; align-content: center; min-height: 0; }
+    .nxpb-cs:not([data-mode="tv"]) .nxpb-pan.cur .f-top { display: none; }
+    .nxpb-cs:not([data-mode="tv"]) .nxpb-pan.cur .f-today { display: grid; }
+  }
 }
 .nxpb-pan::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, color-mix(in srgb, var(--nx-surface) 55%, transparent), transparent 22%); }
 .nasx .nxpb .nxr-btn.nxpb-icon { width: 44px; min-width: 44px; padding: 0; justify-content: center; }

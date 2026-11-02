@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { Tag } from "@/components/settings/nx-data-parts";
 import { computeScore, gradeOf, isAwayToday } from "@/lib/performance/scoring";
 import { MAX_SKILL_LEVEL } from "@/lib/performance/constants";
+import { FEW_RATINGS, summarizeRatings } from "@/lib/performance/ratings";
 import { isRated, topSkill } from "@/lib/performance/summary";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import type { BoardEmployee, BoardSkill } from "./types";
@@ -21,6 +22,35 @@ function initials(name: string): string {
 }
 
 const CORNERS = ["lt", "rt", "lb", "rb"] as const;
+/** แถวทักษะที่แผงข้างภาพรับได้ — เกินนี้เลือกตัวระดับสูงสุดก่อน (เพิ่มทักษะได้ที่ "จัดการทักษะ") */
+const PANEL_SKILL_ROWS = 7;
+const PIPS = Array.from({ length: MAX_SKILL_LEVEL }, (_, i) => i + 1);
+
+/** แถบทักษะในแผงข้างภาพ — ใช้เงื่อนไขป้าย "เด่น" แบบเดียวกับ skill-editor (ระดับเท่ากันทุกด้าน = ไม่มีตัวเด่น) */
+function PanelSkills({ levels, skills }: { levels: Record<number, number>; skills: BoardSkill[] }) {
+  const levelOf = (s: BoardSkill) => Math.min(MAX_SKILL_LEVEL, levels[s.id] ?? 0);
+  const all = skills.map(levelOf);
+  const max = Math.max(0, ...all);
+  const hasTop = max > 0 && new Set(all).size > 1;
+  const shown = skills.length > PANEL_SKILL_ROWS
+    ? [...skills].sort((a, b) => levelOf(b) - levelOf(a)).slice(0, PANEL_SKILL_ROWS)
+    : skills;
+  return (
+    <span className="mid">
+      <span className="h">{shown.length < skills.length ? `ทักษะสูงสุด ${shown.length} จาก ${skills.length} ด้าน` : `ทักษะ ${skills.length} ด้าน`}</span>
+      {shown.map((s) => {
+        const level = levelOf(s);
+        return (
+          <span key={s.id} className={hasTop && level === max ? "row top" : "row"}>
+            <span className="lb">{s.label}</span>
+            <span className="nxpb-pips" aria-hidden="true">{PIPS.map((n) => <i key={n} className={n <= level ? "on" : undefined} />)}</span>
+            <b>{level}</b>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 /**
  * แผ่นตัวละครหนึ่งแผ่นในแถวยืนเรียง — แผ่นที่ชี้อยู่ (cur) กางกว้างและโชว์ข้อมูลครบ แผ่นอื่นหุบ
@@ -48,6 +78,7 @@ function Panel({
   const score = computeScore(skills.map((s) => levels[s.id] ?? 0), employee.leaveEntries, year).total;
   const top = topSkill(levels, skills);
   const away = isAwayToday(employee.leaveEntries);
+  const sat = summarizeRatings(employee.ratings, employee.ratableClosedCount); // แสดงอย่างเดียว ไม่นับเข้าคะแนนรวม/เกรด
   const firstName = employee.fullName.trim().split(/\s+/)[0] ?? employee.fullName;
 
   useEffect(() => {
@@ -114,11 +145,18 @@ function Panel({
             <span className="nm">{employee.fullName}</span>
             <span className="rl">{employee.jobTitle ?? employee.departmentName ?? ""}</span>
           </span>
+          <PanelSkills levels={levels} skills={skills} />
           <span className="nxpb-facts">
             <span><span>คะแนน</span><b>{score}</b></span>
             <span><span>อันดับ</span><b className="sm">{rated ? gradeOf(score) : "ยังไม่ประเมิน"}</b></span>
-            <span><span>ทักษะเด่น</span><b className="sm">{top ? `${top.label} ${top.level}/${MAX_SKILL_LEVEL}` : "—"}</b></span>
-            <span><span>วันนี้</span><b className="sm">{away ? "ลาอยู่" : "ว่าง"}</b></span>
+            <span className="f-top"><span>ทักษะเด่น</span><b className="sm">{top ? `${top.label} ${top.level}/${MAX_SKILL_LEVEL}` : "—"}</b></span>
+            <span>
+              <span>ความพึงพอใจ</span>
+              {sat.average == null
+                ? <b className="sm none">ยังไม่มีคะแนน</b>
+                : <b className="sm"><i aria-hidden="true">★</i> {sat.average.toFixed(1)} <small>({sat.count})</small>{sat.count < FEW_RATINGS && <em>ยังน้อย</em>}</b>}
+            </span>
+            <span className="f-today"><span>วันนี้</span><b className="sm">{away ? "ลาอยู่" : "ว่าง"}</b></span>
             <span className="push nxr-btn pri">ดูสถานะ<ChevronRight aria-hidden="true" /></span>
           </span>
         </span>

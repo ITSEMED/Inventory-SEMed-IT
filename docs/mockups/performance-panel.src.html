@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/performance แผงข้อมูลข้างภาพ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/performance/nx-performance.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 1100px) { .mk-frame { display: block; } .mk-side { display: none; } }
+.nxpb-pan .clip { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- ของที่จะลงโค้ด ---------- */
+.nxpb-pan .mid { display: none; }
+@container nxr (min-width: 1240px) {
+  .nxpb-pan.cur .clip { right: auto; width: var(--nxpb-clip-w); }
+  .nasx[data-v] .nxpb-pan.cur .foot { align-content: stretch; padding-top: 44px; }
+  .nasx[data-v] .nxpb-pan.cur .full { height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; }
+  .nasx[data-v] .nxpb-pan.cur .mid { display: grid; align-content: center; min-height: 0; }
+  .nxpb-pan .mid .h { font-size: 13px; color: var(--nx-muted); margin-bottom: 4px; }
+  .nxpb-pan .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 26px; font-size: 14px; color: var(--nx-soft); }
+  .nxpb-pan .row.top { color: var(--nx-text); font-weight: 500; }
+  .nxpb-pan .row .nxpb-pips i { width: 16px; height: 9px; }
+  .nxpb-pan .row b { min-width: 14px; text-align: right; font-family: var(--nx-mono); font-weight: 400; font-size: 13.5px; }
+  .nxpb-pan .mid .nxpb-rd { max-width: 270px; }
+  .nasx[data-v] .nxpb-pan.cur .nxpb-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; align-items: start; }
+  .nxpb-pan .sat em { font-style: normal; font-size: 13px; font-weight: 400; color: var(--nx-warn); }
+  .nxpb-pan .sat small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+  .nxpb-pan .sat .st { color: var(--nx-warn); }
+  .nxpb-pan.cur .nxpb-facts .push { margin-top: 0; }
+}
+/* จอเตี้ย: ความสูงไม่พอสำหรับทักษะครบ 7 แถว */
+@media (max-height: 790px) { .nasx[data-v] .nxpb-pan.cur .mid { display: none; } .nasx[data-v] .nxpb-pan.cur .full { grid-template-rows: auto auto; align-content: end; } }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b>ชี้เมาส์ที่แผ่นเพื่อลอง</b> · รูปคนเป็นภาพจำลอง · ชื่อ คะแนน และระดับทักษะมาจาก mockup เดิม (15 ต.ค.) ไม่ใช่ค่าล่าสุด · ดาวความพึงพอใจเป็นค่าตัวอย่าง 3 สภาพ (ชี้แผ่น 1, 2, 3) ไม่ใช่คะแนนจริง · จอเตี้ยกว่า 790px ซ่อนแถบทักษะเพราะพื้นที่ไม่พอ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="แบบ" id="vs"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div><div class="nasx nxr-bg" id="host" data-v="a"><div class="nxr nxrp nxdm nxpb"><div class="nxr-wrap" id="page"></div></div></div></div>
+  </div>
+</div>
+
+<script>
+const DATA={"year":2026,"skills":[{"id":1,"label":"Network"},{"id":2,"label":"Coding"},{"id":3,"label":"Website"},{"id":4,"label":"Hardware"},{"id":5,"label":"Software"},{"id":6,"label":"Utility"},{"id":7,"label":"Graphic"}],"employees":[{"id":168,"name":"จิรพงษ์ ยนแสง","title":"หัวหน้ากลุ่มงานเทคโนโลยีสารสนเทศ","dept":"ประมวลผลและวิเคราะห์ข้อมูล","hasClip":true,"lv":{"1":4,"2":4,"3":4,"4":4,"5":4,"6":3,"7":0},"leave":[]},{"id":172,"name":"ณภัทร แย้มบู่","title":"เจ้าหน้าที่พัฒนาระบบ","dept":"เทคโนโลยีสารสนเทศ","hasClip":true,"lv":{},"leave":[]},{"id":71,"name":"ปรเมศวร์ พันธ์เรืองฤทธิ์","title":"เจ้าหน้าที่พัฒนาระบบ","dept":"เทคโนโลยีสารสนเทศ","hasClip":false,"lv":{},"leave":[]},{"id":174,"name":"รัชชานนท์ เสือสิงห์","title":"เจ้าหน้าที่เทคโนโลยีสารสนเทศ","dept":"เทคโนโลยีสารสนเทศ","hasClip":false,"lv":{},"leave":[]},{"id":170,"name":"วุฒินันท์ จีนะเทศ","title":"เจ้าหน้าที่ออกแบบกราฟิก","dept":"เทคโนโลยีสารสนเทศ","hasClip":true,"lv":{"1":1,"2":1,"3":1,"4":1,"5":3,"6":3,"7":5},"leave":[]},{"id":112,"name":"อนุรักษณ์ วงค์รัตนมนตรี","title":"ผู้ช่วยกรรมการผู้จัดการ","dept":"บริหาร","hasClip":true,"lv":{},"leave":[]}]};
+const $=id=>document.getElementById(id),R=document.documentElement;
+R.classList.add("dark");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fig='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 160"><rect width="90" height="160" fill="#262c36"/><g fill="#cfd6e0"><circle cx="45" cy="21" r="10"/><path d="M29 36q16-6 32 0l3 44-8 1-2 72H47l-2-58-2 58h-7l-2-72-8-1z"/></g></svg>';
+const CLIP="data:image/svg+xml,"+encodeURIComponent(fig);
+const V=[["a","แบบ A แถบทักษะ + ดาว"]];
+const SAT=[[4.6,12],[5,3],null,[4.2,8],[4.8,6],[4,2]];
+const sat=i=>{const r=SAT[i%SAT.length];return r?'<b class="sm sat"><span class="st">★</span> '+r[0].toFixed(1)+' <small>('+r[1]+')</small>'+(r[1]<5?' <em>ยังน้อย</em>':'')+'</b>':'<b class="sm sat"><small>ยังไม่มีคะแนน</small></b>'};
+const MAX=5,GR=[[90,"MASTER"],[78,"ADVANCE"],[62,"STANDARD"],[0,"DEVELOPING"]];
+const EMP=DATA.employees,SK=DATA.skills;
+const lv=(e,s)=>e.lv[s.id]??0;
+const score=e=>{const avg=SK.reduce((a,s)=>a+lv(e,s),0)/(SK.length*MAX);const un=e.leave.filter(l=>!l.planned).reduce((a,l)=>a+l.days,0);return Math.round(avg*70)+Math.round(Math.max(0,1-un/8)*30)};
+const rated=e=>SK.some(s=>lv(e,s)>0);
+const topS=e=>[...SK].sort((x,y)=>lv(e,y)-lv(e,x))[0];
+const pips=n=>'<span class="nxpb-pips">'+[1,2,3,4,5].map(i=>'<i class="'+(i<=n?"on":"")+'"></i>').join("")+'</span>';
+function radar(e){
+  const n=SK.length,c=150,r=88,pt=(i,k)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[c+Math.cos(a)*r*k,c+Math.sin(a)*r*k]};
+  const t=topS(e);
+  return '<div class="nxpb-rd"><svg viewBox="0 0 300 300" aria-hidden="true">'+[.2,.4,.6,.8,1].map(k=>'<polygon class="g" points="'+SK.map((_,i)=>pt(i,k).join(",")).join(" ")+'"/>').join("")
+   +SK.map((_,i)=>'<line class="ax" x1="150" y1="150" x2="'+pt(i,1)[0]+'" y2="'+pt(i,1)[1]+'"/>').join("")
+   +'<polygon class="a" points="'+SK.map((s,i)=>pt(i,lv(e,s)/MAX).join(",")).join(" ")+'"/>'
+   +SK.map((s,i)=>{const[x,y]=pt(i,1.24);return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="middle" class="'+(s===t&&lv(e,s)>0?"top":"")+'">'+esc(s.label)+' '+lv(e,s)+'</text>'}).join("")+'</svg></div>';
+}
+const mid=(e,v)=>{const t=topS(e);return v==="a"?'<span class="h">ทักษะ '+SK.length+' ด้าน</span>'+SK.map(s=>'<span class="row'+(s===t&&lv(e,s)>0?" top":"")+'"><span>'+esc(s.label)+'</span>'+pips(lv(e,s))+'<b>'+lv(e,s)+'</b></span>').join(""):radar(e)};
+let v="a",cur=EMP[0].id;
+function draw(){
+  $("host").dataset.v=v;
+  $("vs").innerHTML=V.map(x=>'<button type="button" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>').join("");
+  const pans=EMP.map((e,i)=>{const on=e.id===cur,s=score(e),ok=rated(e),g=GR.find(g=>s>=g[0])[1];
+    return '<button type="button" class="nxpb-pan'+(on?" cur":"")+'" data-pan="'+e.id+'" aria-label="เลือก '+esc(e.name)+'" style="animation:none"><img class="clip" alt="" src="'+CLIP+'">'
+     +['lt','rt','lb','rb'].map(c=>'<i class="nxpb-corner '+c+'"></i>').join("")+'<span class="no">'+String(i+1).padStart(2,"0")+'</span>'
+     +'<span class="foot"><span class="mini"><b>'+esc(e.name.split(" ")[0])+'</b><small>'+s+(ok?"":" · ยังไม่ประเมิน")+'</small></span>'
+     +'<span class="full"><span><span class="nm">'+esc(e.name)+'</span><span class="rl">'+esc(e.title||"")+'</span></span>'
+     +'<span class="mid">'+mid(e,v)+'</span>'
+     +'<span class="nxpb-facts"><span><span>คะแนน</span><b>'+s+'</b></span><span><span>อันดับ</span><b class="sm">'+(ok?g:"ยังไม่ประเมิน")+'</b></span><span><span>ความพึงพอใจ</span>'+sat(i)+'</span><span><span>วันนี้</span><b class="sm">ว่าง</b></span><span class="push nxr-btn pri">ดูสถานะ</span></span></span></span></button>'}).join("");
+  $("page").innerHTML='<div class="nxpb-cs"><div class="nxpb-bar"><h2>ทีมไอที '+EMP.length+' คน</h2></div><div class="nxpb-line">'+pans+'</div></div>';
+}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-v]");if(b&&b.tagName==="BUTTON"){v=b.dataset.v;draw()}});
+document.addEventListener("mouseover",ev=>{const p=ev.target.closest("[data-pan]");if(p&&+p.dataset.pan!==cur){cur=+p.dataset.pan;draw()}});
+$("m-light").onclick=()=>{R.classList.remove("dark");$("m-light").setAttribute("aria-pressed","true");$("m-dark").setAttribute("aria-pressed","false")};
+$("m-dark").onclick=()=>{R.classList.add("dark");$("m-light").setAttribute("aria-pressed","false");$("m-dark").setAttribute("aria-pressed","true")};
+draw();
+</script>
