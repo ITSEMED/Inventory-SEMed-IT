@@ -38,7 +38,15 @@ export type TextLayer = LayerBase & {
 /** null = ช่องว่างรอใส่รูป (ตัวแก้ไขวาดกรอบเส้นประ ทีวีไม่วาด) */
 export type ImageSrc = { builtin: "semed-logo" } | { path: string } | null;
 export type ImageLayer = LayerBase & { type: "image"; src: ImageSrc; img: ImageFx };
-export type SlideLayer = TextLayer | ImageLayer;
+export const SHAPE_KINDS = ["rect", "circle", "tri", "star", "line", "arrow"] as const;
+export type ShapeKind = (typeof SHAPE_KINDS)[number];
+/** รูปทรง — ความกว้าง/สูงอยู่ใน Pos (h มีเสมอ) · เส้นตรงใช้สี fill หนาเท่า stroke.w */
+export type ShapeLayer = LayerBase & { type: "shape"; shape: ShapeKind; fill: string; radius: number; d3: Depth };
+/** ลายเส้นหนึ่งเส้น: pts = x,y สลับกันเป็นพิกัดของผืนอ้างอิง */
+export type InkStroke = { c: string; w: number; pts: number[] };
+/** ลายเส้นปากกา — เป็นเวกเตอร์ แยกต่อแนวจอ (ผืนจอนอน/จอตั้งคนละขนาด จึงใช้เส้นชุดเดียวกันไม่ได้) */
+export type DrawLayer = LayerBase & { type: "draw"; ink: Record<Ori, InkStroke[]> };
+export type SlideLayer = TextLayer | ImageLayer | ShapeLayer | DrawLayer;
 
 export type SlideBg =
   | { kind: "tpl" }
@@ -51,6 +59,8 @@ export type SlideDoc = { v: 1; tpl: TemplateKey; bg: SlideBg; layers: SlideLayer
 export const MAX_LAYERS = 40;
 export const MAX_TEXT = 2000;
 export const MAX_DEPTH = 40;
+/** จำนวนตัวเลขพิกัดรวมในชั้นลายเส้น (เอกสารเก็บใน JSON และส่งลงทีวีทุกรอบ) */
+export const MAX_INK_NUMBERS = 60000;
 export const SLIDE_MEDIA_PREFIX = "signage/media/";
 const ALIGNS: readonly Align[] = ["left", "center", "right", "justify"];
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
@@ -99,6 +109,10 @@ function pSrc(x: unknown): ImageSrc {
   if (typeof x.path === "string") return { path: x.path };
   return null;
 }
+function pInk(x: unknown): InkStroke[] {
+  if (!Array.isArray(x)) return [];
+  return x.flatMap((s) => (isObj(s) && Array.isArray(s.pts) ? [{ c: str(s.c, "#000000"), w: num(s.w, 10), pts: s.pts.filter((n): n is number => typeof n === "number") }] : []));
+}
 function pLayer(x: unknown): SlideLayer | null {
   if (!isObj(x)) return null;
   const base = {
@@ -106,6 +120,16 @@ function pLayer(x: unknown): SlideLayer | null {
     opacity: num(x.opacity, 100), stroke: pStroke(x.stroke), land: pPos(x.land), port: pPos(x.port),
   };
   if (x.type === "image") return { ...base, type: "image", src: pSrc(x.src), shadow: pShadow(x.shadow, { y: 8, blur: 18, alpha: 40 }), img: pImageFx(x.img) };
+  if (x.type === "shape") {
+    return {
+      ...base, type: "shape", shape: str(x.shape, "rect") as ShapeKind, fill: str(x.fill, "#1d4ed8"), radius: num(x.radius, 0),
+      d3: pDepth(x.d3), shadow: pShadow(x.shadow, { y: 8, blur: 18, alpha: 40 }),
+    };
+  }
+  if (x.type === "draw") {
+    const ink = isObj(x.ink) ? x.ink : {};
+    return { ...base, type: "draw", ink: { land: pInk(ink.land), port: pInk(ink.port) }, shadow: pShadow(x.shadow, { y: 8, blur: 18, alpha: 40 }) };
+  }
   if (x.type !== "text") return null;
   return {
     ...base, type: "text", shadow: pShadow(x.shadow, { y: 6, blur: 14, alpha: 45 }),
@@ -183,6 +207,21 @@ export function validateSlideDoc(doc: SlideDoc): string | null {
       if (!inRange(m.radius, 0, 999) || !inRange(m.zoom, 100, 400) || !inRange(m.ox, 0, 100) || !inRange(m.oy, 0, 100)) return `${label}: กรอบหรือครอปรูปไม่ถูกต้อง`;
       if (!inRange(m.bright, 0, 200) || !inRange(m.contrast, 0, 200) || !inRange(m.satur, 0, 200) || !inRange(m.hue, -180, 180)
         || !inRange(m.warm, 0, 100) || !inRange(m.gray, 0, 100) || !inRange(m.blur, 0, 40) || !inRange(m.sharp, 0, 100)) return `${label}: ค่าปรับแสงสีไม่ถูกต้อง`;
+      continue;
+    }
+    if (l.type === "shape") {
+      if (!(SHAPE_KINDS as readonly string[]).includes(l.shape)) return `${label}: ชนิดรูปทรงไม่ถูกต้อง`;
+      if (l.land.h === undefined || l.port.h === undefined) return `${label}: รูปทรงต้องมีความสูง`;
+      if (!isHex(l.fill) || !inRange(l.radius, 0, 999) || !isHex(l.d3.color) || !inRange(l.d3.w, 0, MAX_DEPTH)) return `${label}: ค่ารูปทรงไม่ถูกต้อง`;
+      continue;
+    }
+    if (l.type === "draw") {
+      let total = 0;
+      for (const o of ["land", "port"] as const) for (const s of l.ink[o]) {
+        total += s.pts.length;
+        if (!isHex(s.c) || !inRange(s.w, 1, 200) || s.pts.length < 2 || s.pts.length % 2 || s.pts.some((n) => !inRange(n, -500, 5000))) return `${label}: ลายเส้นไม่ถูกต้อง`;
+      }
+      if (total > MAX_INK_NUMBERS) return `${label}: ลายเส้นยาวเกินไป ลบบางส่วนก่อน`;
       continue;
     }
     if (l.text.length > MAX_TEXT) return `${label}: ข้อความยาวเกิน ${MAX_TEXT} ตัวอักษร`;

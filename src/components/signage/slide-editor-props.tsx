@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ImageFx, type ImageLayer, type Ori, type SlideDoc, type SlideLayer, type TextLayer, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
+import { type ImageFx, type ImageLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideLayer, type TextLayer, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
 import { TEMPLATES } from "@/lib/signage/slide-templates.pure";
 import { type Hsv, hexToHsv, hsvToHex, parseNumInput } from "@/lib/signage/slide-edit.pure";
 import { fontFamily } from "@/lib/signage/slide-render.pure";
@@ -9,7 +9,7 @@ import { fontFamily } from "@/lib/signage/slide-render.pure";
 // แผงคุณสมบัติ + ถาดสี ของตัวแก้ไขสไลด์ — ยกจาก renderProps/drawCp ใน docs/mockups/signage-editor.src.html
 // ค่าเปลี่ยนระหว่างลาก/พิมพ์ = live (ไม่ลงประวัติ) · ปล่อยเมาส์/ออกจากช่อง = commit (ลงประวัติเลิกทำ 1 ขั้น)
 
-export type ColorKey = "color" | "stroke.color" | "shadow.color" | "box.color" | "box.bc" | "box.d3c" | "d3.color" | "bg.c1" | "bg.c2";
+export type ColorKey = "color" | "stroke.color" | "shadow.color" | "box.color" | "box.bc" | "box.d3c" | "d3.color" | "fill" | "pen" | "bg.c1" | "bg.c2";
 export const BRAND_COLORS = ["#2f7d4a", "#3e5122", "#6aa431", "#e2b84a", "#e0902a", "#b3121b", "#1d3a6b", "#141414", "#ffffff", "#f4f1e6", "#5b5b5b", "#0f9d58", "#1d4ed8", "#ffcc1a", "#dff3ea", "#00000000"];
 const FONT_LABEL: Record<string, string> = { "Noto Serif Thai": "Noto Serif Thai (มีเชิง)" };
 const WEIGHTS: [number, string][] = [[300, "บาง"], [400, "ปกติ"], [500, "กลาง"], [600, "กึ่งหนา"], [700, "หนา"], [800, "หนามาก"], [900, "ดำ"]];
@@ -67,6 +67,27 @@ function Chip({ label, value, onOpen }: { label: string; value: string; onOpen: 
         <i aria-hidden="true" />{value.toUpperCase()}
       </button>
     </div>
+  );
+}
+
+/** แผงของปากกา/ยางลบ — แทนแผงคุณสมบัติตอนเลือกเครื่องมือวาด */
+export function InkPanel({ tool, pen, eraseW, setPen, setEraseW, openColor }: {
+  tool: "pen" | "erase"; pen: { w: number; c: string }; eraseW: number;
+  setPen: (fn: (p: { w: number; c: string }) => { w: number; c: string }) => void; setEraseW: (v: number) => void; openColor: (btn: HTMLElement) => void;
+}) {
+  return (
+    <section className="nxsle-pp">
+      <div className="pb" style={{ paddingTop: 14 }}>
+        {tool === "pen" ? <>
+          <Num label="ความหนา" unit="px" value={pen.w} min={1} max={120} onLive={(v) => setPen((p) => ({ ...p, w: v }))} onCommit={() => {}} />
+          <Chip label="สี" value={pen.c} onOpen={openColor} />
+          <p className="nxsle-note">ลายเส้นแยกกันต่อแนวจอ เหมือนตำแหน่งของชิ้นอื่น · ซ่อนหรือลบทั้งชั้นได้จากรายการชั้น</p>
+        </> : <>
+          <Num label="ความหนา" unit="px" value={eraseW} min={8} max={200} onLive={setEraseW} onCommit={() => {}} />
+          <p className="nxsle-note">ลบเฉพาะลายเส้นจากปากกา ไม่ลบข้อความ รูป หรือรูปทรง</p>
+        </>}
+      </div>
+    </section>
   );
 }
 
@@ -185,6 +206,42 @@ export function PropsPanel({
         </>)}
         {strokeSec(30, "เส้นขอบรูป")}
         {shadowSec}
+      </>
+    );
+  }
+
+  if (sel.type === "draw") {
+    const n = sel.ink[ori].length;
+    return (
+      <>
+        {S("pos", "ลายเส้น", <>
+          <div className="nxsle-f"><span>ชื่อชั้น</span><input className="nxsle-inp" value={sel.name} maxLength={60} aria-label="ชื่อชั้น" onChange={(e) => pl((l) => ({ ...l, name: e.target.value }))} onBlur={commit} /></div>
+          <Num label="ความโปร่ง" unit="%" value={sel.opacity} min={0} max={100} onLive={(v) => pl((l) => ({ ...l, opacity: v }))} onCommit={commit} />
+          <p className="nxsle-note">แนวจอนี้มี {n} เส้น · เลือกเครื่องมือปากกาหรือยางลบเพื่อแก้</p>
+          <button type="button" className="nxsle-ib danger" onClick={onDelete} disabled={sel.locked}>✕ ลบชั้นนี้</button>
+        </>)}
+      </>
+    );
+  }
+
+  if (sel.type === "shape") {
+    const sh = sel as ShapeLayer;
+    return (
+      <>
+        {pos}
+        {S("fill", "รูปทรง", <>
+          <div className="nxsle-f"><span>ชื่อชั้น</span><input className="nxsle-inp" value={sh.name} maxLength={60} aria-label="ชื่อชั้น" onChange={(e) => pl((l) => ({ ...l, name: e.target.value }))} onBlur={commit} /></div>
+          <Chip label={sh.shape === "line" ? "สีเส้น" : "สีพื้น"} value={sh.fill} onOpen={(b) => openColor("fill", b)} />
+          {sh.shape === "rect" && <Num label="มุมโค้ง" unit="px" value={sh.radius} min={0} max={400} onLive={(v) => pl((l) => ({ ...(l as ShapeLayer), radius: v }))} onCommit={commit} />}
+        </>)}
+        {sh.shape === "line"
+          ? S("stroke", "ความหนาเส้น", <Num label="ความหนา" unit="px" value={sh.stroke.w} min={1} max={40} onLive={(v) => pl((l) => ({ ...l, stroke: { ...l.stroke, on: true, w: v } }))} onCommit={commit} />)
+          : strokeSec(40, "เส้นขอบ")}
+        {shadowSec}
+        {S("d3", "ยกนูน 3 มิติ", <>
+          <Num label="ความนูน" unit="px" value={sh.d3.w} min={0} max={MAX_DEPTH} onLive={(v) => pl((l) => ({ ...(l as ShapeLayer), d3: { ...(l as ShapeLayer).d3, w: v } }))} onCommit={commit} />
+          <Chip label="สีด้านข้าง" value={sh.d3.color} onOpen={(b) => openColor("d3.color", b)} />
+        </>)}
       </>
     );
   }

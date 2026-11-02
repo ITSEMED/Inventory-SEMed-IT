@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateSlideDoc } from "./slide-doc.pure";
+import { parseSlideDoc, validateSlideDoc } from "./slide-doc.pure";
 import { templateDoc } from "./slide-templates.pure";
-import { HIST_MAX, alignToCanvas, copyLayout, histInit, histPush, histRedo, histUndo, layoutTargetNote, moveLayer, placeLayer, resizeBox, snapMove } from "./slide-edit.pure";
+import { HIST_MAX, alignToCanvas, copyLayout, eraseInk, extendInk, newDrawLayer, newShapeLayer, histInit, histPush, histRedo, histUndo, layoutTargetNote, moveLayer, placeLayer, resizeBox, snapMove } from "./slide-edit.pure";
 
 test("placeLayer: ลากขึ้นและลงได้ตำแหน่งของเป้าหมาย · เป้าหมายไม่มีจริง = เอกสารเดิม", () => {
   const d = templateDoc("notice"), ids = d.layers.map((l) => l.id), [a, b] = [ids[0], ids[ids.length - 1]];
@@ -114,4 +114,35 @@ test("parseNumInput: ระหว่างพิมพ์ค่าที่ย�
   assert.equal(parseNumInput("0.", 0.8, 3), null);
   assert.equal(parseNumInput("0.9", 0.8, 3), 0.9);
   assert.equal(parseNumInput("", 0, 100), null);
+});
+
+test("extendInk: ใกล้เกินไปข้าม · ไกลเติมจุดคั่น", () => {
+  assert.deepEqual(extendInk([0, 0], 1, 1), [0, 0]);
+  const p = extendInk([0, 0], 20, 0);
+  assert.equal(p[p.length - 2], 20);
+  for (let i = 2; i < p.length; i += 2) assert.ok(p[i] - p[i - 2] <= 8);
+});
+
+test("eraseInk: เส้นขาดเป็นสองเส้น · ไม่โดนคืนชุดเดิม · เหลือจุดเดียวทิ้ง", () => {
+  const s = [{ c: "#000000", w: 2, pts: [0, 0, 10, 0, 20, 0, 30, 0, 40, 0, 50, 0] }];
+  assert.equal(eraseInk(s, 500, 500, 10), s);
+  assert.deepEqual(eraseInk(s, 25, 0, 6).map((x) => x.pts), [[0, 0, 10, 0], [40, 0, 50, 0]]);
+  assert.deepEqual(eraseInk([{ c: "#000000", w: 2, pts: [0, 0, 100, 0] }], 0, 0, 5), []);
+});
+
+test("ชั้นรูปทรงและลายเส้นผ่าน validate + parse คืนเดิม · คัดลอกตำแหน่งข้ามแนวแปลงลายเส้น", () => {
+  const d = templateDoc("notice");
+  const ink = newDrawLayer(90);
+  ink.ink.land = [{ c: "#ff0000", w: 10, pts: [960, 540, 1920, 1080] }];
+  const doc = { ...d, layers: [...d.layers, newShapeLayer(91, "star"), ink] };
+  assert.equal(validateSlideDoc(doc), null);
+  assert.deepEqual(parseSlideDoc(JSON.parse(JSON.stringify(doc))), doc);
+  const moved = copyLayout(doc, "land").layers.find((l) => l.id === 90);
+  assert.deepEqual(moved?.type === "draw" && moved.ink.port[0].pts, [540, 960, 1080, 1920]);
+});
+
+test("ลายเส้นพิกัดผิดหรือจำนวนคี่ไม่ผ่าน", () => {
+  const d = templateDoc("notice"), ink = newDrawLayer(90);
+  ink.ink.port = [{ c: "#ff0000", w: 10, pts: [1, 2, 3] }];
+  assert.match(validateSlideDoc({ ...d, layers: [...d.layers, ink] })!, /ลายเส้น/);
 });

@@ -1,14 +1,36 @@
 "use client";
 
 import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useState } from "react";
-import { type Ori, type SlideDoc, SLIDE_REF } from "@/lib/signage/slide-doc.pure";
+import { type DrawLayer, type Ori, type ShapeLayer, type SlideDoc, SLIDE_REF } from "@/lib/signage/slide-doc.pure";
 import {
-  type AssetResolver, bgCss, fillStyle, fitScale, imageFilter, imageFrameStyle, imageStyle, layerBoxStyle, sharpFilterId, sharpKernel, strokeStyle, textStyle,
+  type AssetResolver, bgCss, fillStyle, fitScale, imageFilter, imageFrameStyle, imageStyle, layerBoxStyle, rgba, shapeFilter, shapePoints, sharpFilterId, sharpKernel, strokeStyle, textStyle,
 } from "@/lib/signage/slide-render.pure";
 
 // ตัววาดสไลด์ข้อความตัวเดียว — ตัวแก้ไข ภาพย่อหลังบ้าน และหน้าเล่น /tv ใช้ร่วมกัน
 // วาดที่ขนาดอ้างอิง (1920×1080 / 1080×1920) แล้ว scale ลงตามกล่อง · สไตล์ทั้งหมดเป็น inline (ไม่พึ่งไฟล์ CSS)
 // ต้องมี slideFontClass (src/lib/signage/slide-fonts.ts) ครอบไว้ที่ใดที่หนึ่งด้านบน ไม่งั้นฟอนต์ตกเป็นฟอนต์ระบบ
+
+function ShapeArt({ l, ori }: { l: ShapeLayer; ori: Ori }) {
+  const w = l[ori].w, h = l[ori].h ?? l[ori].w, fill = rgba(l.fill);
+  const line = l.stroke.on ? { stroke: rgba(l.stroke.color), strokeWidth: l.stroke.w } : {};
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true" style={{ display: "block", overflow: "visible", pointerEvents: "none" }}>
+      {l.shape === "rect" && <rect width={w} height={h} rx={l.radius} fill={fill} {...line} />}
+      {l.shape === "circle" && <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill={fill} {...line} />}
+      {l.shape === "line" && <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke={fill} strokeWidth={l.stroke.on ? l.stroke.w : 12} strokeLinecap="round" />}
+      {(l.shape === "tri" || l.shape === "star" || l.shape === "arrow") && <polygon points={shapePoints(l.shape, w, h)} fill={fill} {...line} />}
+    </svg>
+  );
+}
+
+function InkArt({ l, ori }: { l: DrawLayer; ori: Ori }) {
+  const [w, h] = SLIDE_REF[ori];
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, opacity: l.opacity / 100, pointerEvents: "none" }}>
+      {l.ink[ori].map((s, i) => <polyline key={i} points={s.pts.join(" ")} fill="none" stroke={rgba(s.c)} strokeWidth={s.w} strokeLinecap="round" strokeLinejoin="round" />)}
+    </svg>
+  );
+}
 
 export function SlideCanvas({
   doc, ori, resolve, scale = 1, editing = false, onLayerPointerDown, onLayerDoubleClick, className,
@@ -31,6 +53,8 @@ export function SlideCanvas({
         const ev = editing
           ? { "data-id": l.id, onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => onLayerPointerDown?.(l.id, e), onDoubleClick: () => onLayerDoubleClick?.(l.id) }
           : {};
+        if (l.type === "draw") return <InkArt key={l.id} l={l} ori={ori} />; // ไม่รับคลิก เลือกจากรายการชั้นเท่านั้น (ไม่งั้นบังทุกชิ้นด้านล่าง)
+        if (l.type === "shape") return <div key={l.id} {...ev} style={{ ...layerBoxStyle(l, ori), filter: shapeFilter(l) }}><ShapeArt l={l} ori={ori} /></div>;
         if (l.type === "image") {
           const url = l.src ? resolve(l.src) : null;
           if (!url) {

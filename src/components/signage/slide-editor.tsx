@@ -5,15 +5,15 @@ import { FullscreenPortal } from "@/components/ui/fullscreen-portal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { createMediaUploadTicket } from "@/lib/actions/signage";
-import { type Ori, type Pos, type SlideDoc, type SlideLayer, type TextLayer, SLIDE_REF, TEMPLATE_KEYS, nextLayerId, validateSlideDoc } from "@/lib/signage/slide-doc.pure";
+import { type DrawLayer, type InkStroke, type Ori, type Pos, type ShapeKind, type ShapeLayer, type SlideDoc, type SlideLayer, type TextLayer, MAX_INK_NUMBERS, SHAPE_KINDS, SLIDE_REF, TEMPLATE_KEYS, nextLayerId, validateSlideDoc } from "@/lib/signage/slide-doc.pure";
 import { TEMPLATES, templateDoc } from "@/lib/signage/slide-templates.pure";
 import { type AssetResolver, fitScale, rgba, textStyle } from "@/lib/signage/slide-render.pure";
 import {
-  type Guide, type Handle, type Hist, HIST_MAX, alignToCanvas, copyLayout, histInit, histRedo, histUndo, layoutTargetNote, moveLayer, newImageLayer, newTextLayer, placeLayer, resizeBox, snapMove,
+  type Guide, type Handle, type Hist, HIST_MAX, alignToCanvas, copyLayout, eraseInk, extendInk, histInit, histRedo, histUndo, layoutTargetNote, moveLayer, newDrawLayer, newImageLayer, newShapeLayer, newTextLayer, placeLayer, resizeBox, snapMove,
 } from "@/lib/signage/slide-edit.pure";
 import { slideFontClass } from "@/lib/signage/slide-fonts";
 import { SlideCanvas, SlideThumb } from "./slide-canvas";
-import { type ColorKey, ColorPicker, PropsPanel } from "./slide-editor-props";
+import { type ColorKey, ColorPicker, InkPanel, PropsPanel } from "./slide-editor-props";
 import { uploadWithProgress } from "./signage-upload";
 import "@/styles/nx-theme.css";
 import "./slide-editor.css";
@@ -23,6 +23,9 @@ import "./slide-editor.css";
 // handler ของ pointer/คีย์บอร์ดอ่านสถานะจาก ref เสมอ (กับดัก: pointerup มาก่อน React render แล้วอ่าน state เก่า)
 
 const MAX_IMG_BYTES = 50 * 1024 * 1024;
+const SHAPE_ICON: Record<ShapeKind, [string, string]> = { rect: ["▭", "สี่เหลี่ยม"], circle: ["◯", "วงกลม"], tri: ["△", "สามเหลี่ยม"], star: ["☆", "ดาว"], line: ["╱", "เส้นตรง"], arrow: ["→", "ลูกศร"] };
+const LAYER_ICON: Record<SlideLayer["type"], string> = { text: "T", image: "▣", shape: "◇", draw: "✎" };
+type Tool = "move" | "pen" | "erase";
 type Act = { kind: "move" | "r" | Handle; id: number; start: Pos; pt: { x: number; y: number }; size: number; h: number; moved: boolean; typeOnClick: boolean };
 
 export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCancel }: {
@@ -41,6 +44,10 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
   const [urls, setUrls] = useState<Record<string, string>>(initialUrls);
   const [heights, setHeights] = useState<Record<number, number>>({});
   const [typing, setTyping] = useState<number | null>(null);
+  const [tool, setTool] = useState<Tool>("move");
+  const [pen, setPen] = useState({ w: 10, c: "#b3121b" });
+  const [eraseW, setEraseW] = useState(40);
+  const inking = useRef<{ id: number } | null>(null);
   const [lyDrag, setLyDrag] = useState<{ id: number; over: number | null } | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [cp, setCp] = useState<{ key: ColorKey; rect: DOMRect; value: string } | null>(null);
@@ -103,6 +110,38 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
   const resolve: AssetResolver = (src) => ("builtin" in src ? "/semed-logo.png" : urls[src.path] ?? null);
   const L = (id: number | null) => (id === null ? null : hRef.current.present.layers.find((l) => l.id === id) ?? null);
 
+  // ── ปากกา / ยางลบ: วาดลงชั้นลายเส้นชั้นเดียว · ลากอยู่ = live, ปล่อยเมาส์ = ลงประวัติ 1 ขั้น ──
+  const setInk = useCallback((id: number, o: Ori, fn: (s: InkStroke[]) => InkStroke[]) => {
+    live((d) => ({ ...d, layers: d.layers.map((l) => (l.id === id && l.type === "draw" ? { ...l, ink: { ...l.ink, [o]: fn(l.ink[o]) } } : l)) }));
+  }, [live]);
+  const inkAt = (e: { clientX: number; clientY: number }, id: number) => {
+    const p = docPt(e);
+    if (tool === "erase") { setInk(id, ori, (s) => eraseInk(s, Math.round(p.x), Math.round(p.y), eraseW / 2)); return; }
+    setInk(id, ori, (s) => {
+      const last = s[s.length - 1];
+      const pts = extendInk(last.pts, Math.round(p.x), Math.round(p.y));
+      return pts === last.pts ? s : [...s.slice(0, -1), { ...last, pts }];
+    });
+  };
+  const startInk = (e: React.PointerEvent<HTMLDivElement>) => {
+    const cur = hRef.current.present;
+    let lay = cur.layers.find((l): l is DrawLayer => l.type === "draw");
+    if (tool === "erase" && !lay) return;
+    if (lay?.locked) { setErr("ชั้นลายเส้นล็อกอยู่ — ปลดล็อกก่อนจึงวาดได้"); return; }
+    if (tool === "pen" && !lay && cur.layers.length >= 40) { setErr("ใส่ได้ไม่เกิน 40 ชั้น"); return; }
+    if (tool === "pen" && lay && lay.ink.land.concat(lay.ink.port).reduce((n, s) => n + s.pts.length, 0) >= MAX_INK_NUMBERS) { setErr("ลายเส้นยาวเกินไป ลบบางส่วนก่อน"); return; }
+    if (!lay) { lay = newDrawLayer(nextLayerId(cur)); const add = lay; live((d) => ({ ...d, layers: [...d.layers, add] })); }
+    if (lay.hidden) live((d) => ({ ...d, layers: d.layers.map((l) => (l.id === lay!.id ? { ...l, hidden: false } : l)) }));
+    setErr("");
+    e.preventDefault();
+    inking.current = { id: lay.id };
+    stageRef.current!.setPointerCapture(e.pointerId);
+    const p = docPt(e), x = Math.round(p.x), y = Math.round(p.y);
+    if (tool === "pen") setInk(lay.id, ori, (s) => [...s, { c: pen.c, w: pen.w, pts: [x, y, x, y] }]);
+    else inkAt(e, lay.id);
+  };
+  const changeTool = (t: Tool) => { setTool(t); if (t !== "move") pick(null); };
+
   // ── ลาก / ย่อขยาย / หมุน ──
   const docPt = (e: { clientX: number; clientY: number }) => {
     const r = docRef.current!.getBoundingClientRect();
@@ -112,6 +151,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     const t = e.target as HTMLElement;
     if (t.closest(".nxsle-zoom, .nxsle-hint, .nxsle-type")) return;
     if (typing !== null) { commit(); setTyping(null); }
+    if (tool !== "move") { startInk(e); return; }
     const hEl = t.closest<HTMLElement>("[data-h]");
     const lay = t.closest<HTMLElement>("[data-id]");
     if (!hEl && !lay) { pick(null); return; }
@@ -127,6 +167,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     stageRef.current!.setPointerCapture(e.pointerId);
   };
   const onStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (inking.current) { inkAt(e, inking.current.id); return; }
     const a = act.current;
     if (!a) return;
     const pt = docPt(e);
@@ -136,7 +177,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     let p: Pos = { ...s0 };
     let size: number | null = null;
     if (a.kind === "move") {
-      const others = hRef.current.present.layers.filter((l) => l.id !== a.id && !l.hidden).map((l) => l[ori]);
+      const others = hRef.current.present.layers.filter((l) => l.id !== a.id && !l.hidden && l.type !== "draw").map((l) => l[ori]);
       const box = { x: s0.x + dx, y: s0.y + dy, w: s0.w, h: a.h };
       const r = e.altKey ? { x: Math.round(box.x), y: Math.round(box.y), guides: [] } : snapMove(box, others, ori, 8 / scaleRef.current);
       p = { ...s0, x: r.x, y: r.y };
@@ -154,6 +195,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     live((d) => ({ ...d, layers: d.layers.map((l) => (l.id === a.id ? ({ ...l, [ori]: p, ...(size !== null && l.type === "text" ? { size } : {}) } as SlideLayer) : l)) }));
   };
   const onStageUp = () => {
+    if (inking.current) { inking.current = null; commit(); return; }
     const a = act.current;
     act.current = null;
     setGuides([]);
@@ -189,7 +231,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
   const removeSel = () => { const id = selRef.current; if (id === null) return; change((d) => ({ ...d, layers: d.layers.filter((l) => l.id !== id) })); pick(null); };
   const dupSel = () => {
     const l = L(selRef.current);
-    if (!l) return;
+    if (!l || l.type === "draw") return;
     const id = nextLayerId(hRef.current.present);
     const c = { ...structuredClone(l), id, name: `${l.name} (สำเนา)`.slice(0, 60), locked: false };
     c.land = { ...c.land, x: c.land.x + 30, y: c.land.y + 30 };
@@ -206,11 +248,12 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
-    if (e.key === "Escape") { pick(null); return; }
+    if (e.key === "Escape") { pick(null); setTool("move"); return; }
     const l = L(selRef.current);
     if (!l || l.locked) return;
     if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); dupSel(); return; }
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSel(); return; }
+    if (l.type === "draw") return;
     const mv = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
     if (!mv) return;
     e.preventDefault();
@@ -227,10 +270,12 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
 
   // ── สี ──
   const getColor = (k: ColorKey): string => {
+    if (k === "pen") return pen.c;
     const d = hRef.current.present;
     if (k === "bg.c1" || k === "bg.c2") return d.bg.kind === "solid" ? d.bg.c1 : d.bg.kind === "grad" ? d.bg[k === "bg.c1" ? "c1" : "c2"] : "#000000";
     const l = L(selRef.current);
     if (!l) return "#000000";
+    if (k === "fill") return (l as ShapeLayer).fill;
     if (k === "color") return (l as TextLayer).color;
     if (k === "box.color") return (l as TextLayer).box.color;
     if (k === "box.bc") return (l as TextLayer).box.bc;
@@ -239,11 +284,13 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
     return l[k === "stroke.color" ? "stroke" : "shadow"].color;
   };
   const setColor = (k: ColorKey, hex: string) => {
+    if (k === "pen") { setPen((p) => ({ ...p, c: hex })); return; }
     if (k === "bg.c1" || k === "bg.c2") {
       live((d) => (d.bg.kind === "solid" ? { ...d, bg: { ...d.bg, c1: hex } } : d.bg.kind === "grad" ? { ...d, bg: { ...d.bg, [k === "bg.c1" ? "c1" : "c2"]: hex } } : d));
       return;
     }
     patchLayer(true)((l) => {
+      if (k === "fill") return { ...(l as ShapeLayer), fill: hex };
       if (k === "color") return { ...(l as TextLayer), color: hex };
       if (k === "box.color") return { ...(l as TextLayer), box: { ...(l as TextLayer).box, color: hex } };
       if (k === "box.bc") return { ...(l as TextLayer), box: { ...(l as TextLayer).box, bc: hex } };
@@ -342,10 +389,24 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
               </div>
             </div>
             <div>
+              <p className="nxsle-h">เครื่องมือ</p>
+              <div className="nxsle-tools" role="group" aria-label="เครื่องมือ">
+                {([["move", "↖", "เลือก"], ["pen", "✎", "ปากกา"], ["erase", "⌫", "ยางลบ"]] as const).map(([k, ic, n]) => (
+                  <button key={k} type="button" className="nxsle-ib" aria-pressed={tool === k} onClick={() => changeTool(k)}><span aria-hidden="true">{ic}</span>{n}</button>
+                ))}
+              </div>
+            </div>
+            <div>
               <p className="nxsle-h">เพิ่ม</p>
               <div className="nxsle-row2">
-                <button type="button" className="nxsle-ib" disabled={doc.layers.length >= 40} onClick={() => { const id = nextLayerId(hRef.current.present); change((d) => ({ ...d, layers: [...d.layers, newTextLayer(id)] })); pick(id); }}>＋ ข้อความ</button>
-                <button type="button" className="nxsle-ib" disabled={doc.layers.length >= 40} onClick={() => { const id = nextLayerId(hRef.current.present); change((d) => ({ ...d, layers: [...d.layers, newImageLayer(id, null)] })); pick(id); }}>＋ โลโก้ / รูป</button>
+                <button type="button" className="nxsle-ib" disabled={doc.layers.length >= 40} onClick={() => { const id = nextLayerId(hRef.current.present); change((d) => ({ ...d, layers: [...d.layers, newTextLayer(id)] })); changeTool("move"); pick(id); }}>＋ ข้อความ</button>
+                <button type="button" className="nxsle-ib" disabled={doc.layers.length >= 40} onClick={() => { const id = nextLayerId(hRef.current.present); change((d) => ({ ...d, layers: [...d.layers, newImageLayer(id, null)] })); changeTool("move"); pick(id); }}>＋ โลโก้ / รูป</button>
+              </div>
+              <div className="nxsle-shapes" role="group" aria-label="เพิ่มรูปทรง">
+                {SHAPE_KINDS.map((k) => (
+                  <button key={k} type="button" className="nxsle-ib" title={SHAPE_ICON[k][1]} aria-label={`เพิ่ม${SHAPE_ICON[k][1]}`} disabled={doc.layers.length >= 40}
+                    onClick={() => { const id = nextLayerId(hRef.current.present); change((d) => ({ ...d, layers: [...d.layers, newShapeLayer(id, k)] })); changeTool("move"); pick(id); }}>{SHAPE_ICON[k][0]}</button>
+                ))}
               </div>
             </div>
             <div>
@@ -361,7 +422,7 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
                         change((d) => moveLayer(d, l.id, e.key === "ArrowUp" ? "up" : "down"));
                       }}>⋮⋮</button>
                     <button type="button" aria-label={`${l.hidden ? "แสดง" : "ซ่อน"} ${l.name}`} title={l.hidden ? "แสดง" : "ซ่อน"} onClick={() => change((d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, hidden: !x.hidden } : x)) }))}>{l.hidden ? "◌" : "◉"}</button>
-                    <button type="button" className="nm" title={l.name} onClick={() => pick(l.id)}><span>{l.type === "text" ? "T" : "▣"}  {l.name || "(ไม่มีชื่อ)"}</span></button>
+                    <button type="button" className="nm" title={l.name} onClick={() => pick(l.id)}><span>{LAYER_ICON[l.type]}  {l.name || "(ไม่มีชื่อ)"}</span></button>
                     <button type="button" aria-label={`${l.locked ? "ปลดล็อก" : "ล็อก"} ${l.name}`} title={l.locked ? "ปลดล็อก" : "ล็อก"} onClick={() => change((d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, locked: !x.locked } : x)) }))}><span style={{ opacity: l.locked ? 1 : 0.3 }}>🔒</span></button>
                     <button type="button" className="del" aria-label={`ลบชั้น ${l.name}`} title={l.locked ? "ปลดล็อกก่อนจึงลบได้" : "ลบชั้น"} disabled={l.locked}
                       onClick={() => { change((d) => ({ ...d, layers: d.layers.filter((x) => x.id !== l.id) })); if (selRef.current === l.id) pick(null); }}>✕</button>
@@ -370,11 +431,11 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
               </div>
             </div>
           </aside>
-          <div className="nxsle-stage" ref={stageRef} onPointerDown={onStageDown} onPointerMove={onStageMove} onPointerUp={onStageUp} onPointerCancel={onStageUp}>
+          <div className={`nxsle-stage${tool === "move" ? "" : " ink"}`} ref={stageRef} onPointerDown={onStageDown} onPointerMove={onStageMove} onPointerUp={onStageUp} onPointerCancel={onStageUp}>
             <div ref={docRef} className="nxsle-doc" style={{ width: RW, height: RH, transform: `translate(${tx}px, ${ty}px) scale(${s})`, "--s": s } as CSSProperties}>
               <SlideCanvas doc={shown} ori={ori} resolve={resolve} editing
                 onLayerDoubleClick={(id) => { const l = L(id); if (l?.type === "text" && !l.locked) { pick(id); setTyping(id); } }} />
-              {selLayer && !selLayer.hidden && typing === null && (
+              {selLayer && !selLayer.hidden && selLayer.type !== "draw" && typing === null && (
                 <div className="nxsle-sel" style={{ left: selLayer[ori].x, top: selLayer[ori].y, width: selLayer[ori].w, height: selLayer[ori].h ?? heights[selLayer.id] ?? 100, transform: `rotate(${selLayer[ori].r}deg)` }}>
                   <span className="tag">{selLayer.name}{selLayer.locked ? " · ล็อก" : ""}</span>
                   {!selLayer.locked && (["r", "n", "s", "e", "w", "nw", "ne", "sw", "se"] as const).map((k) => <span key={k} className={`h ${k}`} data-h={k} />)}
@@ -407,13 +468,15 @@ export function SlideEditor({ title, initial, initialUrls, screens, onDone, onCa
             <div className="nxsle-hint">ลาก = ย้าย · มือจับ 8 จุด = ยืดอิสระ · Shift ค้างตอนยืด = รักษาสัดส่วน · วงกลมบน = หมุน (Shift = ทีละ 15°) · Alt = ไม่ดูดเส้นนำแนว · คลิกตัวอักษรของชิ้นที่เลือกอยู่ = พิมพ์ · ลูกศร = ขยับ 1px (Shift = 10) · Del = ลบ · Ctrl+D = ทำซ้ำ</div>
           </div>
           <aside className="nxsle-right" aria-label="คุณสมบัติ">
-            <PropsPanel
+            {tool !== "move" ? (
+              <InkPanel tool={tool} pen={pen} eraseW={eraseW} setPen={setPen} setEraseW={setEraseW} openColor={(btn) => setCp({ key: "pen", rect: btn.getBoundingClientRect(), value: pen.c })} />
+            ) : <PropsPanel
               doc={doc} ori={ori} sel={selLayer} live={live} commit={commit} change={change} patchLayer={patchLayer}
               openColor={(key, btn) => setCp({ key, rect: btn.getBoundingClientRect(), value: getColor(key) })}
               onDelete={removeSel} onDuplicate={dupSel} uploading={uploading}
               onAlign={(how) => patchLayer(false)((l) => ({ ...l, [ori]: alignToCanvas(l[ori], heights[l.id] ?? 100, ori, how) }) as SlideLayer)}
               onUploadImage={() => askUpload("layer")} onUploadBg={() => askUpload("bg")}
-            />
+            />}
           </aside>
         </div>
         <input ref={fileRef} type="file" hidden accept=".png,.jpg,.jpeg,image/png,image/jpeg" onChange={(e) => void onFile(e.target.files?.[0])} />

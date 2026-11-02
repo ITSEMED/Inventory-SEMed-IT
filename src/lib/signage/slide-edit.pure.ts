@@ -1,6 +1,6 @@
 // ตรรกะ pure ของตัวแก้ไขสไลด์ — เส้นนำแนว, คัดลอกตำแหน่งข้ามแนว, ลำดับชั้น, จัดวางเทียบจอ, ประวัติเลิกทำ/ทำซ้ำ
 // ยกจาก docs/mockups/signage-editor.src.html (pointermove/copyLayout/data-al/commit) · ห้ามพึ่ง DOM ที่นี่
-import { type ImageLayer, type ImageSrc, type Ori, type Pos, type SlideDoc, type TextLayer, IMAGE_FX_DEFAULT, SLIDE_REF } from "./slide-doc.pure";
+import { type DrawLayer, type ImageLayer, type ImageSrc, type InkStroke, type Ori, type Pos, type ShapeKind, type ShapeLayer, type SlideDoc, type TextLayer, IMAGE_FX_DEFAULT, SLIDE_REF } from "./slide-doc.pure";
 
 export type Guide = { v?: number; h?: number };
 
@@ -38,6 +38,9 @@ export function copyLayout(doc: SlideDoc, from: Ori): SlideDoc {
     ...doc,
     layers: doc.layers.map((l) => {
       const q = l[from];
+      if (l.type === "draw") {
+        return { ...l, ink: { ...l.ink, [to]: l.ink[from].map((s) => ({ ...s, pts: s.pts.map((n, i) => Math.round((n / (i % 2 ? H1 : W1)) * (i % 2 ? H2 : W2))) })) } };
+      }
       return { ...l, [to]: { x: Math.round((q.x / W1) * W2), y: Math.round((q.y / H1) * H2), w: Math.max(20, Math.round((q.w / W1) * W2)), r: q.r, ...(q.h !== undefined ? { h: Math.max(20, Math.round((q.h / H1) * H2)) } : {}) } };
     }),
   };
@@ -132,6 +135,48 @@ export function newImageLayer(id: number, src: ImageSrc): ImageLayer {
     stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
     land: { x: 810, y: 470, w: 300, r: 0 }, port: { x: 390, y: 900, w: 300, r: 0 },
   };
+}
+
+const SHAPE_NAME: Record<ShapeKind, string> = { rect: "สี่เหลี่ยม", circle: "วงกลม", tri: "สามเหลี่ยม", star: "ดาว", line: "เส้นตรง", arrow: "ลูกศร" };
+export function newShapeLayer(id: number, shape: ShapeKind): ShapeLayer {
+  const land = shape === "line" ? { w: 400, h: 60 } : shape === "arrow" ? { w: 400, h: 200 } : { w: 280, h: 280 };
+  return {
+    id, type: "shape", shape, name: SHAPE_NAME[shape], hidden: false, locked: false, opacity: 100, fill: "#1d4ed8", radius: 0, d3: { w: 0, color: "#000000" },
+    stroke: { on: shape === "line", w: 12, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
+    land: { x: 820, y: 420, r: 0, ...land }, port: { x: 400, y: 820, r: 0, ...land },
+  };
+}
+export function newDrawLayer(id: number): DrawLayer {
+  return {
+    id, type: "draw", name: "ลายเส้น", hidden: false, locked: false, opacity: 100, ink: { land: [], port: [] },
+    stroke: { on: false, w: 4, color: "#ffffff" }, shadow: { on: false, x: 0, y: 8, blur: 18, alpha: 40, color: "#000000" },
+    land: { x: 0, y: 0, w: 1920, h: 1080, r: 0 }, port: { x: 0, y: 0, w: 1080, h: 1920, r: 0 },
+  };
+}
+
+/** ต่อจุดใหม่ท้ายเส้น: ใกล้กว่า minGap = ข้าม · ไกลกว่า maxGap = เติมจุดคั่น (ยางลบตัดเส้นได้ละเอียดแม้ลากเร็ว) */
+export function extendInk(pts: number[], x: number, y: number, minGap = 3, maxGap = 8): number[] {
+  const lx = pts[pts.length - 2], ly = pts[pts.length - 1], d = Math.hypot(x - lx, y - ly);
+  if (d < minGap) return pts;
+  const out = [...pts], n = Math.ceil(d / maxGap);
+  for (let i = 1; i <= n; i++) out.push(Math.round(lx + ((x - lx) * i) / n), Math.round(ly + ((y - ly) * i) / n));
+  return out;
+}
+
+/** ลบจุดที่อยู่ในรัศมี r รอบ (x,y) — เส้นขาดเป็นหลายเส้น เศษที่เหลือจุดเดียวทิ้ง · ไม่มีอะไรโดน = คืนชุดเดิม */
+export function eraseInk(strokes: InkStroke[], x: number, y: number, r: number): InkStroke[] {
+  let hit = false;
+  const out: InkStroke[] = [];
+  for (const s of strokes) {
+    const R = r + s.w / 2;
+    let run: number[] = [], cut = false;
+    const flush = () => { if (run.length >= 4) out.push({ ...s, pts: run }); run = []; };
+    for (let i = 0; i < s.pts.length; i += 2) {
+      if (Math.hypot(s.pts[i] - x, s.pts[i + 1] - y) <= R) { flush(); cut = true; } else run.push(s.pts[i], s.pts[i + 1]);
+    }
+    if (cut) { hit = true; flush(); } else out.push(s);
+  }
+  return hit ? out : strokes;
 }
 
 export type Handle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";

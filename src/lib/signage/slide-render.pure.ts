@@ -1,7 +1,7 @@
 // สูตรสไตล์ของสไลด์ข้อความ (pure) — ใช้ร่วมกันโดย SlideCanvas ในตัวแก้ไข ภาพย่อหลังบ้าน และหน้าเล่น /tv
 // ตรงกับ layerHtml/bgCss ของ docs/mockups/signage-editor.src.html · ห้ามพึ่ง DOM ที่นี่
 import type { CSSProperties } from "react";
-import { type ImageLayer, type Ori, type SlideDoc, type SlideFont, type SlideLayer, type TextLayer, SLIDE_REF } from "./slide-doc.pure";
+import { type ImageLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideFont, type SlideLayer, type TextLayer, SLIDE_REF } from "./slide-doc.pure";
 import { TEMPLATES } from "./slide-templates.pure";
 
 /** แปลงที่อยู่รูปเป็น URL ที่วาดได้ — null = ข้ามชั้นนั้น (ไฟล์หาย/ยังไม่โหลด) */
@@ -85,6 +85,26 @@ const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], 
 export function imageFilter(l: ImageLayer): string | undefined {
   const f: string[] = [];
   if (l.stroke.on) for (const [x, y] of DIRS) f.push(`drop-shadow(${(x * l.stroke.w).toFixed(1)}px ${(y * l.stroke.w).toFixed(1)}px 0 ${l.stroke.color})`);
+  if (l.shadow.on) f.push(`drop-shadow(${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)})`);
+  return f.length ? f.join(" ") : undefined;
+}
+
+/** จุดของรูปทรงเหลี่ยมในกรอบ w×h (rect/circle/line วาดด้วยธาตุ SVG ของมันเอง) */
+export function shapePoints(shape: ShapeLayer["shape"], w: number, h: number): string {
+  if (shape === "tri") return `${w / 2},0 ${w},${h} 0,${h}`;
+  if (shape === "star") {
+    return Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 ? 0.4 : 1, t = -Math.PI / 2 + (i * Math.PI) / 5;
+      return `${(w / 2 + (w / 2) * r * Math.cos(t)).toFixed(1)},${(h / 2 + (h / 2) * r * Math.sin(t)).toFixed(1)}`;
+    }).join(" ");
+  }
+  return `0,${h * 0.35} ${w * 0.65},${h * 0.35} ${w * 0.65},0 ${w},${h / 2} ${w * 0.65},${h} ${w * 0.65},${h * 0.65} 0,${h * 0.65}`;
+}
+
+/** ยกนูนกับเงาของรูปทรงตามขอบจริง */
+export function shapeFilter(l: ShapeLayer): string | undefined {
+  const f: string[] = [];
+  if (l.d3.w > 0) f.push(`drop-shadow(${l.d3.w}px ${l.d3.w}px 0 ${rgba(l.d3.color)})`);
   if (l.shadow.on) f.push(`drop-shadow(${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${rgba(l.shadow.color, l.shadow.alpha)})`);
   return f.length ? f.join(" ") : undefined;
 }
