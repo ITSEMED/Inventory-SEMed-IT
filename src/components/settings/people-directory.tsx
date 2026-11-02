@@ -139,14 +139,27 @@ function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit:
   if (photo && !broken) {
     // next/image: lazy-load (โหลดเฉพาะที่เลื่อนเห็น) + ย่อขนาดตามที่แสดงจริง (AVIF/WebP) → หน้าตั้งค่าเบา/เร็วขึ้น
     return (
-      <Image
-        src={photo}
-        alt={name}
-        fill
-        sizes="(max-width: 640px) 50vw, 320px"
-        onError={() => setBroken(true)}
-        style={{ objectFit: fit, objectPosition: "center top" }}
-      />
+      <>
+        {/* contain = แสดงเต็มรูปทั้ง 9:16 และจัตุรัสเดิม ช่องที่เหลือเติมด้วยรูปเดียวกันแบบเบลอ */}
+        {fit === "contain" && (
+          <Image
+            src={photo}
+            alt=""
+            aria-hidden="true"
+            fill
+            sizes="(max-width: 640px) 50vw, 320px"
+            style={{ objectFit: "cover", scale: "1.15", filter: "blur(22px) brightness(0.55)" }}
+          />
+        )}
+        <Image
+          src={photo}
+          alt={name}
+          fill
+          sizes="(max-width: 640px) 50vw, 320px"
+          onError={() => setBroken(true)}
+          style={{ objectFit: fit, objectPosition: "center top" }}
+        />
+      </>
     );
   }
   return (
@@ -517,7 +530,7 @@ function ItemTags({ m, kind }: { m: Person; kind: "employee" | "user" }) {
 function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemProps) {
   return (
     <article className="nxset-pc" onClick={onOpen} role="button" tabIndex={0} aria-label={`ดูโปรไฟล์ ${m.name}`} onKeyDown={openOnKey(onOpen)}>
-      <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" /></div>
+      <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="contain" /></div>
       <div className="nxset-pct">
         <ActiveSwitch m={m} onToggle={onToggle} />
         <span className={cn("nxset-tag", m.isAdmin && "adm")}>{m.permLabel}</span>
@@ -708,7 +721,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
       {confirmDialog}
       {/* หัว: รูปเต็มกว้าง ชื่อและสถานะทับบนม่านมืด */}
       <div className={cn("nxpw-hero", !m.photoUrl && "noph")}>
-        <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="cover" /></div>
+        <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="contain" /></div>
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
         {cropFile && <CropDialog file={cropFile} aspect={9 / 16} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
         <div className="nxpw-top">
