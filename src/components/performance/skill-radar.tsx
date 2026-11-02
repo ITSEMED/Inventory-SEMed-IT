@@ -27,7 +27,7 @@ export function SkillRadar({ data, rated, emptyHint }: { data: SkillPoint[]; rat
 
   return (
     <div className="nxpb-rd" role="img" aria-label={label}>
-      <svg viewBox="0 0 400 370" aria-hidden="true">
+      <svg viewBox="-44 0 488 370" aria-hidden="true">
         {Array.from({ length: MAX_SKILL_LEVEL }, (_, k) => (
           <polygon key={k} className="g" points={ring((k + 1) / MAX_SKILL_LEVEL)} />
         ))}

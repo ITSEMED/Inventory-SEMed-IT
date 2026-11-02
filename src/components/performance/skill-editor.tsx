@@ -7,8 +7,8 @@ import type { BoardEmployee, BoardSkill } from "./types";
 
 /**
  * ค่าสถานะทักษะของคนที่เลือก แบบ "หน้าจอสถานะตัวละคร" (docs/mockups/performance-status-a.html) — ช่องระดับ ■■■□□
- * ผู้มีสิทธิ์ปรับระดับด้วยปุ่ม − + ที่แถว (กดครั้งละ 1 ขั้น บันทึกทันทีต่อครั้ง) · แก้ชื่อ/ลบ/เพิ่มทักษะอยู่หลังปุ่ม "จัดการทักษะ"
- * (เดิมวางทุกปุ่มไว้ทุกแถว รายการรก) · ผู้ไม่มีสิทธิ์และโหมด TV เห็นแค่ช่องระดับกับตัวเลข · ด้านที่สูงสุดมีป้าย "เด่น"
+ * แถวปกติอ่านอย่างเดียวและเตี้ย ให้ที่เรดาร์ใต้รายการ · ผู้มีสิทธิ์กด "แก้ค่าสถานะ" แล้วปรับด้วย − + (กดครั้งละ 1 ขั้น บันทึกทันทีต่อครั้ง)
+ * แก้ชื่อ/ลบ/เพิ่มทักษะอยู่หลังปุ่ม "จัดการทักษะ" · ผู้ไม่มีสิทธิ์และโหมด TV ไม่เห็นปุ่ม · ด้านที่สูงสุดเป็นสีประจำตัว
  */
 export function SkillEditor({
   rated,
@@ -30,8 +30,9 @@ export function SkillEditor({
   onDelete: (skillId: number) => void;
   onAdd: () => void;
 }) {
-  const [manage, setManage] = useState(false);
-  const managing = canEdit && manage;
+  const [tool, setTool] = useState<"read" | "level" | "manage">("read");
+  const managing = canEdit && tool === "manage";
+  const leveling = canEdit && tool === "level";
   const levels = skills.map((s) => employee.skillLevels[s.id] ?? 0);
   // ทุกด้านเท่ากันหมด = ไม่มีด้านไหนเด่น (ไม่งั้นป้ายขึ้นทุกแถว)
   const max = levels.length && Math.max(...levels) > Math.min(...levels) ? Math.max(...levels) : -1;
@@ -41,9 +42,14 @@ export function SkillEditor({
       <h3>
         <span>ค่าสถานะ · ระดับ 0–{MAX_SKILL_LEVEL}</span>
         {canEdit && (
-          <button type="button" className="nxr-btn" aria-pressed={manage} onClick={() => setManage((m) => !m)}>
-            <PencilLine aria-hidden="true" />{manage ? "เสร็จ" : "จัดการทักษะ"}
-          </button>
+          <span className="acts">
+            <button type="button" className="nxr-btn" aria-pressed={leveling} onClick={() => setTool(leveling ? "read" : "level")}>
+              <PencilLine aria-hidden="true" />{leveling ? "เสร็จ" : "แก้ค่าสถานะ"}
+            </button>
+            <button type="button" className="nxr-btn" aria-pressed={managing} onClick={() => setTool(managing ? "read" : "manage")}>
+              {managing ? "เสร็จ" : "จัดการทักษะ"}
+            </button>
+          </span>
         )}
       </h3>
       {skills.map((s) => {
@@ -61,7 +67,7 @@ export function SkillEditor({
                   <X aria-hidden="true" />
                 </button>
               </span>
-            ) : canEdit ? (
+            ) : leveling ? (
               <span className="ed" role="group" aria-label={`ระดับ ${s.label}`}>
                 <button
                   type="button"

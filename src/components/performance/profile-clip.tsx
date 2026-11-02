@@ -3,6 +3,8 @@
 import { useConfirm } from "@/components/ui/use-confirm";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Image from "next/image";
 import { Camera, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -15,12 +17,15 @@ export function ProfileClip({
   employee,
   canEdit,
   replaySignal,
+  toolsHost,
   onUploaded,
   onRemoved,
 }: {
   employee: BoardEmployee;
   canEdit: boolean;
   replaySignal: number;
+  /** กล่องในแท็บ "คลิป" ที่จะวางปุ่มคลิปลงไป — null = แท็บอื่นเปิดอยู่ ไม่ต้องแสดงปุ่ม */
+  toolsHost: HTMLElement | null;
   /** เรียกหลังอัปโหลด+บันทึกสำเร็จ — ส่ง object URL สำหรับพรีวิวทันทีในแท็บนี้ (URL จริงจาก signed URL ต้องรอโหลดหน้าใหม่) */
   onUploaded: (previewUrl: string) => void;
   onRemoved: () => void;
@@ -194,6 +199,35 @@ export function ProfileClip({
     }
   };
 
+  const tools = (
+    <div className="nxpb-tools">
+      <button type="button" className="nxr-btn" onClick={playClip} disabled={!employee.clipUrl}>
+        <RefreshCw aria-hidden /> เล่นซ้ำ
+      </button>
+      <button
+        type="button"
+        className="nxr-btn"
+        onClick={() => { const on = !loopClip; if (!on && videoRef.current) cancelRewind(videoRef.current); setLoopClip(on); }}
+        aria-pressed={loopClip}
+      >
+        <Repeat aria-hidden /> วนไป–กลับ
+      </button>
+      {canEdit && (
+        <>
+          <button type="button" className="nxr-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
+            <Camera aria-hidden /> {uploading ? "กำลังอัปโหลด…" : employee.clipUrl ? "เปลี่ยนคลิป .mp4" : "เลือกคลิป .mp4"}
+          </button>
+          {employee.clipUrl && (
+            <button type="button" className="nxr-btn dng" onClick={handleRemove} disabled={removing}>
+              <Trash2 aria-hidden /> {removing ? "กำลังลบ…" : "ลบคลิป"}
+            </button>
+          )}
+          <input ref={fileRef} type="file" accept="video/mp4" onChange={handleFile} className="sr-only" />
+        </>
+      )}
+    </div>
+  );
+
   return (
     <>
     <div className="nxpb-fig">
@@ -216,6 +250,8 @@ export function ProfileClip({
             preload="auto"
             className={reducedMotion ? undefined : "nxpb-in"}
           />
+        ) : employee.photoUrl ? (
+          <Image src={employee.photoUrl} alt={`รูปของ ${employee.fullName}`} fill sizes="(max-width: 980px) 100vw, 500px" className="nxpb-pic" />
         ) : (
           <div className="nxpb-noclip">
             <Camera aria-hidden size={40} strokeWidth={1.3} />
@@ -230,33 +266,8 @@ export function ProfileClip({
         ))}
       </div>
 
-      <div className="nxpb-tools">
-        <button type="button" className="nxr-btn" onClick={playClip} disabled={!employee.clipUrl}>
-          <RefreshCw aria-hidden /> เล่นซ้ำ
-        </button>
-        <button
-          type="button"
-          className="nxr-btn"
-          onClick={() => { const on = !loopClip; if (!on && videoRef.current) cancelRewind(videoRef.current); setLoopClip(on); }}
-          aria-pressed={loopClip}
-        >
-          <Repeat aria-hidden /> วนไป–กลับ
-        </button>
-        {canEdit && (
-          <>
-            <button type="button" className="nxr-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
-              <Camera aria-hidden /> {uploading ? "กำลังอัปโหลด…" : employee.clipUrl ? "เปลี่ยนคลิป .mp4" : "เลือกคลิป .mp4"}
-            </button>
-            {employee.clipUrl && (
-              <button type="button" className="nxr-btn dng" onClick={handleRemove} disabled={removing}>
-                <Trash2 aria-hidden /> {removing ? "กำลังลบ…" : "ลบคลิป"}
-              </button>
-            )}
-            <input ref={fileRef} type="file" accept="video/mp4" onChange={handleFile} className="sr-only" />
-          </>
-        )}
-      </div>
     </div>
+    {toolsHost && createPortal(tools, toolsHost)}
     {dialog}
     </>
   );

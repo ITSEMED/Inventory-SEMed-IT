@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Star } from "lucide-react";
 import { FEW_RATINGS, summarizeRatings, type RatingRow } from "@/lib/performance/ratings";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
@@ -12,34 +13,30 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString("th-TH", { day:
 const hrefOf = (r: RatingRow) => (r.kind === "design" ? `/design/${r.id}` : `/repairs/requests/${r.id}`);
 
 /**
- * ช่องดาวจากผู้แจ้ง บนการ์ดหลักคู่กับ LEVEL (docs/mockups/performance-status-a.html, ผู้ใช้ขอ 2569-10-29 ให้เห็นชัดว่าใครได้คะแนนเยอะ)
- * แสดงอย่างเดียว ไม่นับเข้าคะแนนรวม/เกรด — ตัวเลขชุดเดียวกับการ์ดด้านล่าง (summarizeRatings)
+ * ดาวจากผู้แจ้ง ไว้แผงซ้ายของหน้าสถานะและแผ่นที่ชี้บนจอเลือก (ผู้ใช้ขอ 2569-11-02 ให้ออกมาโชว์ข้างซ้าย)
+ * แสดงอย่างเดียว ไม่นับเข้าคะแนนรวม/เกรด — ตัวเลขชุดเดียวกับการ์ดความพึงพอใจ (summarizeRatings)
+ * compact = บรรทัดสั้นของจอเลือก ไม่บอก % ของงานที่ปิด
  */
-export function ServiceStars({ ratings, closedCount }: { ratings: RatingRow[]; closedCount: number }) {
+export function ServiceStars({ ratings, closedCount, compact = false }: { ratings: RatingRow[]; closedCount: number; compact?: boolean }) {
   const s = summarizeRatings(ratings, closedCount);
-  if (s.average == null) {
-    return (
-      <div className="nxpb-star none">
-        <span className="k">★ ผู้แจ้งให้คะแนน</span>
-        <span className="v"><b>—</b></span>
-        <span className="c">ยังไม่มีคะแนน{closedCount ? ` · ปิดงานแล้ว ${closedCount} งาน` : ""}</span>
-      </div>
-    );
-  }
-  const full = Math.round(s.average);
+  const full = s.average == null ? 0 : Math.round(s.average);
+  const label = s.average == null ? "ยังไม่มีคะแนนจากผู้แจ้ง" : `ผู้แจ้งให้คะแนนเฉลี่ย ${s.average.toFixed(1)} จาก 5 ดาว จาก ${s.count} คะแนน`;
   return (
-    <div className="nxpb-star" role="img" aria-label={`ผู้แจ้งให้คะแนนเฉลี่ย ${s.average.toFixed(1)} จาก 5 ดาว จาก ${s.count} คะแนน`}>
-      <span className="k">★ ผู้แจ้งให้คะแนน</span>
-      <span className="v">
-        <b>{s.average.toFixed(1)}</b>
-        <span>{"★".repeat(full)}<s>{"★".repeat(5 - full)}</s></span>
+    <span className={compact ? "nxpb-star sm" : "nxpb-star"} role="img" aria-label={label}>
+      <span className="st" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((n) => <Star key={n} className={n <= full ? "on" : undefined} />)}
       </span>
+      {s.average != null && <b>{s.average.toFixed(1)}</b>}
       <span className="c">
-        จาก {s.count} คะแนน
-        {s.responseRate != null ? ` · ${Math.round(s.responseRate * 100)}% ของงานที่ปิด` : ""}
-        {s.count < FEW_RATINGS && <> · <em>ยังน้อย</em></>}
+        {s.average == null
+          ? `ยังไม่มีคะแนน${closedCount && !compact ? ` · ปิดงานแล้ว ${closedCount} งาน` : ""}`
+          : <>
+              จาก {s.count} คะแนน
+              {!compact && s.responseRate != null ? ` · ${Math.round(s.responseRate * 100)}% ของงานที่ปิด` : ""}
+              {s.count < FEW_RATINGS && <> · <em>ยังน้อย</em></>}
+            </>}
       </span>
-    </div>
+    </span>
   );
 }
 
