@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 import { Sidebar } from "@/components/layout/sidebar";
+import { REMEMBERED_HEADER } from "@/lib/idle-cookie";
 import { getOperator, operatorCaps } from "@/lib/actions/_session";
 import { deniedPrefixes } from "@/lib/nav-view-caps";
 import { getCachedSignedUrl } from "@/lib/media";
@@ -29,6 +31,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const { email, name, jobTitle, photoPath } = op;
   const caps = await operatorCaps(op);
   const photoUrl = await getCachedSignedUrl(photoPath);
+  const remembered = (await headers()).get(REMEMBERED_HEADER) === "1";
   return (
     // h-screen (100vh) รวมพื้นที่หลัง URL bar ของมือถือที่ยุบ/ขยายได้ด้วย ทำให้เนื้อหาโดนบังหรือ
     // เกินจอสลับไปมาเวลาเลื่อน — h-dvh (100dvh) นับตามพื้นที่มองเห็นจริง คงไว้ทั้งคู่: เบราว์เซอร์เก่าที่
@@ -49,7 +52,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           </div>
         </main>
       </div>
-      <IdleLogout />
+      <IdleLogout remembered={remembered} />
       <WelcomeToast />
       <CenterAlertPopupHost />
       <PushSwRegister />

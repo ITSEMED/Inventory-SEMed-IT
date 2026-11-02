@@ -10,8 +10,12 @@ const WARN_MS = 60 * 1000;          // เตือนล่วงหน้า 6
 // IDLE_SERVER_GRACE_MS ใน idle-cookie.ts (server เผื่อเวลาให้ไว้แล้ว) ถ้าขยายตรงนี้ต้องขยายฝั่งนั้นด้วย
 const PING_THROTTLE_MS = 60 * 1000;
 
-/** ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานเกินเวลาที่ตั้งไว้ (ดู IDLE_TIMEOUT_MS) — เตือนล่วงหน้า 60 วิ ให้กด "อยู่ต่อ" ได้ */
-export function IdleLogout() {
+/**
+ * ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานเกินเวลาที่ตั้งไว้ (ดู IDLE_TIMEOUT_MS) — เตือนล่วงหน้า 60 วิ ให้กด "อยู่ต่อ" ได้
+ * remembered = session ที่เปิด "จดจำฉัน": ไม่ตั้งนาฬิกาฝั่งนี้ ยัง ping ต่อเวลาตามปกติ แล้วให้ proxy ตัดสินเมื่อครบ 30 วัน —
+ * setTimeout รับได้ไม่เกิน 2^31-1 ms (~24.8 วัน) เกินนี้จะล้นแล้วทำงานทันที หน้าเตือนจะเด้งขึ้นทุกครั้งที่เปิดหน้า
+ */
+export function IdleLogout({ remembered = false }: { remembered?: boolean }) {
   const warnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdown = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastPing = useRef(0);
@@ -68,7 +72,7 @@ export function IdleLogout() {
       if (loggingOut.current) return;
       clearTimers();
       setSecLeft(null);
-      warnTimer.current = setTimeout(startWarning, IDLE_MS - WARN_MS);
+      if (!remembered) warnTimer.current = setTimeout(startWarning, IDLE_MS - WARN_MS);
       ping(force);
     };
     resetRef.current = reset;
@@ -90,7 +94,7 @@ export function IdleLogout() {
       clearTimers();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [remembered]);
 
   if (secLeft === null) return null;
 

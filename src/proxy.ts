@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { IDLE_COOKIE, IDLE_COOKIE_OPTIONS, LEGACY_IDLE_COOKIE, decideIdle, idleCheckEnabled, loginTimeMs, makeIdleCookie, readIdleCookie } from "@/lib/idle-cookie";
+import { IDLE_COOKIE, IDLE_COOKIE_OPTIONS, LEGACY_IDLE_COOKIE, REMEMBERED_HEADER, REMEMBERED_IDLE_COOKIE_OPTIONS, REMEMBER_COOKIE, decideIdle, idleCheckEnabled, isRemembered, loginTimeMs, makeIdleCookie, readIdleCookie, sessionIdFromClaims } from "@/lib/idle-cookie";
+import { REMEMBER_TIMEOUT_MS } from "@/lib/session-config";
 import { USER_EMAIL_HEADER, USER_EMAIL_SIG_HEADER, signUserEmail } from "@/lib/identity-header";
 
 // throttle เดียวกับฝั่ง client (idle-logout.tsx: COOKIE_THROTTLE) — เดิมฝั่งนี้เขียน Set-Cookie
@@ -18,6 +19,7 @@ export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(USER_EMAIL_HEADER);
   requestHeaders.delete(USER_EMAIL_SIG_HEADER);
+  requestHeaders.delete(REMEMBERED_HEADER);
 
   // เก็บ cookie ที่ Supabase สั่ง refresh ไว้ แล้วค่อยแปะให้ response สุดท้ายทีเดียว
   const pendingCookies: CookieToSet[] = [];
@@ -144,10 +146,12 @@ export async function proxy(request: NextRequest) {
   // เบราว์เซอร์แก้คุกกี้นี้เองไม่ได้ (httpOnly + HMAC ผูก session_id) — ต่อเวลาได้ด้วยคำขอที่ผ่าน proxy เท่านั้น
   if (authed && idleCheckEnabled() && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
     const claims = claimsData!.claims as Record<string, unknown>;
-    const sessionId = String(claims.session_id ?? claims.sub ?? "");
+    const sessionId = sessionIdFromClaims(claims);
     const now = Date.now();
     const cookieTs = await readIdleCookie(request.cookies.get(IDLE_COOKIE)?.value, sessionId, now);
-    const decision = decideIdle({ cookieTs, loginAt: loginTimeMs(claims), now, throttleMs: COOKIE_WRITE_THROTTLE_MS });
+    const remembered = await isRemembered(request.cookies.get(REMEMBER_COOKIE)?.value, sessionId);
+    if (remembered) requestHeaders.set(REMEMBERED_HEADER, "1");
+    const decision = decideIdle({ cookieTs, loginAt: loginTimeMs(claims), now, throttleMs: COOKIE_WRITE_THROTTLE_MS, timeoutMs: remembered ? REMEMBER_TIMEOUT_MS : undefined });
     if (decision.kind === "expired") {
       await supabase.auth.signOut();
       // คำขอเบื้องหลัง (ping / server action / RSC) redirect ไปก็ไม่มีใครเห็น — ตอบ 401 ให้ฝั่งเบราว์เซอร์จัดการเอง
@@ -155,12 +159,13 @@ export async function proxy(request: NextRequest) {
         ? new NextResponse(null, { status: 401 })
         : NextResponse.redirect(new URL("/login?timeout=1", request.url));
       res.cookies.set(IDLE_COOKIE, "", { path: "/", maxAge: 0 });
+      res.cookies.set(REMEMBER_COOKIE, "", { path: "/", maxAge: 0 });
       return applyCookies(res);
     }
     // หน่วงการเขียนใหม่ไว้ที่ COOKIE_WRITE_THROTTLE_MS — ไม่ให้ทุก RSC prefetch/server action มี Set-Cookie เปลี่ยนค่า (ดูหัวไฟล์)
     if (decision.refresh) {
       const value = await makeIdleCookie(sessionId, now);
-      if (value) pendingCookies.push({ name: IDLE_COOKIE, value, options: IDLE_COOKIE_OPTIONS });
+      if (value) pendingCookies.push({ name: IDLE_COOKIE, value, options: remembered ? REMEMBERED_IDLE_COOKIE_OPTIONS : IDLE_COOKIE_OPTIONS });
     }
     if (request.cookies.has(LEGACY_IDLE_COOKIE)) pendingCookies.push({ name: LEGACY_IDLE_COOKIE, value: "", options: { path: "/", maxAge: 0 } });
   }

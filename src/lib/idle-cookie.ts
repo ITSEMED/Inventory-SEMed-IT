@@ -9,9 +9,13 @@
  * ไม่มีคุกกี้ที่ใช้ได้ → นับจากเวลาล็อกอินใน JWT (claim amr) แทน "เพิ่งเข้าใหม่" — ลบคุกกี้ทิ้งจึงยืดได้ไม่เกินเวลาหลังล็อกอิน
  * ใช้ Web Crypto ล้วน (เรียกใน proxy ได้) · ไม่มี ENCRYPTION_KEY (เครื่อง dev ที่ยังไม่ตั้ง) = ปิดการตรวจ idle ฝั่ง server
  */
-import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
+import { IDLE_TIMEOUT_MS, REMEMBER_TIMEOUT_MS } from "@/lib/session-config";
 
 export const IDLE_COOKIE = "idle_at";
+/** คุกกี้ "จดจำฉัน" — ค่าเป็นลายเซ็นของ session_id จึงใช้ได้เฉพาะ session ที่ล็อกอินพร้อมเปิดสวิตช์ · เข้าด้วย SSO หรือบัญชีอื่น = ใช้ไม่ได้ เหลือ 9 ชม. ตามปกติ */
+export const REMEMBER_COOKIE = "remember_me";
+/** proxy บอกหน้าเว็บว่า session นี้จดจำไว้ — ลบทิ้งทุกคำขอก่อนตั้งเอง เหมือน header ตัวตน · ค่านี้คุมแค่หน้าเตือนฝั่งเบราว์เซอร์ การตัดสินจริงอยู่ที่ proxy */
+export const REMEMBERED_HEADER = "x-session-remembered";
 /** คุกกี้เดิมที่ client เขียนเอง — proxy ลบทิ้งเมื่อเจอ */
 export const LEGACY_IDLE_COOKIE = "last_activity";
 
@@ -30,6 +34,12 @@ export const IDLE_COOKIE_OPTIONS = {
   // อายุคุกกี้ต้องยาวกว่าเวลา idle เสมอ — คุกกี้หายก่อนครบเวลา = ถอยไปนับจากเวลาล็อกอิน (เข้มกว่า ไม่ใช่หลวมกว่า)
   maxAge: Math.ceil(IDLE_TIMEOUT_MS / 1000) * 2,
 };
+
+/** คุกกี้ idle ของ session ที่จดจำไว้ — กติกาอายุเดียวกับด้านบน */
+export const REMEMBERED_IDLE_COOKIE_OPTIONS = { ...IDLE_COOKIE_OPTIONS, maxAge: Math.ceil(REMEMBER_TIMEOUT_MS / 1000) * 2 };
+
+/** อายุ 400 วัน (เพดานของเบราว์เซอร์) — ไม่ต่ออายุระหว่างใช้งาน แต่ต้องไม่หมดก่อน session · session จบแล้วคุกกี้นี้ใช้ต่อไม่ได้เพราะผูก session_id */
+export const REMEMBER_COOKIE_OPTIONS = { ...IDLE_COOKIE_OPTIONS, maxAge: 400 * 24 * 60 * 60 };
 
 const enc = new TextEncoder();
 let keyPromise: Promise<CryptoKey> | null = null;
@@ -75,6 +85,32 @@ export async function readIdleCookie(value: string | undefined, sessionId: strin
   return diff === 0 ? ts : null;
 }
 
+async function signRemember(sessionId: string): Promise<string | null> {
+  const key = hmacKey();
+  if (!key) return null;
+  return toHex(await crypto.subtle.sign("HMAC", await key, enc.encode(`remember:${sessionId}`)));
+}
+
+/** ค่าคุกกี้จดจำฉันของ session นี้ — null = ไม่มีกุญแจ */
+export function makeRememberCookie(sessionId: string): Promise<string | null> {
+  return signRemember(sessionId);
+}
+
+/** true เฉพาะคุกกี้ที่ออกให้ session นี้จริง */
+export async function isRemembered(value: string | undefined, sessionId: string): Promise<boolean> {
+  if (!value || !/^[0-9a-f]{64}$/.test(value)) return false;
+  const expected = await signRemember(sessionId);
+  if (!expected) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ value.charCodeAt(i);
+  return diff === 0;
+}
+
+/** session_id ที่ proxy กับ signIn() ใช้ตรงกัน */
+export function sessionIdFromClaims(claims: Record<string, unknown>): string {
+  return String(claims.session_id ?? claims.sub ?? "");
+}
+
 /**
  * เวลาล็อกอินจาก claim ของ Supabase JWT — amr = [{ method, timestamp (วินาที) }] ของการยืนยันตัวตนแต่ละครั้ง
  * ไม่มี amr → ใช้ iat (เวลาออก token ซึ่ง refresh ทุกชั่วโมง หลวมกว่า แต่ไม่ล็อกคนออกจากระบบถาวรถ้ารูปแบบ claim เปลี่ยน)
@@ -97,9 +133,9 @@ export type IdleDecision = { kind: "expired" } | { kind: "ok"; refresh: boolean 
  * ตัดสินจากเวลาในคุกกี้ (ถ้าใช้ได้) หรือเวลาล็อกอิน — แยกเป็นฟังก์ชันล้วนให้เทสต์ได้
  * refresh = ควรเขียนคุกกี้ใหม่ (ไม่มี/ใช้ไม่ได้ หรือเก่ากว่า throttle)
  */
-export function decideIdle(opts: { cookieTs: number | null; loginAt: number | null; now: number; throttleMs: number }): IdleDecision {
-  const { cookieTs, loginAt, now, throttleMs } = opts;
-  const limit = IDLE_TIMEOUT_MS + IDLE_SERVER_GRACE_MS;
+export function decideIdle(opts: { cookieTs: number | null; loginAt: number | null; now: number; throttleMs: number; timeoutMs?: number }): IdleDecision {
+  const { cookieTs, loginAt, now, throttleMs, timeoutMs = IDLE_TIMEOUT_MS } = opts;
+  const limit = timeoutMs + IDLE_SERVER_GRACE_MS;
   const last = cookieTs ?? loginAt;
   if (last === null) return { kind: "ok", refresh: true }; // ไม่มีอะไรให้อ้างเลย — ไม่ล็อกคนออก แต่เริ่มนาฬิกาจากตอนนี้
   if (now - last > limit) return { kind: "expired" };

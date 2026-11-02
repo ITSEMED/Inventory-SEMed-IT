@@ -1,8 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
+import { REMEMBER_COOKIE, REMEMBER_COOKIE_OPTIONS, makeRememberCookie, sessionIdFromClaims } from "@/lib/idle-cookie";
 
 // Server-side brute-force throttle for login.
 // เก็บความพยายามที่ล้มเหลวใน audit_logs (entity="login_fail") — DB-backed จึงทำงานข้ามหลาย instance บน Vercel.
@@ -92,7 +93,7 @@ async function recordLoginFailure(email: string): Promise<void> {
  * ทั้งสามขั้นอยู่ฝั่ง server ทั้งหมด client จึงโกหกไม่ได้ว่า "พลาด" หรือ "ผ่าน"
  * cookie ของ session ถูกเซ็ตผ่าน cookie adapter ของ @supabase/ssr ใน createClient()
  */
-export async function signIn(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
+export async function signIn(email: string, password: string, remember = false): Promise<{ ok: boolean; error?: string }> {
   const em = email.trim().toLowerCase();
   const guard = await isLocked(em);
   if (guard.locked) {
@@ -101,11 +102,20 @@ export async function signIn(email: string, password: string): Promise<{ ok: boo
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: em, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: em, password });
   if (error) {
     await recordLoginFailure(em);
     // ข้อความเดียวกันทั้งกรณีอีเมลไม่มีจริงและรหัสผิด — กัน account enumeration
     return { ok: false, error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" };
   }
+
+  // "จดจำฉัน": ผูกคุกกี้กับ session_id ของ token ที่เพิ่งได้จาก Supabase · ไม่เปิดสวิตช์ = ล้างของรอบก่อนทิ้ง
+  const store = await cookies();
+  const payload = data.session?.access_token.split(".")[1];
+  const value = remember && payload
+    ? await makeRememberCookie(sessionIdFromClaims(JSON.parse(Buffer.from(payload, "base64url").toString())))
+    : null;
+  if (value) store.set(REMEMBER_COOKIE, value, REMEMBER_COOKIE_OPTIONS);
+  else store.delete(REMEMBER_COOKIE);
   return { ok: true };
 }

@@ -8,7 +8,7 @@ import "./login-nx.css";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { createClient } from "@/lib/supabase/client";
 import { signIn } from "@/lib/actions/login-guard";
-import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
+import { IDLE_TIMEOUT_MS, REMEMBER_DAYS } from "@/lib/session-config";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { LoginNetwork, type LoginNetworkApi } from "@/components/auth/login-network";
 import { PUBLIC_SHORTCUTS } from "@/components/auth/login-network-data";
@@ -38,6 +38,8 @@ const IDLE_TIMEOUT_LABEL = IDLE_TIMEOUT_MS % (60 * 60 * 1000) === 0
  */
 
 const FOOTER_LABEL = "SEMed Living Care Hospital";
+/** อีเมลของคนที่เปิด "จดจำฉัน" บนเครื่องนี้ — ไม่มีรหัสผ่าน · มีค่า = เปิดสวิตช์ไว้ให้ในรอบถัดไป ปิดแล้วเข้าสู่ระบบ = ลบทิ้ง */
+const REMEMBER_EMAIL_KEY = "nexus_login_email";
 
 /** ชั่วโมงตามเวลาไทย · server กับรอบ hydrate แรกได้ -1 (แสดง "สวัสดี") แล้วค่อยเป็นค่าจริง — ไม่ setState ใน effect */
 const fmtHour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: TH_TIME_ZONE });
@@ -64,6 +66,7 @@ export default function LoginClient() {
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [capsOn, setCapsOn] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [phase, setPhase] = useState<"" | "busy" | "ok">("");
   const [fieldError, setFieldError] = useState("");
   /** ค่าเริ่มต้นอ่านจาก ?error=sso_failed — /auth/sso/route.ts เด้งกลับมาที่นี่พร้อม query นี้เมื่อ
@@ -90,13 +93,20 @@ export default function LoginClient() {
   const greeting = hour < 0 ? "สวัสดี" : hour >= 5 && hour < 12 ? "อรุณสวัสดิ์" : hour >= 12 && hour < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
 
   const emailRef = useRef<HTMLInputElement>(null);
+  const passRef = useRef<HTMLInputElement>(null);
   const net = useRef<LoginNetworkApi>(null);
 
   // โฟกัสช่องอีเมลเฉพาะจอใหญ่ — บนมือถือฟอร์มเต็มจอ การเด้งคีย์บอร์ดขึ้นมาเองบังเนื้อหา
   // (ใช้ effect เพราะ autoFocus เป็นแอตทริบิวต์ตอน render จะดูขนาดจอฝั่งเซิร์ฟเวอร์ไม่ได้)
   // ⚠️ ผลข้างเคียงที่รู้แล้วและ "ตั้งใจคงไว้": Tab แรกหลังโหลดหน้าจะข้ามทางลัดและ "หน้าหลัก" ไป (ยังกดถึงได้ด้วย Shift+Tab)
   useEffect(() => {
-    if (window.matchMedia("(min-width: 641px)").matches) emailRef.current?.focus();
+    let saved = "";
+    try { saved = localStorage.getItem(REMEMBER_EMAIL_KEY) ?? ""; } catch { /* ignore */ }
+    if (saved) {
+      setEmail(saved);
+      setRemember(true);
+    }
+    if (window.matchMedia("(min-width: 641px)").matches) (saved ? passRef : emailRef).current?.focus();
     // เตรียม route /dashboard ไว้ล่วงหน้าตั้งแต่ยังไม่กดเข้าสู่ระบบ (โค้ด + payload ของ RSC)
     // เพราะ /login อยู่นอกกลุ่ม layout (main) ทั้งหมด สลับหน้าไปแดชบอร์ดจึงต้องโหลด layout+sidebar ใหม่ทั้งชุด
     router.prefetch("/dashboard");
@@ -122,7 +132,7 @@ export default function LoginClient() {
     setError("");
     setFieldError("");
     net.current?.converge();
-    const res = await signIn(em, password);
+    const res = await signIn(em, password, remember);
     if (!res.ok) {
       setError(res.error ?? "เข้าสู่ระบบไม่สำเร็จ");
       setPhase("");
@@ -132,7 +142,11 @@ export default function LoginClient() {
     setPhase("ok");
     net.current?.setSuccess(true);
     net.current?.converge();
-    try { sessionStorage.setItem("show_welcome", "1"); } catch { /* ignore */ }
+    try {
+      if (remember) localStorage.setItem(REMEMBER_EMAIL_KEY, em);
+      else localStorage.removeItem(REMEMBER_EMAIL_KEY);
+      sessionStorage.setItem("show_welcome", "1");
+    } catch { /* ignore */ }
     router.push("/dashboard");
     router.refresh();
   };
@@ -248,6 +262,7 @@ export default function LoginClient() {
                     <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
                   </svg>
                   <input
+                    ref={passRef}
                     id="lgc-password"
                     name="password"
                     type={showPass ? "text" : "password"}
@@ -292,6 +307,18 @@ export default function LoginClient() {
                   </p>
                 )}
               </div>
+
+              <label className="nxlg-rem">
+                <span className="nxlg-rem-t">จดจำฉัน {REMEMBER_DAYS} วัน</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  name="remember"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                />
+                <i className="nxlg-sw" aria-hidden><i /></i>
+              </label>
 
               {/* แจ้งเซสชันหมดเวลา / ตั้งรหัสใหม่แล้ว / ส่งลิงก์รีเซ็ตแล้ว */}
               {notice && !error && !fieldError && (
