@@ -8,7 +8,7 @@ import { getSignedUrls } from "@/lib/media";
 import { writeAppSettings } from "@/lib/app-settings-write";
 import { logAudit } from "./audit";
 import { MIN_SKILLS, LEAVE_QUOTAS } from "@/lib/performance/constants";
-import { ACCENT_PRESETS } from "@/lib/performance/clip-tone";
+import { isReadableAccent } from "@/lib/performance/clip-tone";
 import { LEAVE_QUOTA_KEY } from "@/lib/performance/leave-quota-config";
 import type { BoardEmployee, BoardLeaveEntry, BoardSkill } from "@/components/performance/types";
 import type { RatingRow } from "@/lib/performance/ratings";
@@ -226,12 +226,12 @@ export async function setSkillLevel(input: { employeeId: number; skillId: number
 }
 
 // ── สีประจำตัว ──
-/** color = #rrggbb จากชุดสีให้เลือก (ACCENT_PRESETS) · null = กลับไปใช้สีอัตโนมัติจากคลิป */
+/** color = #rrggbb จากวงล้อสี (ต้องอ่านออกบนพื้นดำ) · null = กลับไปใช้สีอัตโนมัติจากคลิป */
 export async function setEmployeeAccent(input: { employeeId: number; color: string | null }): Promise<ActionResult> {
   try {
     const op = await requireCap("performance:update");
     const color = input.color?.toLowerCase() ?? null;
-    if (color !== null && !ACCENT_PRESETS.includes(color)) return { ok: false, error: "สีไม่ถูกต้อง" };
+    if (color !== null && !isReadableAccent(color)) return { ok: false, error: "สีนี้มืดเกินไป ตัวหนังสือจะอ่านไม่ออกบนพื้นดำ" };
     const emp = await prisma.employee.update({ where: { id: input.employeeId }, data: { accentColor: color }, select: { fullName: true } });
     await logAudit({ entity: "employee", entityId: input.employeeId, entityRef: emp.fullName, action: "update", byEmail: op.email, summary: color ? `ตั้งสีประจำตัวเป็น ${color}` : "ตั้งสีประจำตัวเป็นอัตโนมัติจากคลิป" });
     revalidatePath(PATH);

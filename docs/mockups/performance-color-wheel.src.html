@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/performance วงล้อสีประจำตัว</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+:root { color-scheme: dark; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+body { margin: 0; background: #060709; color: #f4f5f7; padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+.mk-note { max-width: 1100px; margin: 0 auto 16px; font-size: 14px; color: #a6a9b2; line-height: 1.6; }
+.mk-note b { color: #f4f5f7; font-weight: 500; }
+.mk { --a: #428df0; max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; }
+@media (max-width: 820px) { .mk { grid-template-columns: 1fr; } }
+
+/* ตัวอย่างหน้าสถานะ (ย่อ) — ให้เห็นว่าสีไปลงตรงไหน */
+.pv { border: 1px solid var(--a); background: #0e0f12; padding: 20px; display: grid; gap: 12px; align-content: start; }
+.pv .no { font-size: 13px; color: var(--a); font-weight: 600; }
+.pv h2 { margin: 0; font-size: 26px; font-style: italic; font-weight: 700; }
+.pv .rl { font-size: 13.5px; color: #c6c9d0; }
+.pv .row { display: grid; grid-template-columns: 90px 1fr 18px; gap: 10px; align-items: center; font-size: 14px; color: var(--a); }
+.pv .row.dim { color: #f4f5f7; }
+.pv .bar { display: flex; gap: 4px; } .pv .bar i { flex: 1; height: 9px; background: #26282e; transform: skewX(-20deg); } .pv .bar i.on { background: var(--a); }
+.pv .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+.pv .facts span { font-size: 13px; color: #a6a9b2; } .pv .facts b { display: block; font-size: 22px; color: var(--a); }
+.pv .btn { min-height: 44px; border-radius: 6px; background: var(--a); color: #060709; font-weight: 600; display: grid; place-items: center; font-size: 14px; }
+
+/* ---------- ของที่จะลงโค้ด: วงล้อสี ---------- */
+.nxpb-tone { border: 1px solid rgb(255 255 255 / .12); background: #0e0f12; padding: 18px 20px; display: grid; gap: 16px; align-content: start; }
+.nxpb-tone h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.nxpb-tone .now { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+.nxpb-tone .sw { width: 26px; height: 26px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 2px #060709, 0 0 0 3px var(--a); }
+.nxpb-tone .now b { color: var(--a); font-weight: 600; }
+.nxpb-tone code { font-family: "Geist Mono", monospace; font-size: 13px; color: #a6a9b2; }
+.nxpb-wheel-box { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.nxpb-wheel { --size: 200px; position: relative; width: var(--size); height: var(--size); border-radius: 50%; touch-action: none; cursor: crosshair; flex: none;
+  background: conic-gradient(from 90deg, hsl(0 90% 64%), hsl(30 90% 60%), hsl(60 90% 55%), hsl(90 90% 55%), hsl(120 90% 55%), hsl(150 90% 55%), hsl(180 90% 55%), hsl(210 90% 66%), hsl(240 90% 74%), hsl(270 90% 72%), hsl(300 90% 66%), hsl(330 90% 64%), hsl(360 90% 64%));
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 55%); mask: radial-gradient(circle, transparent 54%, #000 55%); }
+.nxpb-wheel-wrap { position: relative; width: 200px; height: 200px; flex: none; }
+.nxpb-wheel-wrap .mid { position: absolute; inset: 30%; border-radius: 50%; background: var(--a); display: grid; place-items: center; color: #060709; font-weight: 700; font-size: 13px; text-align: center; pointer-events: none; }
+.nxpb-wheel-wrap .thumb { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid #fff; background: var(--a); box-shadow: 0 0 0 1px #000, 0 2px 8px #000a; pointer-events: none; }
+.nxpb-wheel:focus-visible { outline: none; } .nxpb-wheel:focus-visible + .thumb { outline: 2px solid #fff; outline-offset: 3px; }
+.nxpb-side { display: grid; gap: 12px; min-width: 200px; flex: 1; }
+.nxpb-side label { font-size: 13.5px; color: #c6c9d0; display: grid; gap: 6px; }
+.nxpb-side input[type=range] { width: 100%; height: 44px; accent-color: var(--a); margin: 0; }
+.nxpb-side .hint { font-size: 13px; color: #a6a9b2; line-height: 1.6; margin: 0; }
+.nxpb-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxpb-row button { min-height: 44px; border-radius: 22px; border: 1px solid rgb(255 255 255 / .12); background: none; color: #c6c9d0; font: inherit; font-size: 13.5px; padding: 0 16px; cursor: pointer; }
+.nxpb-row button[aria-pressed=true] { border-color: var(--a); color: #f4f5f7; box-shadow: inset 0 0 0 1px var(--a); }
+.nxpb-row button.pri { background: var(--a); color: #060709; border-color: var(--a); font-weight: 600; }
+.nxpb-recent { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: #a6a9b2; }
+.nxpb-recent button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .12); background: none; display: grid; place-items: center; cursor: pointer; }
+.nxpb-recent button i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
+</style>
+
+<p class="mk-note"><b>ลากจุดบนวงล้อ</b> (หรือกดปุ่มลูกศรซ้าย/ขวาเมื่อวงล้อถูกเลือก) เพื่อเลือกเฉดสี · <b>แถบความสว่าง</b> เลื่อนได้เฉพาะช่วงที่ตัวหนังสือยังอ่านออกบนพื้นดำ (contrast ≥ 6:1) — ระบบคำนวณช่วงใหม่ตามเฉดเอง เพราะสีน้ำเงิน/ม่วงต้องสว่างกว่าสีเหลืองถึงจะอ่านออก ·
+ฝั่งซ้ายคือตัวอย่างหน้าสถานะที่เปลี่ยนสีตามทันที · กด "บันทึกสีนี้" ถึงจะเก็บจริง (ลากเล่นได้ไม่เปลืองบันทึก) · สี 9 วงเดิมย้ายไปเป็น "สีที่แนะนำ" ใต้วงล้อ</p>
+
+<div class="mk" id="mk">
+  <div class="pv" aria-label="ตัวอย่าง">
+    <span class="no">06 / 06</span>
+    <h2>อนุรักษณ์ วงค์รัตนมนตรี</h2>
+    <span class="rl">ผู้ช่วยกรรมการผู้จัดการ · บริหาร</span>
+    <div class="row"><span>Network</span><span class="bar"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b>4</b></div>
+    <div class="row"><span>Coding</span><span class="bar"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><b>3</b></div>
+    <div class="row dim"><span>Graphic</span><span class="bar"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><b>2</b></div>
+    <div class="facts"><div><span>คะแนน</span><b>60</b></div><div><span>อันดับ</span><b>DEVELOPING</b></div></div>
+    <div class="btn">ดูสถานะ</div>
+  </div>
+
+  <section class="nxpb-tone" aria-label="สีประจำตัว">
+    <h3>สีประจำตัว</h3>
+    <div class="now"><span class="sw"></span><b id="src">อัตโนมัติจากคลิป</b><code id="hex">#428df0</code></div>
+    <div class="nxpb-row" role="group" aria-label="แหล่งสี">
+      <button type="button" id="m-auto" aria-pressed="true">อัตโนมัติจากคลิป</button>
+      <button type="button" id="m-own" aria-pressed="false">เลือกเอง</button>
+    </div>
+    <div class="nxpb-wheel-box">
+      <div class="nxpb-wheel-wrap">
+        <div class="nxpb-wheel" id="wheel" role="slider" tabindex="0" aria-label="เฉดสี" aria-valuemin="0" aria-valuemax="359" aria-valuenow="215"></div>
+        <span class="thumb" id="thumb"></span>
+        <span class="mid" id="mid">215°</span>
+      </div>
+      <div class="nxpb-side">
+        <label>ความสว่าง <input type="range" id="light" min="0" max="100" value="50"></label>
+        <p class="hint" id="range-hint"></p>
+        <div class="nxpb-recent" id="recent">สีที่แนะนำ</div>
+        <div class="nxpb-row"><button type="button" class="pri" id="save">บันทึกสีนี้</button><button type="button" id="reset">ยกเลิก</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const BG="#060709",PRESET=["#ff5470","#ff7a2f","#ffb627","#ffe066","#6ee7b7","#4ade80","#4fd0ff","#a78bfa","#f472b6"];
+const AUTO="#428df0";
+function hsl2hex(h,s,l){const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return"#"+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,"0")).join("")}
+function lum(hex){const c=[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+const cr=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+function hex2hue(hex){const[r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 0;const h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;return Math.round(h*60)}
+const S=.9;
+/* ช่วงความสว่างที่อ่านออก: ต่ำสุด = จุดแรกที่ contrast ≥ 6 · สูงสุด 0.80 (เกินนั้นซีดเกือบขาว แยกเฉดไม่ออก) */
+const minL=h=>{for(let l=.3;l<=.8;l+=.01)if(cr(hsl2hex(h,S,l),BG)>=6)return l;return .8};
+let hue=hex2hue(AUTO),t=.5,mode="auto",saved=AUTO;
+const colorNow=()=>{const lo=minL(hue);return hsl2hex(hue,S,lo+(.8-lo)*t)};
+const $=id=>document.getElementById(id);
+function draw(){
+  const a=mode==="auto"?AUTO:colorNow();
+  $("mk").style.setProperty("--a",a);
+  $("hex").textContent=a;
+  $("src").textContent=mode==="auto"?"อัตโนมัติจากคลิป":a===saved?"เลือกเอง":"เลือกเอง (ยังไม่บันทึก)";
+  $("m-auto").setAttribute("aria-pressed",mode==="auto");$("m-own").setAttribute("aria-pressed",mode==="own");
+  const r=100,rad=(hue-90)*Math.PI/180*-1; // conic from 90deg = 0° ที่ด้านขวา หมุนตามเข็ม
+  const ang=hue*Math.PI/180; $("thumb").style.left=(100+Math.cos(ang)*77)+"px";$("thumb").style.top=(100+Math.sin(ang)*77)+"px";
+  $("mid").textContent=hue+"°";$("wheel").setAttribute("aria-valuenow",hue);
+  const lo=minL(hue);$("range-hint").textContent="ช่วงที่อ่านออกสำหรับเฉดนี้: ความสว่าง "+Math.round(lo*100)+"–80% · contrast กับพื้นดำ "+cr(colorNow(),BG).toFixed(1)+":1";
+  $("light").value=Math.round(t*100);
+}
+function fromPoint(e){const b=$("wheel").getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;hue=Math.round((Math.atan2(y,x)*180/Math.PI+360)%360);mode="own";draw()}
+$("wheel").addEventListener("pointerdown",e=>{$("wheel").setPointerCapture(e.pointerId);fromPoint(e)});
+$("wheel").addEventListener("pointermove",e=>{if(e.buttons)fromPoint(e)});
+$("wheel").addEventListener("keydown",e=>{const d={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5}[e.key];if(d){e.preventDefault();hue=(hue+d+360)%360;mode="own";draw()}});
+$("light").addEventListener("input",e=>{t=e.target.value/100;mode="own";draw()});
+$("m-auto").onclick=()=>{mode="auto";hue=hex2hue(AUTO);draw()};
+$("m-own").onclick=()=>{mode="own";draw()};
+$("save").onclick=()=>{saved=mode==="auto"?AUTO:colorNow();draw()};
+$("reset").onclick=()=>{if(saved===AUTO){mode="auto";hue=hex2hue(AUTO)}else{hue=hex2hue(saved)};draw()};
+$("recent").insertAdjacentHTML("beforeend",PRESET.map(c=>'<button type="button" aria-label="สี '+c+'" data-c="'+c+'" style="--c:'+c+'"><i></i></button>').join(""));
+$("recent").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;hue=hex2hue(b.dataset.c);t=.5;mode="own";draw()});
+draw();
+</script>

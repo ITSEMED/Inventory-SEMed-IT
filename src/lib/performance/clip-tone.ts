@@ -14,8 +14,36 @@ const MIN_CONTRAST = 6;
 
 export const CLIP_ACCENT_RE = /^#[0-9a-f]{6}$/;
 
-/** สีที่ให้เลือกเองในแท็บ "คลิป" — ทุกสีผ่าน contrast ≥ 6:1 บนพื้นดำ (เทสต์บังคับ) · server รับเฉพาะสีในชุดนี้ */
+/** "สีที่แนะนำ" ใต้วงล้อในแท็บ "คลิป" — ทุกสีผ่าน contrast ≥ 6:1 บนพื้นดำ (เทสต์บังคับ) */
 export const ACCENT_PRESETS = ["#ff5470", "#ff7a2f", "#ffb627", "#ffe066", "#6ee7b7", "#4ade80", "#4fd0ff", "#a78bfa", "#f472b6"];
+
+/** วงล้อสี (accent-picker.tsx): ความสดคงที่ · ความสว่างเลื่อนได้ตั้งแต่จุดที่อ่านออก ถึง 0.80 (เกินนั้นซีดจนแยกเฉดไม่ออก) */
+export const WHEEL_SAT = 0.9;
+export const WHEEL_MAX_L = 0.8;
+
+/** ความสว่างต่ำสุดของเฉด h ที่ยังอ่านออกบนพื้นดำ — น้ำเงิน/ม่วงต้องสว่างกว่าเหลืองมาก */
+export function minReadableLightness(h: number): number {
+  for (let l = 0.3; l <= WHEEL_MAX_L; l += 0.01) if (contrastRatio(hslToHex(h, WHEEL_SAT, l), PAGE_BG) >= MIN_CONTRAST) return l;
+  return WHEEL_MAX_L;
+}
+
+/** สีจากวงล้อ: เฉด h (0–359) + ตำแหน่งแถบความสว่าง t (0–1 ในช่วงที่อ่านออก) */
+export function wheelColor(h: number, t: number): string {
+  const lo = minReadableLightness(h);
+  return hslToHex(h, WHEEL_SAT, lo + (WHEEL_MAX_L - lo) * Math.max(0, Math.min(1, t)));
+}
+
+/** กลับทาง wheelColor (โดยประมาณ) — เปิดวงล้อจากสีที่บันทึกไว้แล้วให้จุดอยู่ถูกที่ */
+export function wheelPosition(hex: string): { h: number; t: number } {
+  const [h, , l] = rgbToHsl(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
+  const lo = minReadableLightness(h);
+  return { h: Math.round(h) % 360, t: WHEEL_MAX_L > lo ? Math.max(0, Math.min(1, (l - lo) / (WHEEL_MAX_L - lo))) : 0 };
+}
+
+/** server ใช้ตรวจสีที่เลือกเอง: ต้องเป็น #rrggbb และอ่านออกบนพื้นดำ (กันสีมืดที่ยิงเข้ามาตรง ๆ) */
+export function isReadableAccent(hex: string): boolean {
+  return CLIP_ACCENT_RE.test(hex) && contrastRatio(hex, PAGE_BG) >= MIN_CONTRAST;
+}
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255; g /= 255; b /= 255;

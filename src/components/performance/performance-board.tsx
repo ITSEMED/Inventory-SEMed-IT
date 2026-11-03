@@ -427,6 +427,7 @@ export function PerformanceBoard({
                   <h3 className="nxpb-ph">คลิปตัวละคร</h3>
                   <div ref={setClipHost} />
                   <AccentPicker
+                    key={me.id}
                     employee={me}
                     canEdit={editable}
                     onChange={(accentColor) => setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, accentColor } : e)))}

@@ -198,13 +198,28 @@ html:fullscreen:has(.nxr.nxpb) :is(.nxs-side, .nxs-menu, .nxs-bottom) { display:
 .nxpb-tone .now b { color: var(--a); font-weight: 600; }
 .nxpb-tone .now code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
 .nxpb-tone .note { margin: 0; font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
-.nxpb-tone .pick { display: flex; flex-wrap: wrap; gap: 8px; }
-.nasx .nxpb-tone .pick button { min-width: 44px; min-height: 44px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; }
-.nasx .nxpb-tone .pick button.c { padding: 0; width: 44px; }
-.nxpb-tone .pick button.c i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
-.nasx .nxpb-tone .pick button[aria-checked="true"] { border-color: var(--a); color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--a); }
-.nasx .nxpb-tone .pick button:disabled { cursor: progress; opacity: .7; }
-.nxpb-tone .pick button:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+.nxpb-tone .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxpb-tone .seg button { min-height: 44px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; padding: 0 16px; }
+.nasx .nxpb-tone .seg button[aria-checked="true"] { border-color: var(--a); color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--a); }
+.nxpb-tone .box { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+/* วงล้อเฉดสี: conic-gradient เริ่ม 0° ที่ด้านขวา หมุนตามเข็ม (from 90deg) ให้ตรงกับ atan2 ของตำแหน่งเมาส์ */
+.nxpb-tone .wheel-wrap { position: relative; width: 180px; height: 180px; flex: none; }
+.nxpb-tone .wheel { position: absolute; inset: 0; border-radius: 50%; touch-action: none; cursor: crosshair;
+  background: conic-gradient(from 90deg, hsl(0 90% 64%), hsl(30 90% 60%), hsl(60 90% 55%), hsl(90 90% 55%), hsl(120 90% 55%), hsl(150 90% 55%), hsl(180 90% 55%), hsl(210 90% 66%), hsl(240 90% 74%), hsl(270 90% 72%), hsl(300 90% 66%), hsl(330 90% 64%), hsl(360 90% 64%));
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 55%); mask: radial-gradient(circle, transparent 54%, #000 55%); }
+.nxpb-tone .wheel:focus-visible { outline: none; }
+.nxpb-tone .wheel:focus-visible ~ .thumb { outline: 2px solid #fff; outline-offset: 3px; }
+.nxpb-tone .thumb { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 3px solid #fff; background: var(--a); box-shadow: 0 0 0 1px #000, 0 2px 8px #000a; pointer-events: none; }
+.nxpb-tone .mid { position: absolute; inset: 30%; border-radius: 50%; background: var(--a); display: grid; place-items: center; color: #060709; font-weight: 700; font-size: 13px; pointer-events: none; }
+.nxpb-tone .side { display: grid; gap: 12px; min-width: 190px; flex: 1; }
+.nxpb-tone .side label { display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); }
+.nxpb-tone .side input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--a); }
+.nxpb-tone .recent { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--nx-muted); }
+.nxpb-tone .recent > span { width: 100%; }
+.nasx .nxpb-tone .recent button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--nx-line); background: none; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.nxpb-tone .recent button i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
+.nxpb-tone .act { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxpb-tone :is(.seg, .recent) button:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 
 /* เรดาร์ (skill-radar.tsx — SVG เอง) + ค่าสถานะ (skill-editor.tsx) */
 .nxpb-rd { position: relative; min-height: 0; margin-top: 4px; }

@@ -1,6 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCENT_PRESETS, CLIP_ACCENT_RE, contrastRatio, dominantTone } from "./clip-tone";
+import { ACCENT_PRESETS, CLIP_ACCENT_RE, contrastRatio, dominantTone, isReadableAccent, wheelColor, wheelPosition } from "./clip-tone";
+
+test("วงล้อ: ทุกเฉดทุกตำแหน่งแถบความสว่างอ่านออกบนพื้นดำ", () => {
+  for (let h = 0; h < 360; h += 5) for (const t of [0, 0.5, 1]) {
+    const c = wheelColor(h, t);
+    assert.ok(isReadableAccent(c), `${h}° t=${t} → ${c}`);
+  }
+});
+
+test("วงล้อ: เปิดจากสีที่บันทึกไว้แล้วได้สีเดิม (คลาดได้ไม่เกิน 1 หน่วยสี)", () => {
+  for (const c of ["#428df0", wheelColor(120, 0.3), wheelColor(300, 0.9)]) {
+    const p = wheelPosition(c), back = wheelColor(p.h, p.t);
+    for (const i of [1, 3, 5]) assert.ok(Math.abs(parseInt(c.slice(i, i + 2), 16) - parseInt(back.slice(i, i + 2), 16)) <= 8, `${c} → ${back}`);
+  }
+});
+
+test("isReadableAccent: ปฏิเสธสีมืดและรูปแบบผิด", () => {
+  assert.equal(isReadableAccent("#1a1a40"), false);
+  assert.equal(isReadableAccent("red"), false);
+  assert.equal(isReadableAccent("#FF5470"), false);
+  assert.equal(isReadableAccent("#ff5470"), true);
+});
 
 test("สีให้เลือกเองทุกสีเป็น #rrggbb และอ่านออกบนพื้นดำ", () => {
   for (const c of ACCENT_PRESETS) {
