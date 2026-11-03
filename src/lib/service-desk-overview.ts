@@ -6,7 +6,7 @@ import { addBusinessMinutes, businessMinutesBetween, minutesPerDay } from "@/lib
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { computePausedBusinessMinutes, computeRequestPausedMinutes } from "@/lib/work-pause";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
-import { isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
+import { isProgrammerStream, PROGRAMMER_COLUMN_BY_KEY, streamBoardHref } from "@/lib/programmer-workflow";
 import { isRequestOverdue, REQUEST_CLOCK_STOPPED_STATUSES, type OverdueRequestInput } from "@/lib/request-overdue";
 import { DESIGN_STATUS_META, DESIGN_STATUS_ORDER } from "@/lib/design/status";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -29,12 +29,11 @@ export type StreamStat = {
   code: string;
   name: string;
   href: string;
-  /** งานที่ยังไม่จบและนาฬิกายังไม่หยุด (ไม่รวม converted/testing — ต่างจาก isOpenish ของบอร์ดโดย
-   *  ตั้งใจ: หน้านี้แยก "ค้างจริง" ออกจาก "ส่งต่อแล้วรอฝ่ายอื่น" เป็นเลขคนละตัว ดู handedOff) — เป็นค่า
-   *  สด (snapshot) เสมอ ไม่ผูกกับตัวกรองช่วงเวลา */
+  /** งานที่ยังไม่จบบนกระดานของช่องนี้ รวม testing (รอทดสอบ — นาฬิกาหยุดแต่ยังเป็นงานของทีม) ไม่รวม
+   *  converted (ไปเป็นใบซ่อมแล้ว ดู handedOff) — เป็นค่าสด (snapshot) เสมอ ไม่ผูกกับตัวกรองช่วงเวลา */
   open: number;
-  /** ส่งต่อ/ส่งมอบไปแล้ว รอฝ่ายอื่นยืนยัน (converted ของ IT / testing ของโปรแกรมเมอร์) — นาฬิกา SLA
-   *  หยุดแล้ว ไม่ใช่ความล่าช้าของทีมนี้อีกต่อไป แต่ยังไม่ใช่ "ปิดจบ" จึงแยกนับจาก open (สด เหมือน open) */
+  /** ส่งต่อเป็นใบซ่อมไปแล้ว (converted) — นาฬิกา SLA หยุดแล้ว งานอยู่กระดานใบซ่อม แต่ยังไม่ใช่ "ปิดจบ"
+   *  จึงแยกนับจาก open (สด เหมือน open) */
   handedOff: number;
   /** เกินกำหนดจริง — สด เหมือน open (ไม่ผูกช่วงเวลา) */
   overdue: number;
@@ -162,17 +161,21 @@ export type ServiceDeskOverview = {
 // (open) เป็นเลขคนละตัว (handedOff) ไม่ใช่ isOpenish ของบอร์ด (shared.ts) ที่ไม่รวม converted/testing
 // อยู่แล้วแต่ก็ไม่รวม on_hold เข้ามาด้วย — ที่นี่ไม่เอา on_hold เข้ามาเลยเช่นกัน (สถานะเลิกใช้แล้ว)
 const CLOCK_STOPPED_STATUSES = REQUEST_CLOCK_STOPPED_STATUSES;
+/** ยกเว้นจากข้างบน: นาฬิกาหยุดแต่ยังนับเป็น "งานค้าง" ของช่องนั้น — งานยังอยู่บนกระดานของทีมเดิม รอผู้แจ้ง
+ *  ทดสอบแล้วทีมต้องปิดเอง (ผู้ใช้แจ้ง 2569-11-03: HIS มีงานรอทดสอบ 2 ใบ แต่การ์ดขึ้น 0 "คิวว่าง") */
+const COUNTED_AS_OPEN_STOPPED: ReadonlySet<string> = new Set(["testing"]);
 
 /** สีของแต่ละขั้นบนแถบสัดส่วน — คีย์เดียวกับ ACCENT ของกระดาน (repairs/requests/shared.ts) */
 const STATUS_ACCENT: Record<string, string> = {
   new: "rose",
   reviewing: "amber",
   waiting_parts: "violet",
+  testing: "sky",
 };
 
-/** ลำดับที่ควรอ่านบนแถบสัดส่วน (ซ้าย = ยังไม่มีใครแตะ) — ตัดหมวดที่นาฬิกาหยุดแล้วออก (แยกเป็น
- *  handedOff ต่างหาก ไม่ปนกับแถบนี้ ไม่งั้นผลรวมแถบจะไม่เท่ากับ open) */
-const STATUS_ORDER = ["new", "reviewing", "waiting_parts"];
+/** ลำดับที่ควรอ่านบนแถบสัดส่วน (ซ้าย = ยังไม่มีใครแตะ) — converted แยกเป็น handedOff ต่างหาก ไม่ปนกับ
+ *  แถบนี้ ไม่งั้นผลรวมแถบจะไม่เท่ากับ open */
+const STATUS_ORDER = ["new", "reviewing", "waiting_parts", "testing"];
 
 /** เทียบ ACCENT bar-color ของกระดานซ่อม — งานกราฟิกใช้ badge variant คนละชุด (DESIGN_STATUS_META)
  *  จึงต้องมีตารางแยกสำหรับ "สีบนแถบสัดส่วน" เท่านั้น (ไม่ใช่ป้าย/label ซ้ำซ้อน — label ยังมาจาก
@@ -382,19 +385,23 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
     const bucket = statusCounts.get(r.stream.code);
     if (!stat || !bucket) continue; // stream ที่ถูกปิดใช้งานไปแล้ว — ไม่มีหน้าให้กดไปดูต่อ
 
-    if (CLOCK_STOPPED_STATUSES.has(r.status)) {
-      // ส่งต่อ/ส่งมอบไปแล้ว รอฝ่ายอื่น — นาฬิกาหยุดแล้ว ไม่นับเป็นงานค้าง/เกินกำหนด/ภาระงานอีกต่อไป
+    if (CLOCK_STOPPED_STATUSES.has(r.status) && !COUNTED_AS_OPEN_STOPPED.has(r.status)) {
+      // ส่งต่อเป็นใบซ่อมไปแล้ว (converted) — งานไปอยู่กระดานใบซ่อม ไม่นับเป็นงานค้างของช่องนี้อีก
       stat.handedOff++;
       continue;
     }
 
     stat.open++;
-    if (!r.assignedToEmail) stat.unassigned++;
     if (dayKey(r.createdAt) === today) stat.newToday++;
-
     const ageHours = Math.max(0, (now - r.createdAt.getTime()) / HOUR_MS);
     if (stat.oldestOpenHours === null || ageHours > stat.oldestOpenHours) stat.oldestOpenHours = ageHours;
     bucket.set(r.status, (bucket.get(r.status) ?? 0) + 1);
+
+    // รอทดสอบ — นับเป็นงานค้างและขึ้นในแถบขั้นงาน แต่นาฬิกาหยุดอยู่ จึงไม่ตัดสินเกินกำหนด ไม่เข้าภาระงาน
+    // และไม่เข้าคิว "ต้องหยิบก่อน" (ลูกบอลอยู่ฝั่งผู้แจ้ง)
+    if (COUNTED_AS_OPEN_STOPPED.has(r.status)) continue;
+
+    if (!r.assignedToEmail) stat.unassigned++;
 
     const overdue = isOverdue({ ...r, finishedAt: null });
     if (overdue) stat.overdue++;
@@ -436,7 +443,8 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
     if (!bucket) continue;
     stat.byStatus = [...bucket.entries()]
       .sort((a, b) => STATUS_ORDER.indexOf(a[0]) - STATUS_ORDER.indexOf(b[0]))
-      .map(([key, count]) => ({ key, label: statusLabels[key] ?? key, count, accent: STATUS_ACCENT[key] ?? "neutral" }));
+      // testing ไม่มีป้ายใน cfg จนกว่าแอดมินจะตั้งเอง — ใช้ป้ายของขั้นตอนบนกระดาน ไม่โชว์คำดิบ "testing"
+      .map(([key, count]) => ({ key, label: statusLabels[key] ?? (key === "testing" ? PROGRAMMER_COLUMN_BY_KEY.testing.label : key), count, accent: STATUS_ACCENT[key] ?? "neutral" }));
   }
 
   // ---- งานกราฟิก (open/overdue/unconfirmed/newToday/oldestOpenHours เป็นค่าสด) ----
