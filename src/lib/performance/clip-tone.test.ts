@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLIP_ACCENT_RE, contrastRatio, dominantTone } from "./clip-tone";
+import { ACCENT_PRESETS, CLIP_ACCENT_RE, contrastRatio, dominantTone } from "./clip-tone";
+
+test("สีให้เลือกเองทุกสีเป็น #rrggbb และอ่านออกบนพื้นดำ", () => {
+  for (const c of ACCENT_PRESETS) {
+    assert.ok(CLIP_ACCENT_RE.test(c), c);
+    assert.ok(contrastRatio(c, "#060709") >= 6, c);
+  }
+});
 
 /** เฟรมจำลอง: [สี, จำนวนพิกเซล] ต่อกัน */
 function frame(...parts: [string, number][]): number[] {

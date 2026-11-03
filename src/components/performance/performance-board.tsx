@@ -15,6 +15,7 @@ import { isRated } from "@/lib/performance/summary";
 import { GRADE_THRESHOLDS, LEAVE_LABELS, LEAVE_QUOTAS as DEFAULT_LEAVE_QUOTAS, LEAVE_TYPES } from "@/lib/performance/constants";
 import { Tag } from "@/components/settings/nx-data-parts";
 import { accentProps } from "./accent";
+import { AccentPicker } from "./accent-picker";
 import { usePersisted } from "./use-persisted";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import { FullscreenButton } from "./fullscreen-button";
@@ -425,6 +426,11 @@ export function PerformanceBoard({
                 <>
                   <h3 className="nxpb-ph">คลิปตัวละคร</h3>
                   <div ref={setClipHost} />
+                  <AccentPicker
+                    employee={me}
+                    canEdit={editable}
+                    onChange={(accentColor) => setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, accentColor } : e)))}
+                  />
                 </>
               )}
             </div>

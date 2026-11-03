@@ -190,6 +190,22 @@ html:fullscreen:has(.nxr.nxpb) :is(.nxs-side, .nxs-menu, .nxs-bottom) { display:
 .nxpb-ph { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--nx-text); }
 .nxpb-ph small { font-size: 13px; font-weight: 500; color: var(--nx-soft); }
 
+/* สีประจำตัวในแท็บ "คลิป" (accent-picker.tsx) — วงสีใช้ --a ของคนที่ดูอยู่ */
+.nxpb-tone { margin-top: 22px; display: grid; gap: 12px; }
+.nxpb-tone .nxpb-ph { margin: 0; }
+.nxpb-tone .now { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+.nxpb-tone .sw { width: 26px; height: 26px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 2px #060709, 0 0 0 3px var(--a); flex: none; }
+.nxpb-tone .now b { color: var(--a); font-weight: 600; }
+.nxpb-tone .now code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxpb-tone .note { margin: 0; font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+.nxpb-tone .pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxpb-tone .pick button { min-width: 44px; min-height: 44px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; }
+.nasx .nxpb-tone .pick button.c { padding: 0; width: 44px; }
+.nxpb-tone .pick button.c i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
+.nasx .nxpb-tone .pick button[aria-checked="true"] { border-color: var(--a); color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--a); }
+.nasx .nxpb-tone .pick button:disabled { cursor: progress; opacity: .7; }
+.nxpb-tone .pick button:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+
 /* เรดาร์ (skill-radar.tsx — SVG เอง) + ค่าสถานะ (skill-editor.tsx) */
 .nxpb-rd { position: relative; min-height: 0; margin-top: 4px; }
 .nxpb-rd svg { display: block; width: 100%; height: 100%; overflow: visible; }

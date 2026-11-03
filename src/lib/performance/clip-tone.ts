@@ -14,6 +14,9 @@ const MIN_CONTRAST = 6;
 
 export const CLIP_ACCENT_RE = /^#[0-9a-f]{6}$/;
 
+/** สีที่ให้เลือกเองในแท็บ "คลิป" — ทุกสีผ่าน contrast ≥ 6:1 บนพื้นดำ (เทสต์บังคับ) · server รับเฉพาะสีในชุดนี้ */
+export const ACCENT_PRESETS = ["#ff5470", "#ff7a2f", "#ffb627", "#ffe066", "#6ee7b7", "#4ade80", "#4fd0ff", "#a78bfa", "#f472b6"];
+
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255; g /= 255; b /= 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;

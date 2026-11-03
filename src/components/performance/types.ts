@@ -28,6 +28,8 @@ export type BoardEmployee = {
   clipPosterUrl: string | null;
   /** สีประจำตัว #rrggbb ที่หาจากคลิป — null = ใช้สีสำรองตามลำดับในทีม (ดู accentProps ใน accent.ts) */
   clipAccent: string | null;
+  /** สีที่เลือกเอง #rrggbb — ทับ clipAccent · null = อัตโนมัติจากคลิป */
+  accentColor: string | null;
   skillLevels: Record<number, number>; // skillId -> level 0-5
   leaveEntries: BoardLeaveEntry[];
   /** คะแนนจากผู้แจ้งที่ให้ในปีที่ดูอยู่ (ใหม่สุดก่อน) — แสดงอย่างเดียว ไม่นับเข้าคะแนนรวม */
