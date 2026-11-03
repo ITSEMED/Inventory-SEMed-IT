@@ -7,6 +7,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { requireCap, requireAuth } from "./_session";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { logAudit } from "./audit";
+import { CLIP_ACCENT_RE } from "@/lib/performance/clip-tone";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -249,7 +250,7 @@ export async function createClipUploadTicket(
 
 /** เรียกหลัง client อัปโหลดไฟล์ตรงไปที่ signed URL สำเร็จแล้ว — ผูก path เข้ากับพนักงาน + ลบคลิป/poster เก่า
  *  posterPath ไม่บังคับ — เผื่อ browser จับภาพเฟรมแรกไม่สำเร็จ (เช่นไม่รองรับ) ก็ยังบันทึกคลิปได้ปกติ แค่ไม่มีภาพตัวอย่าง */
-export async function confirmEmployeeClip(employeeId: number, path: string, posterPath?: string | null): Promise<ActionResult> {
+export async function confirmEmployeeClip(employeeId: number, path: string, posterPath?: string | null, accent?: string | null): Promise<ActionResult> {
   try {
     const { email } = await requireCap("performance:update");
     if (!path.startsWith(`employees/${employeeId}/clip-`) || path.includes("..") || path.includes("\\")) return { ok: false, error: "path ไม่ถูกต้อง" };
@@ -259,7 +260,9 @@ export async function confirmEmployeeClip(employeeId: number, path: string, post
     const stale = [emp.clipPath && emp.clipPath !== path ? emp.clipPath : null, emp.clipPosterPath && emp.clipPosterPath !== posterPath ? emp.clipPosterPath : null]
       .filter((p): p is string => !!p);
     if (stale.length) await removeObjects(stale).catch(() => {});
-    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: path, clipPosterPath: posterPath ?? null } });
+    // สีประจำตัวคำนวณฝั่ง browser (clip-tone.ts) — รับเฉพาะ #rrggbb ค่าอื่นทิ้งเป็น null (ใช้สีสำรอง)
+    const clipAccent = accent && CLIP_ACCENT_RE.test(accent) ? accent : null;
+    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: path, clipPosterPath: posterPath ?? null, clipAccent } });
     await logAudit({ entity: "employee", entityId: employeeId, entityRef: emp.fullName, action: "update", byEmail: email, summary: emp.clipPath ? "เปลี่ยนคลิปโปรไฟล์" : "เพิ่มคลิปโปรไฟล์" });
 
     revalidatePath("/performance");
@@ -275,7 +278,7 @@ export async function removeEmployeeClip(employeeId: number): Promise<ActionResu
     const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true, fullName: true } });
     const stale = [emp.clipPath, emp.clipPosterPath].filter((p): p is string => !!p);
     if (stale.length) await removeObjects(stale).catch(() => {});
-    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: null, clipPosterPath: null } });
+    await prisma.employee.update({ where: { id: employeeId }, data: { clipPath: null, clipPosterPath: null, clipAccent: null } });
     if (emp.clipPath) await logAudit({ entity: "employee", entityId: employeeId, entityRef: emp.fullName, action: "update", byEmail: email, summary: "ลบคลิปโปรไฟล์" });
     revalidatePath("/performance");
     return { ok: true };

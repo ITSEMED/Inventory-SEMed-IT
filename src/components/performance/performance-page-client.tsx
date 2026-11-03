@@ -7,15 +7,13 @@ import type { LeaveType } from "@prisma/client";
 import { PageShell } from "@/components/layout/page-shell";
 import { listBoardData } from "@/lib/actions/performance";
 import { nxFontVars } from "@/styles/nx-fonts";
+import { ACCENT_COUNT, accentProps } from "./accent";
 import { CharacterSelect } from "./character-select";
 import { pbFontVars } from "./game-fonts";
 import { PerformanceBoard } from "./performance-board";
 import { portraitOf } from "./portrait";
 import type { BoardEmployee, BoardSkill } from "./types";
 import "./nx-performance.css";
-
-/** จำนวนสีประจำตัวละคร — ต้องตรงกับ [data-accent] ใน nx-performance.css (เรียงตามลำดับในทีม) */
-const ACCENT_COUNT = 6;
 
 /**
  * เดิม page.tsx (server component) branch เองว่าจะโชว์ CharacterSelect หรือ PerformanceBoard จาก
@@ -98,7 +96,7 @@ export function PerformancePageClient({
     <PageShell title="IT Performance Board" subtitle={subtitle} className="p-0 md:p-0">
       <div className={`${nxFontVars} ${pbFontVars}`}>
         <div className="nasx nxpb-host">
-          <div className="nxr nxdm nxpb" data-accent={focusIndex % ACCENT_COUNT}>
+          <div className="nxr nxdm nxpb" {...accentProps(focus, focusIndex)}>
             {art && <Image key={art} src={art} alt="" fill sizes="64px" className="nxpb-bg" />}
             {showSelect ? (
               <CharacterSelect

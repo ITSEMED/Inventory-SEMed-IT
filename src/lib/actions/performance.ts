@@ -70,6 +70,7 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
       photoUrl: photoPath ? signed[photoPath] ?? null : null,
       clipUrl: u.employee.clipPath ? signed[u.employee.clipPath] ?? null : null,
       clipPosterUrl: u.employee.clipPosterPath ? signed[u.employee.clipPosterPath] ?? null : null,
+      clipAccent: u.employee.clipPath ? u.employee.clipAccent : null,
       skillLevels: Object.fromEntries(u.employee.skillLevels.map((s) => [s.skillId, s.level])),
       leaveEntries: u.employee.leaveEntries.map((l) => ({
         id: l.id,

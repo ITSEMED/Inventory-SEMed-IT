@@ -6,6 +6,7 @@ import { Tag } from "@/components/settings/nx-data-parts";
 import { computeScore, gradeOf, isAwayToday } from "@/lib/performance/scoring";
 import { MAX_SKILL_LEVEL } from "@/lib/performance/constants";
 import { isRated, topSkill } from "@/lib/performance/summary";
+import { accentProps } from "./accent";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import { Portrait } from "./portrait";
 import { ServiceStars } from "./satisfaction-card";
@@ -108,8 +109,7 @@ function Panel({
       type="button"
       className={`nxpb-pan${current ? " cur" : ""}${confirming ? " go" : ""}`}
       data-pan={employee.id}
-      data-accent={accent}
-      style={{ animationDelay: `${Math.min(index, 10) * 0.05}s` }}
+      {...accentProps(employee, accent, { animationDelay: `${Math.min(index, 10) * 0.05}s` })}
       aria-current={current}
       aria-label={current ? `ดูสถานะของ ${employee.fullName}` : `เลือก ${employee.fullName}`}
       onClick={onChoose}

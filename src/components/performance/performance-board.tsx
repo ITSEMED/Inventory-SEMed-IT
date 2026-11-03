@@ -14,6 +14,7 @@ import { pointsToNextRank } from "@/lib/performance/rank";
 import { isRated } from "@/lib/performance/summary";
 import { GRADE_THRESHOLDS, LEAVE_LABELS, LEAVE_QUOTAS as DEFAULT_LEAVE_QUOTAS, LEAVE_TYPES } from "@/lib/performance/constants";
 import { Tag } from "@/components/settings/nx-data-parts";
+import { accentProps } from "./accent";
 import { usePersisted } from "./use-persisted";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import { FullscreenButton } from "./fullscreen-button";
@@ -308,12 +309,12 @@ export function PerformanceBoard({
               canEdit={editable}
               replaySignal={replaySignal}
               toolsHost={tab === "clip" ? clipHost : null}
-              onUploaded={(previewUrl) => {
-                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: previewUrl } : e)));
+              onUploaded={(previewUrl, clipAccent) => {
+                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: previewUrl, clipAccent } : e)));
                 setReplaySignal((n) => n + 1);
               }}
               onRemoved={() => {
-                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: null } : e)));
+                setEmployees((cur) => cur.map((e) => (e.id === me.id ? { ...e, clipUrl: null, clipAccent: null } : e)));
               }}
             />
             <svg className="nxpb-edge" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="6,0 100,0 94,100 0,100" /></svg>
@@ -438,7 +439,7 @@ export function PerformanceBoard({
                 key={e.id}
                 type="button"
                 className="t"
-                data-accent={i % accentCount}
+                {...accentProps(e, i % accentCount)}
                 aria-pressed={e.id === me.id}
                 aria-label={`ดูสถานะของ ${e.fullName}`}
                 onClick={() => switchTo(e.id)}

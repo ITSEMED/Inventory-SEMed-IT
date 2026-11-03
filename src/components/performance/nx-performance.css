@@ -2,7 +2,7 @@
    ราก: PageShell (ไม่มี padding) → .nasx.nxpb-host → .nxr.nxpb ดู performance-page-client.tsx
    หน้าเลือก (.nxpb-cs): ตัวละครยืนเรียง (.nxpb-line > .nxpb-pan) แผ่นที่ชี้อยู่ (.cur) กางออก คลิปไม่ถูกครอป
    หน้าสถานะ (.nxpb-st): แถบเครื่องมือ · สามช่อง .nxpb-stage (ซ้าย ชื่อ/ดาว/เลเวล | กลาง คลิป | ขวา แท็บ) · แถวตัวละคร .nxpb-roster
-   สี: [data-accent] ตั้ง --a ตามลำดับในทีม · ขอบเฉียงใช้ clip-path ไม่ใช้ skew เพื่อให้เนื้อหาในแผ่นตรง
+   สี: คนที่มีสีจากคลิปตั้ง --a เป็น inline style · ที่เหลือใช้ [data-accent] ตามลำดับในทีม (accent.ts) · พื้นแผงคงดำ ไม่ย้อมตามคลิป · ขอบเฉียงใช้ clip-path ไม่ใช้ skew เพื่อให้เนื้อหาในแผ่นตรง
    เต็มจอ: ปุ่มเต็มจอสั่ง documentElement แล้ว html:fullscreen ด้านล่างยกหน้านี้ทับแถบเมนู */
 
 .nasx.nxpb-host {

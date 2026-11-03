@@ -9,6 +9,7 @@ import { Camera, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { confirmEmployeeClip, createClipUploadTicket, removeEmployeeClip } from "@/lib/actions/media";
+import { dominantTone } from "@/lib/performance/clip-tone";
 import type { BoardEmployee } from "./types";
 
 const MAX_CLIP_MB = 50;
@@ -26,8 +27,8 @@ export function ProfileClip({
   replaySignal: number;
   /** กล่องในแท็บ "คลิป" ที่จะวางปุ่มคลิปลงไป — null = แท็บอื่นเปิดอยู่ ไม่ต้องแสดงปุ่ม */
   toolsHost: HTMLElement | null;
-  /** เรียกหลังอัปโหลด+บันทึกสำเร็จ — ส่ง object URL สำหรับพรีวิวทันทีในแท็บนี้ (URL จริงจาก signed URL ต้องรอโหลดหน้าใหม่) */
-  onUploaded: (previewUrl: string) => void;
+  /** เรียกหลังอัปโหลด+บันทึกสำเร็จ — ส่ง object URL สำหรับพรีวิวทันทีในแท็บนี้ (URL จริงจาก signed URL ต้องรอโหลดหน้าใหม่) + สีประจำตัวที่หาได้ */
+  onUploaded: (previewUrl: string, clipAccent: string | null) => void;
   onRemoved: () => void;
 }) {
   const { confirm, dialog } = useConfirm();
@@ -137,6 +138,42 @@ export function ProfileClip({
       v.addEventListener("error", () => finish(null), { once: true });
     });
 
+  // สีประจำตัวจากคลิป: 4 เฟรมช่วงต้นถึงท้าย ย่อเหลือ 48px แล้วให้ dominantTone หาเฉดเด่น
+  // หาไม่ได้/เบราว์เซอร์ไม่รองรับ = null → ใช้สีสำรองตามลำดับในทีม (ไม่ขวางการอัปโหลด)
+  const sampleClipTone = (file: File): Promise<string | null> =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.src = url;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 48;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const marks = [0.1, 0.35, 0.6, 0.85];
+      const frames: Uint8ClampedArray[] = [];
+      let done = false;
+      const finish = (hex: string | null) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timeout);
+        URL.revokeObjectURL(url);
+        resolve(hex);
+      };
+      const timeout = setTimeout(() => finish(frames.length ? dominantTone(frames) : null), 10000);
+      const next = () => { v.currentTime = (v.duration || 1) * marks[frames.length]; };
+      v.addEventListener("loadeddata", () => { if (!ctx) finish(null); else next(); }, { once: true });
+      v.addEventListener("seeked", () => {
+        if (!ctx || done) return;
+        ctx.drawImage(v, 0, 0, 48, 48);
+        frames.push(ctx.getImageData(0, 0, 48, 48).data);
+        if (frames.length < marks.length) next();
+        else finish(dominantTone(frames));
+      });
+      v.addEventListener("error", () => finish(null), { once: true });
+    });
+
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -172,10 +209,11 @@ export function ProfileClip({
         if (!posterError) posterPath = ticket.posterPath;
       }
 
-      const confirm = await confirmEmployeeClip(employee.id, ticket.path, posterPath);
+      const accent = await sampleClipTone(file).catch(() => null);
+      const confirm = await confirmEmployeeClip(employee.id, ticket.path, posterPath, accent);
       if (!confirm.ok) { toast.error(confirm.error ?? "บันทึกไม่สำเร็จ"); return; }
 
-      onUploaded(URL.createObjectURL(file));
+      onUploaded(URL.createObjectURL(file), accent);
       toast.success("อัปโหลดคลิปสำเร็จ");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ");

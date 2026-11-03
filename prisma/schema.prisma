@@ -388,6 +388,8 @@ model Employee {
   clipPath                  String?                   @map("clip_path") // คลิปโปรไฟล์ .mp4 (IT Performance Board)
   /// เฟรมแรกของคลิป capture ตอนอัปโหลด (JPG) — โชว์แทนจอดำตอนวิดีโอยังโหลดเฟรมจริงไม่ทัน
   clipPosterPath            String?                   @map("clip_poster_path")
+  /// สีประจำตัว (#rrggbb) หาจากคลิปตอนอัปโหลด — src/lib/performance/clip-tone.ts · null = ใช้สีสำรองตามลำดับในทีม
+  clipAccent                String?                   @map("clip_accent") @db.VarChar(7)
   departmentId              Int?                      @map("department_id")
   m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
   /// true = IT แก้แพ็กเกจเองผ่าน dropdown ในหน้าทะเบียนพนักงาน — sync จาก M365 จะข้ามคนนี้ตลอดไป

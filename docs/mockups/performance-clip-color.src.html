@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/performance สีประจำตัวจากคลิป</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/performance/nx-performance.css__*/
+
+.mk-bar { max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 90ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-frame { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 1100px) { .mk-frame { display: block; } .mk-side { display: none; } }
+.nxpb-pan .clip { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+@container nxr (min-width: 1240px) { .nxpb-pan.cur .clip { right: auto; width: var(--nxpb-clip-w); } }
+
+/* ---------- ของที่จะลงโค้ด: ช่องสีประจำตัว (อยู่ใต้ปุ่มอัปโหลดคลิปในหน้าสถานะ) ---------- */
+.nxpb-tone { margin-top: 22px; border: 1px solid var(--nx-line); border-radius: 14px; padding: 18px 20px; display: grid; gap: 14px; max-width: 760px; }
+.nxpb-tone h3 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); }
+.nxpb-tone .now { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; color: var(--nx-soft); }
+.nxpb-tone .sw { width: 30px; height: 30px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 2px var(--nx-bg, #0b0d10), 0 0 0 3px var(--a); flex: none; }
+.nxpb-tone .now b { color: var(--a); font-weight: 500; }
+.nxpb-tone .now code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxpb-tone .pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxpb-tone .pick button { min-width: 44px; min-height: 44px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; }
+.nxpb-tone .pick button.c { padding: 0; width: 44px; justify-content: center; }
+.nxpb-tone .pick button.c i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
+.nxpb-tone .pick button[aria-pressed="true"] { border-color: var(--a); color: var(--nx-text); box-shadow: inset 0 0 0 1px var(--a); }
+.nxpb-tone .try { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13.5px; color: var(--nx-muted); }
+.nxpb-tone .try label { min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 22px; border: 1px dashed var(--nx-line); color: var(--nx-soft); cursor: pointer; }
+.nxpb-tone .try input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.nxpb-tone .note { margin: 0; font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b>ชี้เมาส์ที่แผ่นเพื่อลอง</b> · ภาพในแผ่นเป็นคลิปจำลองโทนสีต่าง ๆ — <b>สีกรอบ ตัวหนังสือ และค่าสถานะคำนวณจากภาพจริงในหน้านี้</b> ด้วยวิธีเดียวกับที่จะลงโค้ด (ไม่ได้ใส่สีไว้ตายตัว) ·
+    แผ่น 3 ไม่มีคลิปและรูปเป็นขาวดำ → ใช้สีสำรองตามลำดับเดิม · แผ่น 4 คลิปเขียวหม่นมืด → ระบบดันให้สว่างพออ่านบนพื้นดำ · แผ่น 1 กับ 5 เป็นเขียวทั้งคู่ (ปล่อยให้ชนกันได้) ·
+    ลองใส่คลิป/รูปของคุณเองได้ที่ช่องด้านล่าง</p>
+  </div>
+  <div class="mk-frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div><div class="nasx nxr-bg" id="host" data-v="a"><div class="nxr nxrp nxdm nxpb" id="root"><div class="nxr-wrap" id="page"></div></div></div></div>
+  </div>
+</div>
+
+<script>
+const DATA={"year":2026,"skills":[{"id":1,"label":"Network"},{"id":2,"label":"Coding"},{"id":3,"label":"Website"},{"id":4,"label":"Hardware"},{"id":5,"label":"Software"},{"id":6,"label":"Utility"},{"id":7,"label":"Graphic"}],"employees":[
+{"id":168,"name":"จิรพงษ์ ยนแสง","title":"หัวหน้ากลุ่มงานเทคโนโลยีสารสนเทศ","tone":["#1f6b34","#3fae5a"],"lv":{"1":4,"2":4,"3":4,"4":4,"5":4,"6":3,"7":0}},
+{"id":172,"name":"ณภัทร แย้มบู่","title":"เจ้าหน้าที่พัฒนาระบบ","tone":["#3b1f6e","#8a4fe0"],"lv":{}},
+{"id":71,"name":"ปรเมศวร์ พันธ์เรืองฤทธิ์","title":"เจ้าหน้าที่พัฒนาระบบ","tone":null,"lv":{}},
+{"id":174,"name":"รัชชานนท์ เสือสิงห์","title":"เจ้าหน้าที่เทคโนโลยีสารสนเทศ","tone":["#141c15","#2c4130"],"lv":{}},
+{"id":170,"name":"วุฒินันท์ จีนะเทศ","title":"เจ้าหน้าที่ออกแบบกราฟิก","tone":["#0f3d2a","#17a36a"],"lv":{"1":1,"2":1,"3":1,"4":1,"5":3,"6":3,"7":5}},
+{"id":112,"name":"อนุรักษณ์ วงค์รัตนมนตรี","title":"ผู้ช่วยกรรมการผู้จัดการ","tone":["#5c1420","#e0485f"],"lv":{}}]};
+const $=id=>document.getElementById(id);
+document.documentElement.classList.add("dark");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const FALLBACK=["#ff5470","#ffb627","#ff7a2f","#4fd0ff","#ffe066","#6ee7b7"]; // สีสำรองเดิม (nx-performance.css [data-accent])
+const PRESET=["#ff5470","#ff7a2f","#ffb627","#ffe066","#6ee7b7","#4ade80","#4fd0ff","#a78bfa","#f472b6"];
+
+/* ภาพจำลองคลิป: คนยืนหน้าฉากโทนสี (ไม่มีโทน = รูปขาวดำ) */
+function clipSrc(tone){
+  const bg=tone?'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+tone[1]+'"/><stop offset="1" stop-color="'+tone[0]+'"/></linearGradient></defs><rect width="90" height="160" fill="url(#g)"/><circle cx="70" cy="30" r="22" fill="'+tone[1]+'" opacity=".55"/>':'<rect width="90" height="160" fill="#2a2d33"/>';
+  return "data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 160">'+bg+'<g fill="#d5d9df"><circle cx="45" cy="21" r="10"/><path d="M29 36q16-6 32 0l3 44-8 1-2 72H47l-2-58-2 58h-7l-2-72-8-1z"/></g><rect y="128" width="90" height="32" fill="#16181c" opacity=".7"/></svg>');
+}
+
+/* ===== ตัวดึงสี (ตัวนี้แหละที่จะลงโค้ด) =====
+   รับภาพหลายเฟรม → ย่อเหลือ 48px → นับสีเป็น 24 ช่องตามเฉดสี ถ่วงด้วยความสด
+   ข้ามพิกเซลเทา/ดำ/ขาว และลดน้ำหนักสีผิวคน (ไม่ใช่ "โทน" ของคลิป) → ได้เฉดที่เด่นที่สุด
+   แล้วปรับความสด/ความสว่างให้อ่านออกบนพื้นดำของหน้า (contrast ≥ 6:1) */
+function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;if(mx===mn)return[0,0,l];const d=mx-mn,s=l>.5?d/(2-mx-mn):d/(mx+mn);let h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;return[h*60,s,l]}
+function hsl2hex(h,s,l){const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return"#"+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,"0")).join("")}
+function lum(hex){const c=[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+const contrast=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+function dominantTone(frames){
+  const cv=document.createElement("canvas");cv.width=cv.height=48;const cx=cv.getContext("2d",{willReadFrequently:true});
+  const bins=Array.from({length:24},()=>({w:0,x:0,y:0,s:0}));let total=0,seen=0;
+  for(const f of frames){cx.clearRect(0,0,48,48);cx.drawImage(f,0,0,48,48);const d=cx.getImageData(0,0,48,48).data;
+    for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;seen++;const[h,s,l]=rgb2hsl(d[i],d[i+1],d[i+2]);
+      if(s<.16||l<.06||l>.94)continue;const skin=h>=15&&h<=40&&s<.6?.35:1,w=s*(1-Math.abs(l-.5))*skin,b=bins[Math.floor(h/15)%24],r=h*Math.PI/180;
+      b.w+=w;b.x+=Math.cos(r)*w;b.y+=Math.sin(r)*w;b.s+=s*w;total+=w}}
+  if(!seen||total<seen*.01)return null; // สีน้อยเกินไป (ภาพขาวดำ/มืดทั้งภาพ) → ใช้สีสำรอง
+  const best=bins.reduce((a,b,i)=>{const sc=b.w+.5*(bins[(i+23)%24].w+bins[(i+1)%24].w);return sc>a.sc?{sc,i}:a},{sc:-1,i:0}).i;
+  const grp=[(best+23)%24,best,(best+1)%24].map(i=>bins[i]);const W=grp.reduce((a,b)=>a+b.w,0);
+  const h=(Math.atan2(grp.reduce((a,b)=>a+b.y,0),grp.reduce((a,b)=>a+b.x,0))*180/Math.PI+360)%360;
+  const raw=hsl2hex(h,grp.reduce((a,b)=>a+b.s,0)/W,.45);
+  let s=Math.min(.9,Math.max(.62,grp.reduce((a,b)=>a+b.s,0)/W)),l=.56,hex=hsl2hex(h,s,l);
+  while(contrast(hex,"#0b0d10")<6&&l<.82){l+=.02;hex=hsl2hex(h,s,l)}
+  return{hex,raw};
+}
+const loadImg=src=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.src=src});
+async function framesFromVideo(file){
+  const v=document.createElement("video");v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(file);
+  await new Promise(r=>v.onloadeddata=r);const out=[];
+  for(const t of [.1,.35,.6,.85]){v.currentTime=v.duration*t;await new Promise(r=>v.onseeked=r);const c=document.createElement("canvas");c.width=96;c.height=170;c.getContext("2d").drawImage(v,0,0,96,170);out.push(c)}
+  return{frames:out,src:out[1].toDataURL()};
+}
+
+const MAX=5,GR=[[90,"MASTER"],[78,"ADVANCE"],[62,"STANDARD"],[0,"DEVELOPING"]];
+const EMP=DATA.employees,SK=DATA.skills;
+const lv=(e,s)=>e.lv[s.id]??0;
+const score=e=>Math.round(SK.reduce((a,s)=>a+lv(e,s),0)/(SK.length*MAX)*70)+30;
+const rated=e=>SK.some(s=>lv(e,s)>0);
+const topS=e=>[...SK].sort((x,y)=>lv(e,y)-lv(e,x))[0];
+const pips=n=>'<span class="nxpb-pips">'+[1,2,3,4,5].map(i=>'<i class="'+(i<=n?"on":"")+'"></i>').join("")+'</span>';
+const colorOf=(e,i)=>e.manual||e.auto?.hex||FALLBACK[i%FALLBACK.length];
+const srcLabel=e=>e.manual?"เลือกเอง":e.auto?"อัตโนมัติจากคลิป":"สีสำรอง (คลิปไม่มีสีเด่น)";
+let cur=EMP[0].id;
+
+function draw(){
+  const ci=EMP.findIndex(e=>e.id===cur),ce=EMP[ci];
+  $("root").style.setProperty("--a",colorOf(ce,ci)); // ทั้งจอเปลี่ยนตามคนที่ชี้ (ตัวจริงตั้งที่ราก .nxpb แทน data-accent)
+  const pans=EMP.map((e,i)=>{const on=e.id===cur,s=score(e),ok=rated(e),g=GR.find(g=>s>=g[0])[1],t=topS(e);
+    return '<button type="button" class="nxpb-pan'+(on?" cur":"")+'" data-pan="'+e.id+'" aria-label="เลือก '+esc(e.name)+'" style="animation:none;--a:'+colorOf(e,i)+'"><img class="clip" alt="" src="'+e.src+'">'
+     +['lt','rt','lb','rb'].map(c=>'<i class="nxpb-corner '+c+'"></i>').join("")+'<span class="no">'+String(i+1).padStart(2,"0")+'</span>'
+     +'<span class="foot"><span class="mini"><b>'+esc(e.name.split(" ")[0])+'</b><small>'+s+(ok?"":" · ยังไม่ประเมิน")+'</small></span>'
+     +'<span class="full"><span><span class="nm">'+esc(e.name)+'</span><span class="rl">'+esc(e.title||"")+'</span></span>'
+     +'<span class="nxpb-facts"><span><span>คะแนน</span><b>'+s+'</b></span><span><span>อันดับ</span><b class="sm">'+(ok?g:"ยังไม่ประเมิน")+'</b></span><span class="f-top"><span>ทักษะเด่น</span><b class="sm">'+(ok?esc(t.label)+" "+lv(e,t)+"/5":"—")+'</b></span><span><span>วันนี้</span><b class="sm">ว่าง</b></span><span class="push nxr-btn pri">ดูสถานะ</span></span></span></span></button>'}).join("");
+  const a=colorOf(ce,ci);
+  const tone='<section class="nxpb-tone" aria-label="สีประจำตัว" style="--a:'+a+'"><h3>สีประจำตัวของ '+esc(ce.name.split(" ")[0])+' <span style="color:var(--nx-muted);font-weight:400;font-size:13.5px">(ช่องนี้จะอยู่ใต้ปุ่มอัปโหลดคลิป ในหน้าสถานะ)</span></h3>'
+    +'<div class="now"><span class="sw"></span><b>'+srcLabel(ce)+'</b><code>'+a+'</code>'+(ce.auto&&!ce.manual?'<code>สีเด่นในคลิป '+ce.auto.raw+' → ปรับให้อ่านออกบนพื้นดำ</code>':'')+'</div>'
+    +'<div class="pick" role="group" aria-label="เลือกสี"><button type="button" data-mode="auto" aria-pressed="'+!ce.manual+'">อัตโนมัติจากคลิป</button>'
+    +PRESET.map(c=>'<button type="button" class="c" data-c="'+c+'" aria-label="สี '+c+'" aria-pressed="'+(ce.manual===c)+'" style="--c:'+c+'"><i></i></button>').join("")+'</div>'
+    +'<div class="try"><label>ลองใส่คลิป .mp4 หรือรูปของคุณเอง<input type="file" id="f" accept="video/mp4,image/*"></label><span id="st">แทนภาพของคนที่เลือกอยู่ — ทำในเบราว์เซอร์นี้เท่านั้น ไม่อัปโหลดไปไหน</span></div>'
+    +'<p class="note">ระบบหาสีตอนอัปโหลดคลิปครั้งเดียวแล้วเก็บไว้ (ไม่ได้คำนวณทุกครั้งที่เปิดหน้า) · ใช้ 4 เฟรมจากช่วงต้นถึงท้ายคลิป · ข้ามสีเทา ดำ ขาว เช่นผิวคนและพื้นหลังมืด · คลิปที่อัปโหลดไว้แล้วจะคำนวณย้อนหลังจากภาพตัวอย่าง</p></section>';
+  $("page").innerHTML='<div class="nxpb-cs"><div class="nxpb-bar"><h2>ทีมไอที '+EMP.length+' คน</h2></div><div class="nxpb-line">'+pans+'</div></div>'+tone;
+}
+document.addEventListener("mouseover",ev=>{const p=ev.target.closest("[data-pan]");if(p&&+p.dataset.pan!==cur){cur=+p.dataset.pan;draw()}});
+document.addEventListener("click",ev=>{const ce=EMP.find(e=>e.id===cur);const m=ev.target.closest("[data-mode]"),c=ev.target.closest("[data-c]");
+  if(m){ce.manual=null;draw()}else if(c){ce.manual=c.dataset.c;draw()}});
+document.addEventListener("change",async ev=>{if(ev.target.id!=="f"||!ev.target.files[0])return;const file=ev.target.files[0],ce=EMP.find(e=>e.id===cur);
+  $("st").textContent="กำลังหาสี…";
+  try{if(file.type.startsWith("video/")){const r=await framesFromVideo(file);ce.src=r.src;ce.auto=dominantTone(r.frames)}
+      else{const im=await loadImg(URL.createObjectURL(file));ce.src=im.src;ce.auto=dominantTone([im])}
+      ce.manual=null;draw()}catch(e){$("st").textContent="อ่านไฟล์ไม่ได้: "+e.message}});
+(async()=>{for(const e of EMP){e.src=clipSrc(e.tone);e.auto=dominantTone([await loadImg(e.src)])}draw()})();
+</script>
