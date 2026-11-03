@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { confirmEmployeeClip, createClipUploadTicket, removeEmployeeClip } from "@/lib/actions/media";
 import type { BoardEmployee } from "./types";
 
-const MAX_CLIP_MB = 20;
+const MAX_CLIP_MB = 50;
 
 export function ProfileClip({
   employee,

@@ -216,7 +216,7 @@ export async function uploadEmployeePhoto(employeeId: number, formData: FormData
 // ─── คลิปโปรไฟล์ .mp4 (IT Performance Board) ──────────────────────────────────
 // อัปโหลดตรงจาก browser → Supabase Storage (ไม่ผ่าน server action เป็น multipart body) เพราะ Vercel
 // จำกัดขนาด request body ของ Serverless Function ไว้แค่ ~4.5MB แบบ hard limit (ปรับด้วย next.config
-// ไม่ได้) ซึ่งคลิปโปรไฟล์ยอมให้ถึง 20MB — เดิม proxy ผ่าน server action แล้วไฟล์เกิน 4.5MB จะโดน Vercel
+// ไม่ได้) ซึ่งคลิปโปรไฟล์ยอมให้ถึง 50MB — เดิม proxy ผ่าน server action แล้วไฟล์เกิน 4.5MB จะโดน Vercel
 // ตัดก่อนถึง Next.js เลย ผลคือ client เห็น error "unexpected response" ที่เข้าใจยากมาก
 // ไฟล์นี้จึงออก "ตั๋วอัปโหลด" (signed upload URL) ให้ client เอาไปยิงตรงหา Supabase แทน
 export async function createClipUploadTicket(
