@@ -35,6 +35,7 @@ export const VIEW_CAP_BY_PREFIX: { prefix: string; cap: Capability }[] = [
   { prefix: "/incidents", cap: "kpi:view" },
   { prefix: "/design", cap: "design:view" },
   { prefix: "/ideas", cap: "idea:view" },
+  { prefix: "/reports/ideas", cap: "idea:view" },
   { prefix: "/rca", cap: "rca:view" },
   { prefix: "/pdpa", cap: "pdpa:view" },
   { prefix: "/changes", cap: "change:view" },

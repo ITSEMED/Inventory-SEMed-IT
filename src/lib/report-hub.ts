@@ -11,7 +11,7 @@ export type ReportLink = {
   icon:
     | "BarChart3" | "Building2" | "Coins" | "FileBarChart" | "ClipboardCheck" | "PackagePlus"
     | "ShieldCheck" | "Timer" | "TrendingDown" | "Store" | "HeartPulse" | "Radar" | "Boxes"
-    | "CalendarRange" | "KeyRound" | "Target" | "GanttChartSquare" | "Wallet";
+    | "CalendarRange" | "KeyRound" | "Target" | "GanttChartSquare" | "Wallet" | "Lightbulb";
 };
 
 export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[] }[] = [
@@ -35,6 +35,7 @@ export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[]
       { href: "/reports/his", label: "รายงานคำร้องระบบ HIS", desc: "ปริมาณ/สถานะคำร้อง HIS + %ตอบรับทัน SLA (KPI P1) — PDF ยื่น QMR ได้", icon: "FileBarChart" },
       { href: "/reports/crm", label: "รายงานคำร้องระบบ CRM", desc: "ปริมาณ/สถานะคำร้อง CRM + %ตอบรับทัน SLA (KPI P1) — PDF ยื่น QMR ได้", icon: "FileBarChart" },
       { href: "/reports/facility", label: "รายงานคำร้องระบบ รปภ/แม่บ้าน/ยานพาหนะ", desc: "ปริมาณ/สถานะคำร้อง + %ตอบรับทัน SLA ของระบบ รปภ/แม่บ้าน/ยานพาหนะ (KPI P1) — PDF ยื่น QMR ได้", icon: "FileBarChart" },
+      { href: "/reports/ideas", label: "รายงานไอเดียปรับปรุงพัฒนาระบบ", desc: "ไอเดียรายปีงบ: สถานะ แผนก 10 อันดับที่คนเจอเหมือนกัน และโครงการที่มาจากไอเดีย — มีโหมดนำเสนอ", icon: "Lightbulb" },
       { href: "/reports/incidents", label: "เหตุขัดข้องระบบส่วนกลาง", desc: "ความถี่ · เวลาที่ผู้ใช้เดือดร้อน · เวลารอผู้ให้บริการ — กรองรายเจ้าแล้วพิมพ์ส่งได้", icon: "Radar" },
       { href: "/reports/mttr", label: "เวลาซ่อมเฉลี่ย (MTTR)", desc: "ซ่อมเสร็จเร็วแค่ไหน แยกตามประเภท/ร้าน", icon: "Timer" },
       { href: "/reports/maintenance", label: "Predictive Maintenance", desc: "เครื่องที่มีแนวโน้มจะเสีย จากสถิติซ่อมย้อนหลัง", icon: "TrendingDown" },

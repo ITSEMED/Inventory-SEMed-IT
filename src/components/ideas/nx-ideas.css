@@ -13,6 +13,7 @@
 /* แถวบน: ปุ่มสถานะ (จำนวนนับจริง กดกรอง) + ลิงก์หน้าคลังสาธารณะ */
 .nxid-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .nxid-top .nxid-tabs { flex: 1 1 320px; min-width: 0; }
+.nxid-topacts { display: flex; flex-wrap: wrap; gap: 8px; }
 .nxid-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; } .nxid-tabs::-webkit-scrollbar { display: none; }
 .nasx .nxid-tab, .nxid-tab { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-soft); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .nxid-tab::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-muted)); }
@@ -116,7 +117,7 @@
   .nxid-item[aria-current="true"] { background: none; } .nxid-item[aria-current="true"]::before { display: none; }
 }
 @container (max-width: 520px) {
-  .nxid-top > .nxid-btn { flex: 1 1 100%; }
+  .nxid-top > .nxid-topacts { flex: 1 1 100%; } .nxid-topacts > .nxid-btn { flex: 1 1 auto; }
   .nxid-pane { padding: 14px 18px 4px; border-radius: 22px; }
   .nxid-qa { grid-template-columns: minmax(0, 1fr); }
   .nxid-supg { grid-template-columns: minmax(0, 1fr); } .nxid-supn { grid-template-columns: auto 1fr; align-items: baseline; gap: 10px; } .nxid-supn b { font-size: 46px; }

@@ -503,6 +503,17 @@ have hit this too") — framed as evidence of need, not as a popularity score.
 _Avoid_: Vote, Like, Upvote (all read as popularity contests; a Supporter count is a headcount of
 people affected, which is what IT actually prioritizes on).
 
+**Idea fiscal year**:
+An Idea belongs to the fiscal year (Oct–Sep, Buddhist Era) in which it was *submitted*, for every
+figure in the Idea report — its current status is shown against that year, never re-bucketed by
+when it was rejected or promoted.
+_Avoid_: counting a decision in the year it was made (splits one Idea across two years).
+
+**Promotion rate** (อัตรายกเป็นโครงการ):
+Promoted Ideas ÷ decided Ideas (`promoted` + `rejected`) in one Idea fiscal year. Open and `parked`
+Ideas are left out of both sides — they have no outcome yet. Zero decided → no rate ("—"), not 0%.
+_Avoid_: Approval rate, Success rate (an Idea is never "approved"; see Promoted).
+
 ### Access requests
 
 **ใบขอสิทธิ์ (Access Request — grant, FM-IT-01)**:

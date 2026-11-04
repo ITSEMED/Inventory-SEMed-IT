@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ExternalLink, Search } from "lucide-react";
+import { BarChart3, ExternalLink, Presentation, Search } from "lucide-react";
 import type { IdeaStatus, IdeaSystemTag } from "@prisma/client";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { formatDate, formatDateTime } from "@/lib/utils";
@@ -207,7 +207,11 @@ export function NxIdeas({ ideas }: { ideas: IdeaView[] }) {
             </button>
           ))}
         </div>
-        <a className="nxid-btn" href="/improvement-ideas" target="_blank" rel="noreferrer">หน้าคลังสาธารณะ <ExternalLink aria-hidden="true" /></a>
+        <div className="nxid-topacts">
+          <Link className="nxid-btn" href="/reports/ideas">รายงาน <BarChart3 aria-hidden="true" /></Link>
+          <Link className="nxid-btn" href="/reports/ideas/present?from=ideas">นำเสนอ <Presentation aria-hidden="true" /></Link>
+          <a className="nxid-btn" href="/improvement-ideas" target="_blank" rel="noreferrer">หน้าคลังสาธารณะ <ExternalLink aria-hidden="true" /></a>
+        </div>
       </div>
 
       <div className="nxid-split" ref={splitRef}>
