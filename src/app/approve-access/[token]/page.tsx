@@ -6,7 +6,7 @@ import { ApproveAccessView } from "./approve-access-view";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "อนุมัติคำขอสิทธิ์ใช้งานระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "อนุมัติคำขอสิทธิ์ใช้งานระบบ — Nexus",
   description: "ลิงก์อนุมัติเฉพาะกิจ (ไม่ต้องเข้าสู่ระบบ)",
 };
 

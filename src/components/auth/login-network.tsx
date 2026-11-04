@@ -385,8 +385,7 @@ export function LoginNetwork({ ref }: { ref?: Ref<LoginNetworkApi> }) {
         <div className="nxlg-id">
           <div>
             <p className="nxlg-name" translate="no">
-              <small>SEMed</small>
-              <b>Nexus</b>
+              <span className="nx-wordmark" role="img" aria-label="Nexus" />
             </p>
             {/* แท็กไลน์ที่ตกลงกันไว้ ห้ามแต่งใหม่ — ข้อความเดียวกับบาน Nexus ของหน้าเลือกระบบ (src/app/page.tsx) */}
             <p className="nxlg-lede">แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ</p>

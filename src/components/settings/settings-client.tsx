@@ -352,7 +352,7 @@ const SYSTEM_LINKS: SystemLink[] = [
   { href: "/settings/service-hub", label: "ข้อความหน้ารวมบริการ", desc: "แก้ชื่อ/คำอธิบายบนการ์ดหน้า /service เอง (แจ้งซ่อม IT/HIS/CRM/กราฟิก/ขอเบิก/ขอยืม/ขอสิทธิ์)", icon: LayoutGrid, category: "servicedesk" },
   // ย้ายมาจากเมนูข้าง (กลุ่ม "ภาพรวม") — เป็นหน้า public สำหรับติด QR ไม่ใช่เมนูใช้งานประจำวัน · เปิดแท็บ
   // ใหม่ (external) เพราะเป็นหน้าคนละบริบท (สาธารณะ ไม่ต้องล็อกอิน) กับแดชบอร์ดที่กำลังดูอยู่ (2569-08-28)
-  { href: "/service", label: "SEMed IT Services (QR)", desc: "หน้ารวมบริการ IT สำหรับติด QR ให้พนักงานสแกน", icon: QrCode, category: "servicedesk", external: true },
+  { href: "/service", label: "IT Services (QR)", desc: "หน้ารวมบริการ IT สำหรับติด QR ให้พนักงานสแกน", icon: QrCode, category: "servicedesk", external: true },
 
   // ย้ายมาจากแท็บ "ทั่วไป" ของ /settings/service-desk — เป็นกติกาของใบซ่อม ไม่ใช่ของคำร้อง
   { href: "/settings/repair-approval", label: "วงเงินอนุมัติค่าซ่อม", desc: "ใบซ่อม/เคลม/ช่างเข้าซ่อมที่ค่าใช้จ่ายเกินวงเงินนี้ ต้องมีผู้อนุมัติก่อนปิดงาน", icon: BadgeCheck, category: "maintenance" },

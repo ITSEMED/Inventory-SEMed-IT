@@ -52,7 +52,7 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
   });
 
   return (
-    <PageShell title="Gantt Chart — โครงการและกิจกรรม" subtitle={`ภาพรวมรายสัปดาห์ · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+    <PageShell title="Gantt Chart — โครงการและกิจกรรม" subtitle={`ภาพรวมรายสัปดาห์ · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
       <div className={nxFontVars}>
       <ProjectsGanttClient

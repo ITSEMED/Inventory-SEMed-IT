@@ -356,8 +356,10 @@ export function Sidebar({ isAdmin, isActive = true, roleNames = [], email, name,
       </button>
 
       <div className="nxs-brand">
-        <span className="nxs-logo"><Cpu aria-hidden="true" /></span>
-        <p className="nxs-name">SEMed Nexus</p>
+        {/* แบบ C (2569-11-04): กางเมนู = โลโก้ตัวอักษรอย่างเดียว · หุบเป็น rail = กล่องตัว N
+            ทั้งคู่ใช้ display:none สลับกัน จึงมีชื่อ "Nexus" ใน accessibility tree ทีละอันเสมอ (ดู nx-shell.css) */}
+        <span className="nxs-logo"><span className="nx-mark" role="img" aria-label="Nexus" /></span>
+        <span className="nxs-name nx-wordmark" role="img" aria-label="Nexus" />
       </div>
 
       <nav className="nxs-nav" aria-label="เมนูหลัก">
@@ -433,11 +435,11 @@ export function Sidebar({ isAdmin, isActive = true, roleNames = [], email, name,
             <span>ตั้งค่า</span>
           </Link>
         )}
-        {/* ทางลัด "SEMed IT Services" (หน้ารวมบริการ IT สำหรับติด QR — /service) เปิดแท็บใหม่เพราะเป็นหน้าสาธารณะ
+        {/* ทางลัด "IT Services" (หน้ารวมบริการ IT สำหรับติด QR — /service) เปิดแท็บใหม่เพราะเป็นหน้าสาธารณะ
             คนละบริบทกับแดชบอร์ดที่ล็อกอินอยู่ ไม่ผูกเงื่อนไข role (ผู้ใช้ขอ 2569-08-28) */}
-        <a href="/service" target="_blank" rel="noopener noreferrer" data-tip="SEMed IT Services" className="nxs-item">
+        <a href="/service" target="_blank" rel="noopener noreferrer" data-tip="IT Services" className="nxs-item">
           <QrCode aria-hidden="true" />
-          <span>SEMed IT Services</span>
+          <span>IT Services</span>
         </a>
         {/* rail: เหลือแค่รูปโปรไฟล์ กดแล้วขยายเมนูกลับ (พฤติกรรมเดิม) */}
         <button

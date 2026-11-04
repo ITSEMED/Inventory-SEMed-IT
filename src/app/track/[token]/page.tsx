@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const DEFAULTS = { track_title: TICKET_FORM_TEXT_DEFAULTS.track_title, track_subtitle: TICKET_FORM_TEXT_DEFAULTS.track_subtitle, track_footer: TICKET_FORM_TEXT_DEFAULTS.track_footer };
 
 export const metadata = {
-  title: "ติดตามสถานะคำร้อง — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ติดตามสถานะคำร้อง — Nexus",
   description: "ตรวจสอบสถานะคำร้องแจ้งปัญหา IT (ไม่ต้องเข้าสู่ระบบ)",
 };
 

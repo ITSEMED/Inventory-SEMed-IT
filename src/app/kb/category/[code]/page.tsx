@@ -8,7 +8,7 @@ import { KbPublicEmpty, KbPublicNav } from "@/components/kb/kb-public-nav";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "คลังความรู้ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "คลังความรู้ — Nexus",
   description: "เลือกเอกสารวิธีแก้ปัญหาของอุปกรณ์รุ่นนี้",
 };
 

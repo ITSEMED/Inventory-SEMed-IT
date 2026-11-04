@@ -410,7 +410,7 @@ export function NxRackDetail({ rack, sites, initialDevice, initialPort }: { rack
                       onPointerMove={(e) => { const el = chasRef.current; if (el) el.style.setProperty("--mx", `${e.clientX - el.getBoundingClientRect().left}px`); }}>
                       <span className="ear" aria-hidden="true"><i /><i /></span>
                       <div className="body">
-                        <div className="nxrk-plate" aria-hidden="true"><b>SEMED</b><span>{device.assetId}</span><em><i /><i /><i className={counts.faulty ? "alm" : "off"} /></em></div>
+                        <div className="nxrk-plate" aria-hidden="true"><b>NEXUS</b><span>{device.assetId}</span><em><i /><i /><i className={counts.faulty ? "alm" : "off"} /></em></div>
                         <div className="nxrk-bank">
                           {face.groups.map((g) => (
                             <div key={g[0].portNumber} className="nxrk-grp">

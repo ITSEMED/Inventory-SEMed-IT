@@ -90,7 +90,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
   };
 
   return (
-    <PageShell title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+    <PageShell title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
       <div className={nxFontVars}>
         <NxBudgetDashboard data={data} />

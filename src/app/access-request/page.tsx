@@ -11,7 +11,7 @@ import { getDepartments } from "@/lib/lookups";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ขอ/แก้ไขสิทธิ์ใช้งานระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ขอ/แก้ไขสิทธิ์ใช้งานระบบ — Nexus",
   description: "แบบฟอร์มขอสิทธิ์ (FM-IT-01) หรือแก้ไขสิทธิ์ (FM-IT-09) การใช้งานระบบสารสนเทศและแอปพลิเคชัน — ไม่ต้องเข้าสู่ระบบ",
 };
 

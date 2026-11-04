@@ -16,7 +16,7 @@ import { todayISOInThailand } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ขอยืมอุปกรณ์ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ขอยืมอุปกรณ์ — Nexus",
   description: "แบบฟอร์มขอยืมอุปกรณ์ IT ชั่วคราว (ไม่ต้องเข้าสู่ระบบ)",
 };
 

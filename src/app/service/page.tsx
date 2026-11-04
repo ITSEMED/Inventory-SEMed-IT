@@ -14,7 +14,7 @@ import "./service-hub-nx.css";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "SEMed IT Services — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "IT Services — Nexus",
   description: "แจ้งปัญหา แจ้งงานกราฟิก ขอเบิกอุปกรณ์ ขอยืมอุปกรณ์ ขอสิทธิ์ใช้งานระบบ หรือติดตามสถานะเรื่องที่แจ้งไว้ — ไม่ต้องเข้าสู่ระบบ",
 };
 
@@ -43,8 +43,8 @@ export default async function ServicePortalPage() {
         <div className="nxhb">
           <div className="nxhb-wrap">
             <div className="nxhb-brand nx-rv" style={rv(0)}>
-              <b>SEMed IT</b>
-              <span>โรงพยาบาลซีเมดลีฟวิ่งแคร์</span>
+              <b>IT Services</b>
+              <span>ฝ่ายเทคโนโลยีสารสนเทศ</span>
             </div>
 
             <main className="nxhb-main">

@@ -50,7 +50,7 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
   }));
 
   return (
-    <PageShell title="บันทึกการเบิกจ่าย" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+    <PageShell title="บันทึกการเบิกจ่าย" subtitle={`งบประมาณ IT · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
       <div className={nxFontVars}>
       <ExpensesClient

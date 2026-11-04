@@ -11,7 +11,7 @@ import { RatingWidget } from "@/components/public/rating-widget";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ติดตามงานสั่งทำกราฟิก — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ติดตามงานสั่งทำกราฟิก — Nexus",
   description: "สถานะงานสั่งทำกราฟิก (ไม่ต้องเข้าสู่ระบบ)",
 };
 

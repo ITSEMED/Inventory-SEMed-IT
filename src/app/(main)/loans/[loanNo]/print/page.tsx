@@ -94,7 +94,7 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
       },
     ],
     signatures,
-    footer: `${docNo} · ${ORG} · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · ${ORG} · พิมพ์จากระบบ Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (

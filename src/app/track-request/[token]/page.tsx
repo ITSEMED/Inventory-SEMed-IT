@@ -8,7 +8,7 @@ import { TrackNav, TrackNotFound } from "@/components/public/track-frame";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ติดตามคำขอเบิกอุปกรณ์ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ติดตามคำขอเบิกอุปกรณ์ — Nexus",
   description: "สถานะคำขอเบิกอุปกรณ์ IT (ไม่ต้องเข้าสู่ระบบ)",
 };
 

@@ -65,7 +65,7 @@ export function buildIcs(events: IcsEvent[], opts: { origin?: string; now?: Date
     "PRODID:-//SEMed Nexus//Calendar//TH",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${icsEscape(opts.calName ?? "ปฏิทินงาน SEMed Nexus")}`,
+    `X-WR-CALNAME:${icsEscape(opts.calName ?? "ปฏิทินงาน Nexus")}`,
   ];
   for (const e of events) {
     const start = ymd(e.date);

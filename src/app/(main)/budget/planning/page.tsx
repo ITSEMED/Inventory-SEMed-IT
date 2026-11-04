@@ -53,7 +53,7 @@ export default async function BudgetPlanningPage({ searchParams }: { searchParam
   });
 
   return (
-    <PageShell title="วางแผนงบประมาณ" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+    <PageShell title="วางแผนงบประมาณ" subtitle={`งบประมาณ IT · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
       <div className={nxFontVars}>
       <PlanningClient

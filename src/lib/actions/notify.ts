@@ -33,7 +33,7 @@ export async function sendTestDigest(): Promise<{ ok: boolean; error?: string; s
     const payload =
       formatAlertsDigest(alerts) ?? {
         embeds: [{
-          title: "🔔 ทดสอบ SEMed IT",
+          title: "🔔 ทดสอบ Nexus",
           description: "ทดสอบการเชื่อมต่อ Discord สำเร็จ — ตอนนี้ไม่มีรายการแจ้งเตือนค้าง",
           color: 0x22c55e,
         }],
@@ -50,7 +50,7 @@ export async function sendTestDigest(): Promise<{ ok: boolean; error?: string; s
 export async function sendTestTelegram(): Promise<{ ok: boolean; error?: string; sent?: boolean }> {
   try {
     await requireAdmin();
-    const r = await postTelegram("🔔 ทดสอบการเชื่อมต่อ Telegram จากระบบ SEMed IT สำเร็จ");
+    const r = await postTelegram("🔔 ทดสอบการเชื่อมต่อ Telegram จากระบบ Nexus สำเร็จ");
     return r.ok ? { ok: true, sent: true } : { ok: false, error: r.error };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

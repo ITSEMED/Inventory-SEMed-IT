@@ -14,8 +14,8 @@ const notoThai = Noto_Sans_Thai({ variable: "--font-noto-thai", subsets: ["thai"
 // (วัดได้ 2569-08-30: หน้านั้น preload 18 ไฟล์ ใช้จริง 3 ตระกูล) — ดูเหตุผลเต็มในไฟล์นั้น
 
 export const metadata: Metadata = {
-  title: "SEMed Nexus",
-  description: "แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "Nexus",
+  description: "แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ",
   // ระบบภายใน — หน้าสาธารณะหลายหน้ามี token ใน URL (ติดตามคำร้อง, ลิงก์อนุมัติ, KB/PM จาก QR) ถ้าลิงก์หลุดไปอยู่ที่ไหน
   // เครื่องมือค้นหาไม่ควรเก็บไปแสดงต่อ (คู่กับ app/robots.ts)
   robots: { index: false, follow: false },

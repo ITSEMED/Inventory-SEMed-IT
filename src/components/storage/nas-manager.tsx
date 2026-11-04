@@ -68,7 +68,7 @@ export function NasManager({ admin, caps, nowMs, linkShownBelow = false }: { adm
   function submitAdd(e: React.FormEvent) {
     e.preventDefault();
     const errs: Errors = {};
-    if (!addName.trim()) errs.name = "ตั้งชื่อ NAS เช่น NAS-SEMed-01";
+    if (!addName.trim()) errs.name = "ตั้งชื่อ NAS เช่น NAS-01";
     const gb = tbToGb(addThr);
     if (gb == null) errs.thr = "กรอกเกณฑ์เตือนเป็นตัวเลขมากกว่า 0 ไม่เกิน 100 TB";
     setAddErrors(errs);
@@ -235,7 +235,7 @@ export function NasManager({ admin, caps, nowMs, linkShownBelow = false }: { adm
           <form onSubmit={submitAdd} className="space-y-3" noValidate>
             <FormErrorSummary ref={addSummary} errors={addErrors} idPrefix="nas-add-" />
             <Field id="nas-add-name" required label="ชื่อ NAS" error={addErrors.name}>
-              <Input value={addName} maxLength={80} onChange={(e) => setAddName(e.target.value)} placeholder="เช่น NAS-SEMed-01" />
+              <Input value={addName} maxLength={80} onChange={(e) => setAddName(e.target.value)} placeholder="เช่น NAS-01" />
             </Field>
             <Field id="nas-add-thr" required label="เตือนเมื่อพื้นที่เหลือต่ำกว่า (TB)" hint="หน่วยเดียวกับที่ Storage Manager ของ DSM แสดง" error={addErrors.thr}>
               <Input value={addThr} inputMode="decimal" onChange={(e) => setAddThr(e.target.value)} />

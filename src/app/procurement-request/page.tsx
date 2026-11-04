@@ -11,7 +11,7 @@ import { getDepartments } from "@/lib/lookups";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ขออุปกรณ์ใหม่ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ขออุปกรณ์ใหม่ — Nexus",
   description: "ระบบขอเบิก/จัดซื้ออุปกรณ์ IT ใหม่/ทดแทน สำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
 };
 

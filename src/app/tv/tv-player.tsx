@@ -753,7 +753,7 @@ export function TvPlayer() {
             <img className="logo" src="/semed-logo.png" alt="SEMed" />
             <div className="tvp-pair-title">เชื่อมต่อจอประชาสัมพันธ์</div>
             <div className="tvp-code">{pairCode || "······"}</div>
-            <div className="tvp-pair-hint">{pairCode ? "ผู้ดูแลระบบกรอกรหัสนี้ที่เมนู จอประชาสัมพันธ์ ในระบบ SEMed Nexus" : "กำลังขอรหัส…"}</div>
+            <div className="tvp-pair-hint">{pairCode ? "ผู้ดูแลระบบกรอกรหัสนี้ที่เมนู จอประชาสัมพันธ์ ในระบบ Nexus" : "กำลังขอรหัส…"}</div>
             <div className="tvp-host">{host ? `${host}/tv` : ""}</div>
           </div>
         )}

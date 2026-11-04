@@ -12,7 +12,7 @@ import { PUBLIC_SERVICES } from "@/lib/public-services";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "แจ้งงานสั่งทำกราฟิก — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "แจ้งงานสั่งทำกราฟิก — Nexus",
   description: "ระบบขอผลิตงานกราฟิก (ป้าย/สื่อ/สิ่งพิมพ์) สำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
 };
 

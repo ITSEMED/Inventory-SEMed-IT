@@ -74,7 +74,7 @@ export default async function BudgetProjectsPage({ searchParams }: { searchParam
   }));
 
   return (
-    <PageShell title="แผนงานโครงการ (Gantt)" subtitle={`Timeline · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+    <PageShell title="แผนงานโครงการ (Gantt)" subtitle={`Timeline · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
       <div className={nxFontVars}>
       <ProjectsClient key={initialFilter} year={year} departments={departments} rows={rows} nowMs={now.getTime()} initialFilter={initialFilter} pdfSpec={pdfSpec} />

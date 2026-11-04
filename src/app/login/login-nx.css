@@ -46,6 +46,7 @@
 @keyframes nxlg-spin { to { transform: rotate(360deg); } }
 .nxlg-id { display: none; }
 .nxlg .nxlg-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
+.nxlg-name .nx-wordmark { height: clamp(34px, 3.6vw, 60px); margin: 4px 0 8px; }
 .nxlg-name small { font-size: 16px; color: var(--nx-soft); }
 .nxlg-name b { font-weight: 200; font-size: clamp(52px, 5.6vw, 92px); line-height: 1.08; letter-spacing: -0.04em; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .nxlg .nxlg-lede { margin-top: 4px; max-width: 48ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; }
@@ -118,6 +119,7 @@
 @keyframes nxlg-edge { to { --nxlg-ang: 360deg; } }
 .nxlg.busy .nxlg-edge, .nxlg.ok .nxlg-edge { opacity: 1; animation-duration: 2.4s; }
 .nxlg .nxlg-hi { color: var(--nx-soft); font-size: 15px; margin-bottom: 2px; }
+.nxlg .nxlg-hi .nx-wordmark { height: 16px; margin: 4px 0 10px; }
 .nxlg-in:focus-within > svg { color: var(--nx-text); }
 .nxlg-in > svg { transition: color .2s; }
 .nxlg.ok .nxlg-card { border-color: rgb(var(--nx-w) / 0.34); }

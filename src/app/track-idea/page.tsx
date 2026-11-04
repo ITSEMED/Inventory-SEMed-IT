@@ -9,7 +9,7 @@ import { PUBLIC_SERVICES } from "@/lib/public-services";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ติดตามไอเดียปรับปรุงพัฒนาระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ติดตามไอเดียปรับปรุงพัฒนาระบบ — Nexus",
   description: "กรอกรหัสติดตามเพื่อดูสถานะไอเดียที่เสนอไว้ (ไม่ต้องเข้าสู่ระบบ)",
 };
 

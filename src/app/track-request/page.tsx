@@ -9,7 +9,7 @@ import { PUBLIC_SERVICES } from "@/lib/public-services";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ติดตามคำขอเบิกอุปกรณ์ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ติดตามคำขอเบิกอุปกรณ์ — Nexus",
   description: "กรอกรหัสติดตามเพื่อดูสถานะคำขอเบิกอุปกรณ์ IT (ไม่ต้องเข้าสู่ระบบ)",
 };
 

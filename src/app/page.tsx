@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import "@/styles/nx-theme.css";
 import "@/components/portal/nx-portal.css";
@@ -25,9 +24,9 @@ import { PortalClock, PortalDayRing, PortalGreeting } from "@/components/portal/
  */
 
 export const metadata: Metadata = {
-  title: "SEMed Inteligent System — เลือกระบบ",
+  title: "Information Technology Portal — เลือกระบบ",
   description:
-    "เลือกเข้าใช้งาน: SEMed Checkpoint — ระบบตรวจเช็คอุปกรณ์ IT ประจำวัน หรือ SEMed Nexus — แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ",
+    "เลือกเข้าใช้งาน: Checkpoint — ระบบตรวจเช็คอุปกรณ์ IT ประจำวัน หรือ Nexus — แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ",
 };
 
 /**
@@ -67,12 +66,17 @@ const ARROW = (
  * ความต่างของพฤติกรรมจริง (บานซ้ายออกไปเว็บอื่น · บานขวาต้องล็อกอิน) บอกด้วยไอคอน
  * คำอธิบายของ Nexus ต้องตรงกับแท็กไลน์ที่ตกลงกันไว้ ห้ามแต่งใหม่ (ดู login-client.tsx)
  */
-function WinText({ name, lede, cta, noteIcon }: { name: string; lede: string; cta: string; noteIcon: ReactNode }) {
+/** wordmark = ใช้โลโก้ตัวอักษร (public/nexus-wordmark.svg) แทนชื่อที่พิมพ์ (บาน Nexus)
+ *  ไม่มีคำว่า "SEMed" นำหน้าชื่อระบบทั้งสองบาน — ผู้ใช้เลือก 2569-11-04 (หัวหน้าจอบอกชื่อองค์กรอยู่แล้ว) */
+function WinText({ name, lede, cta, noteIcon, wordmark }: { name: string; lede: string; cta: string; noteIcon: ReactNode; wordmark?: boolean }) {
   return (
     <div>
       <h2 className="nxlp-name" translate="no">
-        <small>SEMed</small>
-        <b>{name}</b>
+        {wordmark ? (
+          <b className="nx-wordmark" role="img" aria-label={name} />
+        ) : (
+          <b>{name}</b>
+        )}
       </h2>
       <p className="nxlp-lede">{lede}</p>
       <div className="nxlp-foot">
@@ -97,10 +101,10 @@ export default function Portal() {
         <i className="nxlp-grain" aria-hidden />
 
         <header className="nxlp-head">
-          <Image src="/semed-nexus-badge.png" alt="" width={44} height={44} priority aria-hidden />
+          {/* ไม่มีคำว่า SEMed / ชื่อโรงพยาบาลในหน้าเว็บ (ผู้ใช้สั่ง 2569-11-04) — ตัว N ชุดเดียวกับ favicon */}
+          <span className="nx-mark" aria-hidden />
           <div>
-            {/* สะกด "Inteligent" ตามแบรนด์เดิมของลูกค้า — ตั้งใจไม่แก้เป็น Intelligent */}
-            <h1 translate="no">SEMed Inteligent System</h1>
+            <h1 translate="no">Information Technology Portal</h1>
             <p>
               <PortalGreeting /> เลือกระบบที่จะเข้าใช้งาน
             </p>
@@ -109,7 +113,7 @@ export default function Portal() {
         <PortalClock />
 
         <main className="nxlp-stage nx-enter">
-          <a className="nx-card nxlp-win l" href={INSPECTION_URL} aria-label="เข้าสู่ระบบ SEMed Checkpoint">
+          <a className="nx-card nxlp-win l" href={INSPECTION_URL} aria-label="เข้าสู่ระบบ Checkpoint">
             <i className="nxlp-tex" aria-hidden />
             <i className="nxlp-refl" aria-hidden />
             <div className="nxlp-fig" aria-hidden>
@@ -138,7 +142,7 @@ export default function Portal() {
             />
           </a>
 
-          <Link className="nx-card nxlp-win r" href={INVENTORY_URL} aria-label="เข้าสู่ระบบ SEMed Nexus">
+          <Link className="nx-card nxlp-win r" href={INVENTORY_URL} aria-label="เข้าสู่ระบบ Nexus">
             <PortalWire />
             <i className="nxlp-refl" aria-hidden />
             <div className="nxlp-fig" aria-hidden>
@@ -174,6 +178,7 @@ export default function Portal() {
             </div>
             <WinText
               name="Nexus"
+              wordmark
               lede="แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ"
               cta="เข้าสู่ระบบ Nexus"
               noteIcon={

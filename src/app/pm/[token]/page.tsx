@@ -16,7 +16,7 @@ import "./pm-public-nx.css";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ข้อมูลเครื่องและประวัติการตรวจเช็ค — SEMed IT",
+  title: "ข้อมูลเครื่องและประวัติการตรวจเช็ค — Nexus",
   description: "ข้อมูลของอุปกรณ์เครื่องนี้ ประวัติการตรวจเช็คประจำปี และงานซ่อม",
 };
 
@@ -96,7 +96,7 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
 
   const brand = (
     <div className="nxq-brand nx-still">
-      <b>SEMed IT</b>
+      <b>Information Technology</b>
       <span>ข้อมูลจากสติ๊กเกอร์บนตัวเครื่อง</span>
     </div>
   );

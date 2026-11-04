@@ -37,7 +37,7 @@ const IDLE_TIMEOUT_LABEL = IDLE_TIMEOUT_MS % (60 * 60 * 1000) === 0
  * id ของช่องกรอก (lgc-email / lgc-password) ห้ามเปลี่ยน — สคริปต์ทดสอบล็อกอินอ้างอยู่
  */
 
-const FOOTER_LABEL = "SEMed Living Care Hospital";
+const FOOTER_LABEL = "Information Technology Department";
 /** อีเมลของคนที่เปิด "จดจำฉัน" บนเครื่องนี้ — ไม่มีรหัสผ่าน · มีค่า = เปิดสวิตช์ไว้ให้ในรอบถัดไป ปิดแล้วเข้าสู่ระบบ = ลบทิ้ง */
 const REMEMBER_EMAIL_KEY = "nexus_login_email";
 

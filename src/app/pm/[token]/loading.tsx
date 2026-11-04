@@ -9,7 +9,7 @@ export default function Loading() {
         <div className="nxq">
           <div className="nxq-wrap">
             <div className="nxq-brand">
-              <b>SEMed IT</b>
+              <b>Information Technology</b>
               <span>กำลังเปิดข้อมูลของเครื่อง…</span>
             </div>
             <div className="nxq-sk">

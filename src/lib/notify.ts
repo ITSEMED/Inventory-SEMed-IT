@@ -239,7 +239,7 @@ export function formatAlertsDigest(a: Alerts): { embeds: DiscordEmbed[] } | null
   const base = siteBase();
   return {
     embeds: [{
-      title: `🔔 สรุปแจ้งเตือน SEMed IT · ด่วน ${a.urgentCount} รายการ`,
+      title: `🔔 สรุปแจ้งเตือน Nexus · ด่วน ${a.urgentCount} รายการ`,
       url: base ? `${base}/alerts` : undefined,
       description,
       color: 0x22c55e,
@@ -261,7 +261,7 @@ export function formatAlertsDigestText(a: Alerts): string | null {
     a.notInspected > 0 ? `🗓️ ยังไม่ตรวจ PM ปีนี้: ${a.notInspected} เครื่อง` : "",
   ].filter(Boolean).join("\n\n");
   const base = siteBase();
-  const header = `🔔 สรุปแจ้งเตือน SEMed IT · ด่วน ${a.urgentCount} รายการ${base ? `\n${base}/alerts` : ""}`;
+  const header = `🔔 สรุปแจ้งเตือน Nexus · ด่วน ${a.urgentCount} รายการ${base ? `\n${base}/alerts` : ""}`;
   const full = `${header}\n\n${body}`;
   return full.length > 4000 ? full.slice(0, 3990) + "\n…" : full;
 }

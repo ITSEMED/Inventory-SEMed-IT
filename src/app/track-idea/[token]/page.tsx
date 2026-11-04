@@ -10,7 +10,7 @@ import { IDEA_SYSTEM_TAG_LABEL } from "@/lib/idea/status";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ติดตามไอเดียปรับปรุงพัฒนาระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "ติดตามไอเดียปรับปรุงพัฒนาระบบ — Nexus",
   description: "สถานะไอเดียปรับปรุงพัฒนาระบบ (ไม่ต้องเข้าสู่ระบบ)",
 };
 

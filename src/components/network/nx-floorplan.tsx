@@ -1268,7 +1268,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   const x = buildings[present], n = new Set(x.floors.flatMap((fl) => [...fl.placements.map((p) => p.assetId), ...fl.props.flatMap((p) => p.assetId ?? [])])).size;
                   return <>
                     <div className="nxfp-pres" aria-live="polite">
-                      <small>SEMed Living Care · โรงพยาบาลซีเมดลีฟวิ่งแคร์</small>
+                      <small>ผังอาคาร 3 มิติ</small>
                       <strong>{x.code === "HOSPITAL" ? "โรงพยาบาล" : x.name}</strong>
                       <span>{x.floors.length} ชั้น · อุปกรณ์บนผัง {n} เครื่อง</span>
                       {presentOrder.length > 1 && <div className="dots" aria-hidden="true">{presentOrder.map((i) => <i key={i} className={i === present ? "on" : undefined} />)}</div>}

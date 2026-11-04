@@ -28,7 +28,7 @@ export default async function BudgetProjectsImportPage({ searchParams }: { searc
   ]);
 
   return (
-    <PageShell title="นำเข้ากิจกรรมจาก Excel" subtitle={`โครงการ · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
+    <PageShell title="นำเข้ากิจกรรมจาก Excel" subtitle={`โครงการ · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
       <div className={nxFontVars}>
         <ImportClient year={year} projects={projects} existingActivities={existingActivities} />

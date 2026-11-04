@@ -291,6 +291,6 @@ export function buildPriceCompareSpec(
     sections,
     signatures,
     signatureNote,
-    footer: `${d.compareNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus`,
+    footer: `${d.compareNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ Nexus`,
   };
 }

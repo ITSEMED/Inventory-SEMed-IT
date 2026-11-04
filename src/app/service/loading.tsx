@@ -9,7 +9,7 @@ export default function Loading() {
         <div className="nxhb">
           <div className="nxhb-wrap">
             <div className="nxhb-brand">
-              <b>SEMed IT</b>
+              <b>IT Services</b>
               <span>กำลังเปิดหน้ารับเรื่อง…</span>
             </div>
             <div className="nxhb-main">

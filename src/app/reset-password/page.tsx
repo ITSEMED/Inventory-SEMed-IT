@@ -73,7 +73,7 @@ export default function ResetPasswordPage() {
           <main className="nx-card nxlg-card">
             <i className="nxlg-edge" aria-hidden />
             <div>
-              <p className="nxlg-hi">SEMed Nexus</p>
+              <p className="nxlg-hi"><span className="nx-wordmark" role="img" aria-label="Nexus" /></p>
               <h1>ตั้งรหัสผ่านใหม่</h1>
               <p>ใช้รหัสผ่านนี้เข้าสู่ระบบครั้งถัดไป</p>
             </div>

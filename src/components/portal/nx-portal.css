@@ -23,8 +23,10 @@
 @keyframes nxlp-orb { from { transform: translate(-6%, -4%) rotate(0deg) scale(1); } to { transform: translate(6%, 6%) rotate(60deg) scale(1.14); } }
 .nxlp-grain { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .07; background-size: 200px 200px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
-.nxlp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; }
-.nxlp-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; filter: grayscale(1) contrast(1.45) brightness(0.78) drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
+/* เว้นขวาให้นาฬิกา (absolute) — ชื่อหัวยาวขึ้นเป็น "Information Technology Portal" แล้วชนนาฬิกาบนจอ 360 */
+.nxlp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 96px 0 20px; }
+.nxlp-head h1 { text-wrap: balance; }
+.nxlp-head .nx-mark { height: 26px; filter: drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
 .nxlp-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
 .nxlp-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
 .nxlp-head p b { font-weight: 500; color: var(--nx-text); }
@@ -99,10 +101,11 @@
 
 /* ส่วนล่างของหน้าต่าง = ชื่อระบบ คำอธิบาย ปุ่ม */
 .nxlp .nxlp-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
-.nxlp-name small { font-size: 16px; font-weight: 400; color: var(--nx-soft); }
 .nxlp .nxlp-name b { justify-self: start; font-weight: 200; font-size: clamp(46px, 15cqi, 92px); line-height: 1.1; letter-spacing: -0.04em; background-image: linear-gradient(100deg, transparent 44%, #fff 50%, transparent 56%), linear-gradient(180deg, var(--nx-num-a) 25%, var(--nb, var(--nx-num-b)) 100%); background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0; background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .nxlp-win.l { --nb: #7f88d8; }
 .nxlp[data-on="l"] .nxlp-win.l .nxlp-name b, .nxlp[data-on="r"] .nxlp-win.r .nxlp-name b { animation: nxlp-sheen 1.3s cubic-bezier(.16, 1, .3, 1); }
+/* บาน Nexus ใช้โลโก้ตัวอักษร: แสงกวาดชั้นเดิมวางทับสีโลหะของโลโก้ แล้วตัดด้วย mask แทน background-clip: text */
+.nxlp .nxlp-name b.nx-wordmark { height: clamp(28px, 8cqi, 48px); margin: 8px 0 6px; letter-spacing: 0; -webkit-background-clip: border-box; background-clip: border-box; background-image: linear-gradient(100deg, transparent 44%, #fff 50%, transparent 56%), var(--nx-wm); }
 @keyframes nxlp-sheen { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
 .nxlp .nxlp-lede { margin-top: 6px; max-width: 46ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
 .nxlp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; }
@@ -128,7 +131,7 @@
 /* จอกว้าง: สองบานข้างกัน เอียงเข้าหากัน */
 @media (min-width: 900px) {
   .nxlp-head { position: absolute; top: 22px; left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
-  .nxlp-head img { width: 44px; height: 44px; margin-bottom: 2px; }
+  .nxlp-head .nx-mark { height: 30px; margin-bottom: 4px; }
   .nxlp-head h1 { font-size: 18px; }
   .nxlp-clock { top: 26px; right: 32px; }
   .nxlp-time { font-size: 30px; }

@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const key = SERVICE_KEY_BY_STREAM[stream ?? ""];
   const title = key && key !== "repair" ? PUBLIC_SERVICES[key].hubTitle : "แจ้งปัญหา IT";
   return {
-    title: `${title} — โรงพยาบาลซีเมดลีฟวิ่งแคร์`,
+    title: `${title} — Nexus`,
     description: "ระบบแจ้งปัญหาสำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
   };
 }
@@ -87,7 +87,7 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   // พิกเซล รวมท้ายหน้าที่เขียนว่า "ข้อมูลจะถูกส่งตรงถึงฝ่าย IT" ซึ่งเป็นเท็จสำหรับ HIS/CRM)
   const serviceKey: ServiceKey = SERVICE_KEY_BY_STREAM[stream.code] ?? "repair";
   const isItSupport = stream.code === "it_support";
-  const heroTitle = isItSupport ? t.form_title : `โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ${stream.name}`;
+  const heroTitle = isItSupport ? t.form_title : stream.name;
   const heroSubtitle = isItSupport ? t.form_subtitle : "แจ้งปัญหาการใช้งานระบบ ให้ผู้ดูแลระบบเข้าดำเนินการแก้ไข";
   const footerNote = isItSupport ? t.form_footer : "ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงผู้ดูแลระบบที่รับผิดชอบระบบนี้";
   const responderLabel = isItSupport ? "ฝ่าย IT" : "ผู้ดูแลระบบ";

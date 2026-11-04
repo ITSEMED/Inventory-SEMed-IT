@@ -6,7 +6,7 @@ import { ApproveChangeView } from "./approve-change-view";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "อนุมัติการเปลี่ยนแปลงระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "อนุมัติการเปลี่ยนแปลงระบบ — Nexus",
   description: "ลิงก์อนุมัติเฉพาะกิจ (ไม่ต้องเข้าสู่ระบบ)",
 };
 
