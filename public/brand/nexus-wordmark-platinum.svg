@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 853 100" role="img" aria-label="NEXUS"><title>NEXUS</title><defs><linearGradient id="nx-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#eceef2"/><stop offset="0.62" stop-color="#9fa6b3"/><stop offset="0.82" stop-color="#d0d4db"/><stop offset="1" stop-color="#f2f3f5"/></linearGradient><clipPath id="nx-clip"><rect x="-20" y="0" width="900" height="100"/></clipPath><clipPath id="nx-s"><path d="M-10,0 L130,0 L106,30 L150,30 L150,100 L2,100 L26,70 L-10,70 Z"/></clipPath><filter id="nx-glow" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><mask id="nx-edge" maskUnits="userSpaceOnUse" x="-20" y="-10" width="900" height="120"><g clip-path="url(#nx-clip)" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="butt" stroke-linejoin="miter">
+<path d="M7.5,-10 V110 M122.5,-10 V110"/><path d="M-0.64,-10 L130.64,110" stroke-width="13.5"/>
+<g transform="translate(186 0)"><path d="M0,7.5 H115 M105,50 H7.5 V74 L26,92.5 H115"/></g>
+<g transform="translate(349 0)"><path d="M-14,-10 L50.5,36 M154,-10 L89.5,36 M-14,110 L50.5,64 M154,110 L89.5,64" stroke-width="13.5"/><path d="M70,38 L86,50 L70,62 L54,50 Z" fill="#ffffff" stroke="none"/></g>
+<path transform="translate(537 0)" d="M7.5,-10 V70 L30,92.5 H100 L122.5,70 V-10"/>
+<path transform="translate(723 0)" clip-path="url(#nx-s)" d="M150,7.5 H28 L7.5,25 V32 L25.5,50 H104.5 L122.5,68 V75 L102,92.5 H-10"/>
+</g><g transform="translate(0 1.8)"><g clip-path="url(#nx-clip)" fill="none" stroke="#000000" stroke-width="15" stroke-linecap="butt" stroke-linejoin="miter">
+<path d="M7.5,-10 V110 M122.5,-10 V110"/><path d="M-0.64,-10 L130.64,110" stroke-width="13.5"/>
+<g transform="translate(186 0)"><path d="M0,7.5 H115 M105,50 H7.5 V74 L26,92.5 H115"/></g>
+<g transform="translate(349 0)"><path d="M-14,-10 L50.5,36 M154,-10 L89.5,36 M-14,110 L50.5,64 M154,110 L89.5,64" stroke-width="13.5"/><path d="M70,38 L86,50 L70,62 L54,50 Z" fill="#000000" stroke="none"/></g>
+<path transform="translate(537 0)" d="M7.5,-10 V70 L30,92.5 H100 L122.5,70 V-10"/>
+<path transform="translate(723 0)" clip-path="url(#nx-s)" d="M150,7.5 H28 L7.5,25 V32 L25.5,50 H104.5 L122.5,68 V75 L102,92.5 H-10"/>
+</g></g></mask></defs><g clip-path="url(#nx-clip)" fill="none" stroke="url(#nx-g)" stroke-width="15" stroke-linecap="butt" stroke-linejoin="miter">
+<path d="M7.5,-10 V110 M122.5,-10 V110"/><path d="M-0.64,-10 L130.64,110" stroke-width="13.5"/>
+<g transform="translate(186 0)"><path d="M0,7.5 H115 M105,50 H7.5 V74 L26,92.5 H115"/></g>
+<g transform="translate(349 0)"><path d="M-14,-10 L50.5,36 M154,-10 L89.5,36 M-14,110 L50.5,64 M154,110 L89.5,64" stroke-width="13.5"/><path d="M70,38 L86,50 L70,62 L54,50 Z" fill="#ffffff" stroke="none" filter="url(#nx-glow)"/></g>
+<path transform="translate(537 0)" d="M7.5,-10 V70 L30,92.5 H100 L122.5,70 V-10"/>
+<path transform="translate(723 0)" clip-path="url(#nx-s)" d="M150,7.5 H28 L7.5,25 V32 L25.5,50 H104.5 L122.5,68 V75 L102,92.5 H-10"/>
+</g><rect x="-20" y="-10" width="900" height="120" fill="#ffffff" mask="url(#nx-edge)"/></svg>

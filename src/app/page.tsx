@@ -66,7 +66,7 @@ const ARROW = (
  * ความต่างของพฤติกรรมจริง (บานซ้ายออกไปเว็บอื่น · บานขวาต้องล็อกอิน) บอกด้วยไอคอน
  * คำอธิบายของ Nexus ต้องตรงกับแท็กไลน์ที่ตกลงกันไว้ ห้ามแต่งใหม่ (ดู login-client.tsx)
  */
-/** wordmark = ใช้โลโก้ตัวอักษร (public/nexus-wordmark.svg) แทนชื่อที่พิมพ์ (บาน Nexus)
+/** wordmark = ใช้โลโก้ตัวอักษร (public/brand/ — ดู .nx-wordmark ใน nx-theme.css) แทนชื่อที่พิมพ์ (บาน Nexus)
  *  ไม่มีคำว่า "SEMed" นำหน้าชื่อระบบทั้งสองบาน — ผู้ใช้เลือก 2569-11-04 (หัวหน้าจอบอกชื่อองค์กรอยู่แล้ว) */
 function WinText({ name, lede, cta, noteIcon, wordmark }: { name: string; lede: string; cta: string; noteIcon: ReactNode; wordmark?: boolean }) {
   return (
@@ -101,7 +101,7 @@ export default function Portal() {
         <i className="nxlp-grain" aria-hidden />
 
         <header className="nxlp-head">
-          {/* ไม่มีคำว่า SEMed / ชื่อโรงพยาบาลในหน้าเว็บ (ผู้ใช้สั่ง 2569-11-04) — ตัว N ชุดเดียวกับ favicon */}
+          {/* ไม่มีคำว่า SEMed / ชื่อโรงพยาบาลในหน้าเว็บ (ผู้ใช้สั่ง 2569-11-04) — สัญลักษณ์ X ชุดเดียวกับ favicon */}
           <span className="nx-mark" aria-hidden />
           <div>
             <h1 translate="no">Information Technology Portal</h1>

@@ -356,7 +356,7 @@ export function Sidebar({ isAdmin, isActive = true, roleNames = [], email, name,
       </button>
 
       <div className="nxs-brand">
-        {/* แบบ C (2569-11-04): กางเมนู = โลโก้ตัวอักษรอย่างเดียว · หุบเป็น rail = กล่องตัว N
+        {/* แบบ C (2569-11-04): กางเมนู = โลโก้ตัวอักษรอย่างเดียว · หุบเป็น rail = กล่องสัญลักษณ์ X
             ทั้งคู่ใช้ display:none สลับกัน จึงมีชื่อ "Nexus" ใน accessibility tree ทีละอันเสมอ (ดู nx-shell.css) */}
         <span className="nxs-logo"><span className="nx-mark" role="img" aria-label="Nexus" /></span>
         <span className="nxs-name nx-wordmark" role="img" aria-label="Nexus" />
