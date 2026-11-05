@@ -5268,6 +5268,26 @@ model ExternalApiKey {
   @@map("external_api_keys")
 }
 
+/// Key สมัครเป็นผู้ใช้ผ่านหน้าลับ /join (2569-11-05) — แอดมินคนไหนก็ออกได้ ใช้ได้ครั้งเดียว มีวันหมดอายุ
+/// ได้บทบาท "เจ้าหน้าที่ IT" (staff) เท่านั้น ไม่เกี่ยวกับ Super admin · เก็บแค่ sha256 ของ key ดูย้อนหลังไม่ได้
+model SignupKey {
+  id             Int       @id @default(autoincrement())
+  keyHash        String    @unique @map("key_hash") @db.VarChar(64)
+  /// 4 ตัวแรกของ key (ไม่ลับ) ไว้แยก key ในรายการ
+  keyPrefix      String    @map("key_prefix") @db.VarChar(4)
+  note           String?   @db.VarChar(120)
+  expiresAt      DateTime  @map("expires_at")
+  createdByEmail String    @map("created_by_email") @db.VarChar(120)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  usedAt         DateTime? @map("used_at")
+  usedByEmail    String?   @map("used_by_email") @db.VarChar(120)
+  revokedAt      DateTime? @map("revoked_at")
+  revokedByEmail String?   @map("revoked_by_email") @db.VarChar(120)
+
+  @@index([createdAt])
+  @@map("signup_keys")
+}
+
 /// บันทึกทุกการเรียก /api/external/v1/* (AK3) — keyId เป็น nullable เพราะ 401 (ไม่มี key / key ผิด) ไม่รู้ว่าเป็นของใคร
 /// เก็บ 90 วันแล้ว runStorageGc ล้าง (ห้ามเพิ่ม cron ตัวที่ 3) · path เก็บเฉพาะ pathname ไม่รวม query
 model ExternalApiCall {

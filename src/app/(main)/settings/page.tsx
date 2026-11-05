@@ -19,7 +19,7 @@ export default async function SettingsPage() {
   if (!op.isActive || !(op.isSystemAdmin || caps.has("users:manage") || caps.has("masterdata:manage"))) {
     return <RequireView cap="masterdata:manage">{null}</RequireView>;
   }
-  const [users, employees, departments, categories, kbCategories, positions, accessRequestRows, protectedUsers] = await Promise.all([
+  const [users, employees, departments, categories, kbCategories, positions, accessRequestRows, protectedUsers, signupKeysWaiting] = await Promise.all([
     op.isSystemAdmin
       ? prisma.appUser.findMany({ orderBy: [{ email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } })
       : Promise.resolve([]),
@@ -52,6 +52,8 @@ export default async function SettingsPage() {
     }),
     // บัญชี Super admin (isProtected) — แยกจาก users เพราะคนที่ไม่ใช่แอดมินไม่ได้รายชื่อผู้ใช้ แต่การ์ดพนักงานที่ผูกต้องล็อกด้วย
     prisma.appUser.findMany({ where: { isProtected: true }, select: { id: true, email: true, employeeId: true } }),
+    // ตัวเลขบนปุ่ม "Key สมัคร" (เฉพาะแอดมิน) = key ที่ยังรอใช้
+    op.isSystemAdmin ? prisma.signupKey.count({ where: { usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } }) : Promise.resolve(0),
   ]);
 
   // ป้าย/ล็อกของ Super admin (แบบ B, docs/mockups/settings-super-admin-badge.html) — ด่านจริงอยู่ฝั่ง server
@@ -159,6 +161,7 @@ export default async function SettingsPage() {
           positions={positions.map((p) => ({ id: p.id, name: p.name, usageCount: jobTitleCounts.get(p.name) ?? 0 }))}
           departments={departments.map((d) => ({ id: d.id, name: d.name, code: d.code, assetCount: d._count.assets, employeeCount: d._count.employees, sub: `${d._count.assets} ชิ้น · ${d._count.employees} คน` }))}
           categories={categories}
+          signupKeysWaiting={signupKeysWaiting}
           kbCategories={kbCategories.map((c) => ({ id: c.id, name: c.name, code: c.code, articleCount: c._count.articles }))}
         />
       </div>

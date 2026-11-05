@@ -83,6 +83,7 @@ const OFF_MENU_OK = [
   /\[[^\]]+\]/,                 // หน้ารายละเอียด/หน้าที่ต้องมี id — เข้าจากรายการเสมอ
   /^\/$/,                        // landing portal
   /^\/(login|reset-password)$/,  // ยังไม่ล็อกอิน
+  /^\/join$/,                    // หน้าลับสมัครด้วย Key สมัคร — ตั้งใจไม่ให้มีทางเข้าจากเมนู (แอดมินส่งลิงก์ให้เอง)
   /^\/(report-issue|loan-request|procurement-request|access-request|design-request|improvement-ideas)$/, // ฟอร์มสาธารณะ เข้าจาก QR/ลิงก์ที่แชร์ (การ์ดใน /service)
   /^\/(track|track-request|track-loan|track-design|track-idea)$/,   // หน้าติดตามสถานะแบบมี token
   /^\/print(\/|$)|\/print$/,     // หน้าสำหรับพิมพ์ เปิดจากปุ่มพิมพ์ในหน้าแม่

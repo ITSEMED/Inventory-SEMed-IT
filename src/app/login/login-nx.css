@@ -183,3 +183,16 @@
 .nxrp .nxlg-cancel:hover { color: var(--nx-text); }
 .nxrp a.nxlg-go { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .nxrp .nxlg-wait svg { animation: none; } }
+
+/* -- /join: signup with key (nxjn-, docs/mockups/signup-key.html) -- */
+.nxjn-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 420px) { .nxjn-2 { grid-template-columns: minmax(0, 1fr); } }
+.nxlg-in input.nxjn-key { font-family: var(--font-geist-mono), ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.nxlg-in input.nxjn-key::placeholder { text-transform: none; letter-spacing: .06em; }
+.nxjn-role { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); line-height: 1.55; }
+.nxjn-role svg { flex: none; margin-top: 2px; }
+.nxjn-done { display: grid; gap: 14px; justify-items: start; }
+.nxjn-ok { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--nx-ok) 60%, transparent); color: var(--nx-ok); }
+.nxjn-done dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
+.nxjn-done dt { color: var(--nx-muted); }
+.nxjn-done dd { margin: 0; overflow-wrap: anywhere; }

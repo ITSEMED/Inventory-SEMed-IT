@@ -130,7 +130,9 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/auth/callback") ||
     // ปุ่ม "เข้าสู่ระบบด้วย Microsoft 365" ในหน้า /login — คนกดยังไม่ได้ล็อกอินเสมอ (เดิมไม่อยู่ใน allowlist กดแล้วเด้งกลับ /login)
     request.nextUrl.pathname === "/auth/sso" ||
-    request.nextUrl.pathname.startsWith("/reset-password");
+    request.nextUrl.pathname.startsWith("/reset-password") ||
+    // หน้าลับสมัครเป็นผู้ใช้ด้วย Key สมัคร (actions/signup-join.ts) — ตรงตัวเท่านั้น server action POST กลับ path เดิม
+    request.nextUrl.pathname === "/join";
 
   // ถ้าไม่ได้ login และไม่ได้อยู่ที่หน้า /login หรือ public route → redirect ไป /login
   if (!authed && !request.nextUrl.pathname.startsWith("/login") && !isPublicRoute) {

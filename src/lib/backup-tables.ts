@@ -56,6 +56,7 @@ export const BACKUP_TABLES = [
   { key: "roleCapabilities", model: "RoleCapability" },
   { key: "userRoleAssignments", model: "UserRoleAssignment" },
   { key: "externalApiKeys", model: "ExternalApiKey" },
+  { key: "signupKeys", model: "SignupKey" },
   { key: "externalApiCalls", model: "ExternalApiCall" },
   { key: "budgetPlans", model: "BudgetPlan" },
   { key: "budgetPlanChangeRequests", model: "BudgetPlanChangeRequest" },

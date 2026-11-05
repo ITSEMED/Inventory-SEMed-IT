@@ -6,6 +6,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireCap, requireAdmin, getOperator } from "./_session";
 import { logAudit } from "./audit";
+import { ensureEmployeeLink, ensureEmployeeCode } from "@/lib/employee-link";
 import { assertAdminRemains, assertNotProtectedUser, applyUserRoles, systemRoleId } from "@/lib/roles";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -21,42 +22,6 @@ export async function listUsers() {
   return prisma.appUser.findMany({ orderBy: [{ email: "asc" }] });
 }
 
-/** ผูก AppUser กับ Employee (จับคู่อีเมลก่อน สร้างใหม่ถ้าไม่มี) + sync ข้อมูล → คืน employeeId
- *  ทำให้ user ถือ/โอนอุปกรณ์ได้ผ่านระบบ Employee เดิม */
-async function ensureEmployeeLink(appUserId: number, d: { email: string; fullName: string | null; phone: string | null; jobTitle: string | null }): Promise<void> {
-  const cur = await prisma.appUser.findUnique({ where: { id: appUserId }, select: { employeeId: true } });
-  if (cur?.employeeId) {
-    await prisma.employee.update({ where: { id: cur.employeeId }, data: { fullName: d.fullName ?? d.email, phone: d.phone, jobTitle: d.jobTitle, deletedAt: null, isActive: true } }).catch(() => {});
-    await ensureEmployeeCode(cur.employeeId);
-    return;
-  }
-  let emp = d.email ? await prisma.employee.findUnique({ where: { email: d.email } }) : null;
-  if (!emp) {
-    emp = await prisma.employee.create({ data: { fullName: d.fullName ?? d.email, email: d.email, phone: d.phone, jobTitle: d.jobTitle } });
-  } else if (emp.deletedAt) {
-    await prisma.employee.update({ where: { id: emp.id }, data: { deletedAt: null, isActive: true } });
-  }
-  await prisma.appUser.update({ where: { id: appUserId }, data: { employeeId: emp.id } });
-  await ensureEmployeeCode(emp.id);
-}
-
-/** ออกรหัสพนักงานอัตโนมัติ (EMP-#####) ให้ employee ที่ยังไม่มีรหัส — แก้ทีหลังได้ในแท็บพนักงาน */
-async function ensureEmployeeCode(employeeId: number): Promise<boolean> {
-  const e = await prisma.employee.findUnique({ where: { id: employeeId }, select: { employeeCode: true } });
-  if (!e || e.employeeCode) return false; // ไม่มี employee หรือมีรหัสอยู่แล้ว → ไม่ได้ออกใหม่
-  const base = `EMP-${String(employeeId).padStart(5, "0")}`;
-  // ถ้ารหัสชนซ้ำ ลองต่อท้าย -A/-B (กันชนจริงๆ) — คืน true เฉพาะที่ออกรหัสสำเร็จ
-  for (const code of [base, `${base}-A`, `${base}-B`]) {
-    try {
-      await prisma.employee.update({ where: { id: employeeId }, data: { employeeCode: code } });
-      return true;
-    } catch (err) {
-      if ((err as { code?: string }).code === "P2002") continue; // รหัสนี้ถูกใช้แล้ว ลองถัดไป
-      return false;
-    }
-  }
-  return false;
-}
 
 /** Backfill: ผูก AppUser ทุกคนกับ Employee + ออกรหัสพนักงานให้ทุกคนที่ยังไม่มี
  *  ทำให้ผู้ใช้เว็บทุกคนโผล่ในแท็บพนักงาน และมีรหัสแสดงบนการ์ด */

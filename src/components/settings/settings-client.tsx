@@ -21,6 +21,7 @@ import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
 import { PositionTab, type PositionMember, type PositionRow } from "./position-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
+import { SignupKeysButton } from "./signup-keys-dialog";
 import { NX_DLG } from "@/styles/nx-fonts";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
@@ -492,7 +493,8 @@ const VALID_TABS = ["users", "emp", "dept", "position", "kbcat", "customfields",
  * หน้าตั้งค่า (ธีม nx) — แบบที่อนุมัติ: docs/mockups/settings-nx-minimal-b.html ("เคาน์เตอร์ถามก่อน")
  * บนสุด = ช่องค้นหาเดียวค้นข้ามทุกหมวด (ผู้ใช้งาน พนักงาน แผนก หน้าตั้งค่า) · ใต้ลงมา = แถบหมวดมีจำนวนกำกับ
  */
-export function SettingsClient({ isAdmin, roleOptions, users, employees, departments, categories, kbCategories, positions }: {
+export function SettingsClient({ isAdmin, roleOptions, users, employees, departments, categories, kbCategories, positions, signupKeysWaiting = 0 }: {
+  signupKeysWaiting?: number;
   roleOptions: RoleOption[];
   isAdmin: boolean;
   users: AppUser[];
@@ -602,7 +604,7 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
             ) : (
               <>
                 {tab === "users" && (isAdmin
-                  ? <PeopleDirectory kind="user" roleOptions={roleOptions} people={userPeople} departments={deptOpts} jobTitles={positionNames} toolbarExtra={<BackfillButton />} />
+                  ? <PeopleDirectory kind="user" roleOptions={roleOptions} people={userPeople} departments={deptOpts} jobTitles={positionNames} toolbarExtra={<><BackfillButton /><SignupKeysButton waitingCount={signupKeysWaiting} /></>} />
                   : <section className="nx-card nx-still"><p className="nxset-empty">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p></section>)}
                 {tab === "emp" && (
                   <PeopleDirectory key={empDept} kind="employee" people={empPeople} departments={deptOpts} jobTitles={positionNames} initialDept={empDept || undefined}
