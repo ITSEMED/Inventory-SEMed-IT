@@ -2854,6 +2854,9 @@ model AppUser {
   /// (ชื่อ+ตำแหน่ง+เวลา+QR) ยังโชว์เสมอไม่ว่าค่านี้จะเป็นอะไร — ดู pdf-signature.tsx
   showSignatureImage Boolean  @default(false) @map("show_signature_image")
   isActive           Boolean  @default(true) @map("is_active")
+  /// Super admin ที่คนอื่นแตะไม่ได้ (ลบ/ปิด/รีเซ็ตรหัส/เปลี่ยนบทบาท/แก้ระเบียนพนักงานที่ผูก) — ตั้งทาง DB เท่านั้น
+  /// ไม่มีปุ่มในหน้าเว็บ · กติกาอยู่ที่ src/lib/protected-user.pure.ts ด่านอยู่ที่ assertNotProtectedUser (roles.ts)
+  isProtected        Boolean  @default(false) @map("is_protected")
   /// ผูกไว้สำหรับ MD ที่อนุมัติสิทธิ์ผ่าน LINE แม้มีบัญชีในระบบก็แทบไม่เคยล็อกอิน (ดู
   /// Employee.lineUserId — กลไกผูกบัญชีเดียวกันทุกประการ)
   lineUserId         String?  @unique @map("line_user_id") @db.VarChar(50)

@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { assertNotProtectedUser } from "@/lib/roles";
 import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -65,6 +66,7 @@ export async function generateLineLinkCode(
 export async function unlinkLine(target: { employeeId: number } | { appUserId: number }): Promise<ActionResult> {
   try {
     const op = await requireCap("access:template");
+    await assertNotProtectedUser(prisma, "employeeId" in target ? { employeeId: target.employeeId } : { id: target.appUserId }, op.email);
     if ("employeeId" in target) {
       await prisma.employee.update({ where: { id: target.employeeId }, data: { lineUserId: null } });
     } else {

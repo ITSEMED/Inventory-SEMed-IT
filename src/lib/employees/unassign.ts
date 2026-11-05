@@ -4,6 +4,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import type { prisma } from "@/lib/prisma";
 import { planUnassign, UNASSIGN_STOCK_LOCATION } from "./unassign-plan";
+import { assertNotProtectedUser } from "@/lib/roles";
 
 /**
  * คืนอุปกรณ์ที่พนักงานถืออยู่เข้าคลังอัตโนมัติ (บันทึก movement "return" ต่อชิ้น) แล้วค่อย soft-delete
@@ -23,6 +24,8 @@ export async function unassignAndSoftDeleteEmployee(
   id: number,
   performedByEmail: string | null
 ): Promise<void> {
+  // ทางเดียวของการลบพนักงาน (หน้าตั้งค่า · ลบหลายคน · นำเข้า · ใบยกเลิกสิทธิ์) — ระเบียนของ Super admin ลบไม่ได้
+  await assertNotProtectedUser(tx, { employeeId: id }, performedByEmail, { ownerToo: true });
   const held = await tx.asset.findMany({
     where: { assignedTo: id },
     select: { id: true, status: true, departmentId: true, location: true },

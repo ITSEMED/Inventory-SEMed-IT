@@ -6,7 +6,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireCap, requireAdmin, getOperator } from "./_session";
 import { logAudit } from "./audit";
-import { assertAdminRemains, applyUserRoles, systemRoleId } from "@/lib/roles";
+import { assertAdminRemains, assertNotProtectedUser, applyUserRoles, systemRoleId } from "@/lib/roles";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -98,6 +98,8 @@ export async function grantUserFromEmployee(input: { employeeId: number; passwor
     const email = emp.email?.trim().toLowerCase();
     if (!email) return { ok: false, error: "พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อนจึงจะให้สิทธิ์ได้" };
     if (!input.password || input.password.length < 8) return { ok: false, error: "รหัสผ่านต้อง ≥ 8 ตัว" };
+    // upsert ด้านล่างทับบัญชีเดิมที่อีเมลซ้ำ (รวมบทบาท) — ห้ามใช้เป็นทางอ้อมแตะ Super admin
+    await assertNotProtectedUser(prisma, { email }, op.email);
     const admin = createAdminClient();
     const { error } = await admin.auth.admin.createUser({ email, password: input.password, email_confirm: true });
     if (error && !/already been registered/i.test(error.message)) return { ok: false, error: error.message };
@@ -124,6 +126,7 @@ export async function createUser(input: { email: string; password: string; first
     const op = await requireAdmin();
     const email = input.email.trim().toLowerCase();
     if (!email || !input.password || input.password.length < 8) return { ok: false, error: "อีเมล/รหัสผ่านไม่ถูกต้อง (รหัส ≥ 8 ตัว)" };
+    await assertNotProtectedUser(prisma, { email }, op.email);
     const admin = createAdminClient();
     const { error } = await admin.auth.admin.createUser({ email, password: input.password, email_confirm: true });
     if (error && !/already been registered/i.test(error.message)) return { ok: false, error: error.message };
@@ -156,6 +159,7 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
     const firstName = input.firstName?.trim() || null;
     const lastName = input.lastName?.trim() || null;
     if (input.roleIds && !op.isSystemAdmin) return { ok: false, error: "เฉพาะผู้ดูแลระบบเท่านั้นที่กำหนดบทบาทได้" };
+    await assertNotProtectedUser(prisma, { id: input.id }, op.email);
     const u = await prisma.appUser.update({
       where: { id: input.id },
       data: {
@@ -201,6 +205,7 @@ export async function deleteUser(input: { id: number }): Promise<ActionResult> {
     if (!u) return { ok: false, error: "ไม่พบผู้ใช้" };
     if (op.email && u.email.toLowerCase() === op.email.toLowerCase()) return { ok: false, error: "ลบบัญชีตัวเองไม่ได้" };
     await assertMayManageUser(op, { id: input.id });
+    await assertNotProtectedUser(prisma, { id: input.id }, op.email, { ownerToo: true });
 
     const admin = createAdminClient();
     // ลบ auth user (หาโดย email) — perPage กว้าง: ค่าเริ่มต้นคืนแค่ 50 คนแรก
@@ -222,6 +227,7 @@ export async function deleteUser(input: { id: number }): Promise<ActionResult> {
 export async function setUserRoles(input: { id: number; roleIds: number[] }): Promise<ActionResult> {
   try {
     const op = await requireAdmin();
+    await assertNotProtectedUser(prisma, { id: input.id }, op.email);
     await applyUserRoles(prisma, input.id, input.roleIds);
     const u = await prisma.appUser.findUniqueOrThrow({ where: { id: input.id }, select: { email: true } });
     await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: `กำหนดบทบาท ${input.roleIds.length} บทบาท` });
@@ -236,6 +242,7 @@ export async function setUserActive(input: { id: number; isActive: boolean }): P
   try {
     const op = await requireCap("users:manage");
     await assertMayManageUser(op, { id: input.id });
+    await assertNotProtectedUser(prisma, { id: input.id }, op.email);
     if (!input.isActive) await assertAdminRemains(prisma, input.id);
     const u = await prisma.appUser.update({ where: { id: input.id }, data: { isActive: input.isActive }, select: { email: true } });
     // ปิดใช้งานแล้ว session ที่ค้างอยู่หลุดเองที่ด่านกลางของ (main)/layout และ requireAuth ทุก action
@@ -255,6 +262,7 @@ export async function resetUserPassword(input: { email: string; password: string
     const op = await requireCap("users:manage");
     if (input.password.length < 8) return { ok: false, error: "รหัสผ่านต้อง ≥ 8 ตัว" };
     await assertMayManageUser(op, { email: input.email });
+    await assertNotProtectedUser(prisma, { email: input.email }, op.email);
     const admin = createAdminClient();
     const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
     const user = data.users.find((u) => u.email?.toLowerCase() === input.email.toLowerCase());

@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { hasCap, requireCap } from "./_session";
+import { assertNotProtectedUser } from "@/lib/roles";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
@@ -48,6 +49,7 @@ export async function listEmployees() {
 export async function renameEmployee(input: { id: number; fullName: string }): Promise<ActionResult> {
   try {
     const op = await requireCap("masterdata:update");
+    await assertNotProtectedUser(prisma, { employeeId: input.id }, op.email);
     await prisma.employee.update({ where: { id: input.id }, data: { fullName: input.fullName.trim() } });
     await logAudit({ entity: "employee", entityId: input.id, entityRef: input.fullName.trim(), action: "update", byEmail: op.email, summary: `เปลี่ยนชื่อพนักงานเป็น "${input.fullName.trim()}"` });
     revalidatePath("/settings"); revalidateLookups();
@@ -60,6 +62,9 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
   try {
     const op = await requireCap("masterdata:manage");
     if (input.fromId === input.toId) return { ok: false, error: "เลือกคนละคน" };
+    // รวมแล้วลบระเบียนฝั่ง from และย้ายบัญชีที่ผูกไปอีกคน — ห้ามทำกับระเบียนของ Super admin ทั้งสองฝั่ง
+    await assertNotProtectedUser(prisma, { employeeId: input.fromId }, op.email, { ownerToo: true });
+    await assertNotProtectedUser(prisma, { employeeId: input.toId }, op.email);
     // ถ้าทั้งสองฝั่งมีบัญชีผู้ใช้ผูกอยู่ → ห้าม merge เงียบ (จะทำให้บัญชีหนึ่งหลุด)
     const [fromUser, toUser] = await Promise.all([
       prisma.appUser.findFirst({ where: { employeeId: input.fromId }, select: { id: true } }),
@@ -305,6 +310,7 @@ export async function updateEmployee(input: {
 }): Promise<ActionResult> {
   try {
     const op = await requireCap("masterdata:update");
+    await assertNotProtectedUser(prisma, { employeeId: input.id }, op.email);
     let hireDate: Date | null | undefined;
     let resignDate: Date | null | undefined;
     let current: { hireDate: Date | null; resignDate: Date | null; m365Plan: string | null } | null = null;
@@ -483,6 +489,8 @@ async function setEmployeeActiveCore(id: number, isActive: boolean, resignDate: 
   try {
     // fallback ต้องเป็น "วันนี้ตามเวลาไทย" ไม่ใช่ new Date() ดิบ — Vercel รัน UTC ช่วง 17:00-24:00 น.
     // เวลาไทยจะได้วันย้อนหลังไป 1 วัน (ดู memory `vercel-utc-timezone`)
+    // ทางเดียวของ เปิด/ปิดพนักงาน · ปิดหลายคน (M365 หาย) · ลาออก — กัน Super admin ที่จุดนี้จุดเดียว
+    await assertNotProtectedUser(prisma, { employeeId: id }, email);
     const parsedResignDate = isActive ? null : (parseDateInput(resignDate) ?? parseDateInput(todayISOInThailand()));
     if (!isActive) {
       const current = await prisma.employee.findUnique({ where: { id }, select: { hireDate: true } });

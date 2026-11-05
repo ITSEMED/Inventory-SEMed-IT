@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
+import { protectedUserBlock, PROTECTED_USER_SELF_ERROR } from "@/lib/protected-user.pure";
 
 /**
  * ตัวช่วยบทบาท (ADR 0021 เฟส 1) — ไม่ใช่ไฟล์ "use server" (ไม่เปิดเป็น RPC)
@@ -8,6 +9,26 @@ import type { Prisma } from "@prisma/client";
  */
 
 type Db = Prisma.TransactionClient | typeof prisma;
+
+/**
+ * ด่านของบัญชี Super admin (AppUser.isProtected — กติกาเต็มใน `protected-user.pure.ts`)
+ * หาเป้าหมายด้วย id / email ของบัญชี หรือ employeeId ของพนักงานที่ผูกกับบัญชี — throw ถ้าห้ามแตะ
+ * `ownerToo` = การกระทำที่เจ้าของก็ทำกับตัวเองไม่ได้ (ลบบัญชี/ลบระเบียนพนักงาน)
+ */
+export async function assertNotProtectedUser(
+  db: Db,
+  target: { id: number } | { email: string } | { employeeId: number },
+  operatorEmail: string | null | undefined,
+  opts: { ownerToo?: boolean } = {},
+): Promise<void> {
+  const where =
+    "id" in target ? { id: target.id }
+    : "employeeId" in target ? { employeeId: target.employeeId }
+    : { email: { equals: target.email.trim(), mode: "insensitive" as const } };
+  const u = await db.appUser.findFirst({ where, select: { email: true, isProtected: true } });
+  const err = protectedUserBlock(u, operatorEmail, opts);
+  if (err) throw new Error(err);
+}
 
 /**
  * กำหนดบทบาทของผู้ใช้ (แทนที่ที่ผูกไว้ทั้งหมด)
@@ -50,8 +71,10 @@ export async function countActiveSystemAdmins(db: Db, excludeUserId?: number): P
 export async function assertAdminRemains(db: Db, userId: number): Promise<void> {
   const target = await db.appUser.findUnique({
     where: { id: userId },
-    select: { isActive: true, roleAssignments: { select: { role: { select: { isSystemAdmin: true } } } } },
+    select: { isActive: true, isProtected: true, roleAssignments: { select: { role: { select: { isSystemAdmin: true } } } } },
   });
+  // Super admin ต้องเป็นผู้ดูแลที่ใช้งานอยู่เสมอ — ทุกทางที่ปิดบัญชี/ถอดบทบาท (หน้าผู้ใช้ ลาออก cron) ผ่านจุดนี้
+  if (target?.isProtected) throw new Error(PROTECTED_USER_SELF_ERROR);
   const isAdminNow = !!target?.isActive && target.roleAssignments.some((a) => a.role.isSystemAdmin);
   if (!isAdminNow) return;
   if ((await countActiveSystemAdmins(db, userId)) === 0) {
