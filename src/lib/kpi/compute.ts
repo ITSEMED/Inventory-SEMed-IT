@@ -15,6 +15,8 @@ import {
   addBusinessDays,
   addBusinessMinutes,
   businessMinutesBetween,
+  withStreamLeave,
+  DESIGN_LEAVE_KEY,
 } from "@/lib/business-hours";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { computePausedBusinessMinutes, computeRequestPausedMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/work-pause";
@@ -304,6 +306,8 @@ export type DesignRequestInput = {
   deliveredAt: Date | null;
   status: string;
   pauses: PauseIntervalInput[];
+  /** เวลาที่กราฟิกรับงาน — วันลาที่กรอกหลังจุดนี้เลื่อนวันส่ง (computeEffectiveDueDate) · ไม่ส่ง = ใช้ createdAt */
+  acceptedAt?: Date | null;
   /** id/เลขที่คำร้อง — optional (เหตุผลเดียวกับ TicketInput.id) */
   id?: number;
   requestNo?: string;
@@ -435,20 +439,31 @@ export function computeTicketSla(input: AutoInput): AutoResult {
     // เส้นตายผ่าน resolveDueDate() ตัวเดียวกับที่กระดานใช้ (row-mapper.ts) — มีกฎ "เลื่อนฐาน" เมื่อ
     // ระดับถูกยกขึ้นหลังเส้นตายเดิมผ่านไปแล้ว ห้ามคำนวณจาก createdAt ตรง ๆ ที่นี่อีก (docs/adr/0018)
     const slaMinutes = minutesForStream ?? slaMinutesMap[t.priority] ?? slaDefaultMinutes;
-    const rawDue = resolveDueDate(t.createdAt, slaMinutes, t.priorityChangedAt, input.businessHours);
+    // วันลาของผู้ให้บริการของช่องนี้ — ตัวเดียวกับกระดาน (row-mapper.ts) เส้นตายเลื่อน ใบไม่ถูกตัดออก
+    const bh = withStreamLeave(input.businessHours, t.streamCode);
+    const rawDue = resolveDueDate(t.createdAt, slaMinutes, t.priorityChangedAt, bh);
     // นาฬิกาหยุดชั่วคราวระหว่าง "รออะไหล่" — เวลาที่รอของไม่ใช่ความล่าช้าของทีม IT (สั่งของแล้วรอส่ง)
     // ต้องใช้สูตร+เพดานเดียวกับที่กระดานใช้ (row-mapper.ts) ไม่งั้นธง "เกินกำหนด" บนจอกับตัวเลขในรายงาน
     // จะไม่ตรงกัน · hardStop = เวลาที่งานจบจริง (ไม่ใช่ now) กันช่วงที่ยังเปิดค้างลากเลยจุดจบของงาน
     const finishedAt = t.handedOffAt ?? t.closedAt ?? null;
     const pausedMinutes = computeRequestPausedMinutes(t.pauses ?? [], {
       hardStop: finishedAt ?? input.now,
-      cfg: input.businessHours,
+      cfg: bh,
     });
-    const due = pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, input.businessHours) : rawDue;
+    const due = pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, bh) : rawDue;
     // นาฬิกาหยุดตอนส่งซ่อมนอก — ใช้กติกาเดียวกับแถบ SLA บนบอร์ด (OPENISH_STATUSES)
     // handedOffAt มาก่อน closedAt เสมอ: เมื่อเครื่องออกจากมือ IT ไปอยู่ที่ร้าน นาฬิกาหยุดตรงนั้น
     // ถ้าใช้ closedAt เป็นหลัก งานที่ IT ทำครบใน 5 ชม. แต่ร้านคืนเครื่องอีก 2 สัปดาห์จะกลายเป็นเกิน SLA
     const finished = finishedAt;
+    // ใบที่เส้นตายเลื่อนเพราะวันลาของผู้ให้บริการ — ติดป้ายไว้ในผลของรายการ ให้ผู้ประเมินเห็นว่าปรับด้วยอะไร
+    // (คิดเส้นตายแบบไม่มีวันลาเทียบเฉพาะใบของช่องที่มีวันลาเท่านั้น ช่องอื่นได้ cfg ตัวเดิมกลับมา)
+    let leaveNote = "";
+    if (input.withRecords && bh !== input.businessHours) {
+      const plainRaw = resolveDueDate(t.createdAt, slaMinutes, t.priorityChangedAt, input.businessHours);
+      const plainPaused = computeRequestPausedMinutes(t.pauses ?? [], { hardStop: finishedAt ?? input.now, cfg: input.businessHours });
+      const plainDue = plainPaused > 0 ? addBusinessMinutes(plainRaw, plainPaused, input.businessHours) : plainRaw;
+      if (plainDue.getTime() !== due.getTime()) leaveNote = ` · เส้นตายเลื่อนเพราะวันลา (เดิม ${fmtOffenderDate(plainDue)})`;
+    }
     const mkCells = () => [
       t.reporterName ?? null,
       t.departmentName ?? null,
@@ -463,26 +478,26 @@ export function computeTicketSla(input: AutoInput): AutoResult {
         ontime++;
         if (input.withRecords && t.id != null) records.push({
           id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-          outcome: "counted", outcomeLabel: "เสร็จภายใน SLA", countsToward: ["ontime", "total"], cells: mkCells(),
+          outcome: "counted", outcomeLabel: `เสร็จภายใน SLA${leaveNote}`, countsToward: ["ontime", "total"], cells: mkCells(),
         });
       } else {
         late++;
         if (input.withRecords && t.id != null) records.push({
           id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-          outcome: "missed", outcomeLabel: "ปิดงานเกิน SLA", countsToward: ["total"], cells: mkCells(),
+          outcome: "missed", outcomeLabel: `ปิดงานเกิน SLA${leaveNote}`, countsToward: ["total"], cells: mkCells(),
         });
       }
     } else if (input.now.getTime() > due.getTime()) {
       late++;
       if (input.withRecords && t.id != null) records.push({
         id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-        outcome: "missed", outcomeLabel: "ยังไม่ปิด — เกิน SLA แล้ว", countsToward: ["total"], cells: mkCells(),
+        outcome: "missed", outcomeLabel: `ยังไม่ปิด — เกิน SLA แล้ว${leaveNote}`, countsToward: ["total"], cells: mkCells(),
       });
     } else {
       waiting++;
       if (input.withRecords && t.id != null) records.push({
         id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-        outcome: "excluded", outcomeLabel: "รอผล — ยังไม่ปิดและยังไม่เลย SLA", countsToward: [], cells: mkCells(),
+        outcome: "excluded", outcomeLabel: `รอผล — ยังไม่ปิดและยังไม่เลย SLA${leaveNote}`, countsToward: [], cells: mkCells(),
       });
     }
   }
@@ -677,7 +692,14 @@ export function computeRequestAckSla(input: AutoInput): AutoResult {
     const minutes = (minutesByPriority && minutesByPriority[t.priority]) ?? 1440;
     // เส้น "ตอบรับ" ไม่ใช้กฎเลื่อนฐาน (จะกลบการรับเรื่องที่ช้าจริง) มีแค่กฎกันการยกระดับหลังรับเรื่อง
     // ไปแล้วย้อนทำให้สายขึ้นมา — ตัวเดียวกับที่กระดานใช้ (ดู respondDueDate ใน request-priority.ts)
-    const due = respondDueDate(t.createdAt, minutes, t.priorityChangedAt, t.respondedAt, input.businessHours);
+    const sbh = withStreamLeave(input.businessHours, t.streamCode);
+    const due = respondDueDate(t.createdAt, minutes, t.priorityChangedAt, t.respondedAt, sbh);
+    // ป้าย "เส้นตายเลื่อนเพราะวันลา" ในรายการ — ตรรกะเดียวกับ M2 ด้านบน
+    let leaveNote = "";
+    if (input.withRecords && sbh !== input.businessHours) {
+      const plainDue = respondDueDate(t.createdAt, minutes, t.priorityChangedAt, t.respondedAt, input.businessHours);
+      if (plainDue.getTime() !== due.getTime()) leaveNote = ` · เส้นตายเลื่อนเพราะวันลา (เดิม ${fmtOffenderDate(plainDue)})`;
+    }
     const mkCells = () => [
       t.reporterName ?? null,
       t.departmentName ?? null,
@@ -693,26 +715,26 @@ export function computeRequestAckSla(input: AutoInput): AutoResult {
         ontime++;
         if (input.withRecords && t.id != null) records.push({
           id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-          outcome: "counted", outcomeLabel: "ตอบรับทันเวลา", countsToward: ["ontime", "total"], cells: mkCells(),
+          outcome: "counted", outcomeLabel: `ตอบรับทันเวลา${leaveNote}`, countsToward: ["ontime", "total"], cells: mkCells(),
         });
       } else {
         late++;
         if (input.withRecords && t.id != null) records.push({
           id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-          outcome: "missed", outcomeLabel: "ตอบรับเกิน SLA", countsToward: ["total"], cells: mkCells(),
+          outcome: "missed", outcomeLabel: `ตอบรับเกิน SLA${leaveNote}`, countsToward: ["total"], cells: mkCells(),
         });
       }
     } else if (input.now.getTime() > due.getTime()) {
       late++;
       if (input.withRecords && t.id != null) records.push({
         id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-        outcome: "missed", outcomeLabel: "ยังไม่ตอบรับ — เกิน SLA แล้ว", countsToward: ["total"], cells: mkCells(),
+        outcome: "missed", outcomeLabel: `ยังไม่ตอบรับ — เกิน SLA แล้ว${leaveNote}`, countsToward: ["total"], cells: mkCells(),
       });
     } else {
       waiting++;
       if (input.withRecords && t.id != null) records.push({
         id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
-        outcome: "excluded", outcomeLabel: "รอผล — ยังไม่ตอบรับและยังไม่เลย SLA", countsToward: [], cells: mkCells(),
+        outcome: "excluded", outcomeLabel: `รอผล — ยังไม่ตอบรับและยังไม่เลย SLA${leaveNote}`, countsToward: [], cells: mkCells(),
       });
     }
   }
@@ -752,7 +774,8 @@ export function computeRequestAckSla(input: AutoInput): AutoResult {
  */
 function computeDesignOntime(input: AutoInput): AutoResult {
   const rows = input.designRequests ?? [];
-  const cfg = input.businessHours;
+  // วันลาของกราฟิก (แท็บวันลา ช่อง "งานกราฟิก") — ตัวเดียวกับหน้า /design (design/view.ts)
+  const cfg = withStreamLeave(input.businessHours, DESIGN_LEAVE_KEY);
   const capDays = input.designPauseCapBusinessDays ?? DEFAULT_PAUSE_CAP_BUSINESS_DAYS;
 
   const dueRows = rows.filter((r) => r.committedDueDate && within(r.committedDueDate, input.range));
@@ -773,7 +796,7 @@ function computeDesignOntime(input: AutoInput): AutoResult {
   for (const r of dueRows) {
     const hardStop = r.deliveredAt ?? input.now;
     const pausedMin = computePausedBusinessMinutes(r.pauses, { hardStop, cfg, capBusinessDays: capDays });
-    const effectiveDue = computeEffectiveDueDate(r.committedDueDate!, pausedMin, cfg);
+    const effectiveDue = computeEffectiveDueDate(r.committedDueDate!, pausedMin, cfg, r.acceptedAt ?? r.createdAt);
     const negotiated = r.committedDueDate!.getTime() > r.requestedDueDate.getTime();
     if (negotiated) dateNegotiated++;
     const countsToward: string[] = negotiated ? ["date_negotiated"] : [];

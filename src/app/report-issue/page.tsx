@@ -13,6 +13,9 @@ import { AfterSubmit } from "@/components/public/after-submit";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
 import { resolveScannedDevice } from "@/lib/pm/scanned-device";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { loadLeaveNotices } from "@/lib/service-leave-server";
+import { LeaveNoticeBanner } from "@/components/service/leave-notice";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +101,8 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   // (docs/adr/0018) · บอกแค่กรอบเวลาตอบรับที่เร็วที่สุดซึ่งเป็นความจริงเสมอไม่ว่าผลจะออกมาระดับไหน
   const slaNote = `บอกตามจริงว่างานของคุณติดขัดแค่ไหน — ทีมจะประเมินความเร่งด่วนเชิงเทคนิคเพิ่มอีกชั้นหลังรับเรื่อง · ${responderLabel} ตอบรับเร็วที่สุดภายใน ${fmtMinutes(stream.sla.respondMinutes.high)}`;
   const SERVICE = PUBLIC_SERVICES[serviceKey];
+  // ผู้ให้บริการของช่องนี้ลาวันนี้ (ติ๊กประกาศไว้) — บอกผู้แจ้งล่วงหน้าว่าจะเริ่มดำเนินการเมื่อไร ส่งได้ตามปกติ
+  const leaveNotices = await loadLeaveNotices((await loadBusinessHours()).config, [stream.code]);
 
   const fieldDTO = fields.map((f) => ({
     key: f.key, label: f.label, type: f.type, placeholder: f.placeholder,
@@ -107,6 +112,8 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   return (
     <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero service={serviceKey} variant="form" title={heroTitle} subtitle={heroSubtitle} />
+
+      <LeaveNoticeBanner notices={leaveNotices} label={(n) => (n.streamCode === "it_support" ? "เจ้าหน้าที่ IT" : `ผู้ดูแล${n.streamName}`)} />
 
       <ServicePanel service={serviceKey} bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,

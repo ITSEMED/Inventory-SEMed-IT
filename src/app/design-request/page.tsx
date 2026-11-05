@@ -8,6 +8,10 @@ import { ServiceHero } from "@/components/public/service-hero";
 import { AfterSubmit } from "@/components/public/after-submit";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES } from "@/lib/public-services";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { DESIGN_LEAVE_KEY } from "@/lib/business-hours";
+import { loadLeaveNotices } from "@/lib/service-leave-server";
+import { LeaveNoticeBanner } from "@/components/service/leave-notice";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +23,7 @@ export const metadata = {
 const SERVICE = PUBLIC_SERVICES.design;
 
 export default async function DesignRequestPage() {
-  const [departments, employeeRows, workTypes] = await Promise.all([
+  const [departments, employeeRows, workTypes, bh] = await Promise.all([
     getDepartments(),
     // เหมือน report-issue — allowCreate เปิดไว้ (ยังพิมพ์ชื่อเองได้ถ้าหาไม่เจอในลิสต์)
     prisma.employee.findMany({
@@ -28,7 +32,10 @@ export default async function DesignRequestPage() {
       select: { id: true, fullName: true, department: { select: { name: true } } },
     }),
     getDesignWorkTypes(),
+    loadBusinessHours(),
   ]);
+  // กราฟิกลาวันนี้ (ติ๊กประกาศไว้ที่แท็บวันลา) — บอกผู้ขอล่วงหน้า ส่งคำขอได้ตามปกติ
+  const leaveNotices = await loadLeaveNotices(bh.config, [DESIGN_LEAVE_KEY]);
   const employees = employeeRows.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
   // ดึงจากตัวเลือกจริงที่แอดมินตั้งไว้ ไม่ hardcode — กันข้อความโปรยหลุด sync กับ dropdown
   // ("อื่นๆ" เป็นตัวเลือกปลายเปิด ไม่ใช่ประเภทงาน จึงไม่เอามาโปรย)
@@ -37,6 +44,7 @@ export default async function DesignRequestPage() {
   return (
     <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero service="design" variant="form" title="แจ้งงานสั่งทำกราฟิก" subtitle={subtitle} />
+      <LeaveNoticeBanner notices={leaveNotices} label={() => "ผู้ดูแลงานกราฟิก"} />
 
       <ServicePanel service="design" bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,

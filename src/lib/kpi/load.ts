@@ -157,7 +157,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       },
       select: {
         id: true, requestNo: true,
-        createdAt: true, requestedDueDate: true, committedDueDate: true, deliveredAt: true, status: true,
+        createdAt: true, acceptedAt: true, requestedDueDate: true, committedDueDate: true, deliveredAt: true, status: true,
         pauses: { select: { startedAt: true, endedAt: true } },
         title: true, requesterName: true, workType: true,
         department: { select: { name: true } },
@@ -223,6 +223,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       id: d.id,
       requestNo: d.requestNo,
       createdAt: d.createdAt,
+      acceptedAt: d.acceptedAt,
       requestedDueDate: d.requestedDueDate,
       committedDueDate: d.committedDueDate,
       deliveredAt: d.deliveredAt,

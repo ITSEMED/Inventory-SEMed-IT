@@ -8,7 +8,7 @@
  * ทุกค่าในแถวเป็นข้อความ/ตัวเลข/บูลีน — ส่งข้าม RSC และผ่าน unstable_cache ได้โดยไม่ต้องแปลง Date กลับ
  */
 import type { DesignRequestStatus } from "@prisma/client";
-import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, minutesPerDay } from "@/lib/business-hours";
+import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, DESIGN_LEAVE_KEY, minutesPerDay, withStreamLeave } from "@/lib/business-hours";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { computePausedBusinessMinutes } from "@/lib/work-pause";
 import { todayISOInThailand } from "@/lib/utils";
@@ -69,12 +69,13 @@ export function isOpenDesignStatus(s: DesignRequestStatus): boolean {
 }
 
 export function toDesignRow(r: SourceRow, opts: { now: Date; cfg?: BusinessHoursConfig; nameOf?: (email: string) => string | undefined }): DesignRow {
-  const cfg = opts.cfg ?? DEFAULT_BUSINESS_HOURS;
+  // วันลาของกราฟิก (แท็บวันลา ช่อง "งานกราฟิก") — ตัวเดียวกับ KPI G1 (kpi/compute.ts)
+  const cfg = withStreamLeave(opts.cfg ?? DEFAULT_BUSINESS_HOURS, DESIGN_LEAVE_KEY);
   const open = isOpenDesignStatus(r.status);
   const stop = r.deliveredAt ? d(r.deliveredAt) : r.closedAt ? d(r.closedAt) : opts.now;
   const pauses = r.pauses.map((p) => ({ startedAt: d(p.startedAt), endedAt: p.endedAt ? d(p.endedAt) : null }));
   const pausedMinutes = computePausedBusinessMinutes(pauses, { hardStop: stop, cfg });
-  const due = r.committedDueDate ? computeEffectiveDueDate(d(r.committedDueDate), pausedMinutes, cfg) : null;
+  const due = r.committedDueDate ? computeEffectiveDueDate(d(r.committedDueDate), pausedMinutes, cfg, d(r.acceptedAt ?? r.createdAt)) : null;
   const dueKey = due ? todayISOInThailand(due) : null;
   const todayKey = todayISOInThailand(opts.now);
   return {

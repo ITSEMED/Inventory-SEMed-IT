@@ -162,7 +162,7 @@ export function DispatchBoardView({ rows, staff, itReceiverEmails, labels, serve
                       <div className="nxr-who"><b>{r.reporterName}</b>{r.departmentName ? ` · ${r.departmentName}` : ""}{r.location ? ` · ${r.location}` : ""}</div>
                       <div className="nxdp-sla">
                         <span>{c.label}</span>
-                        <SlaBar startIso={r.createdAt} dueIso={c.due} nowMs={serverNow} closed={false} label={`SLA ${c.label}ของคำร้อง ${r.requestNo}`} />
+                        <SlaBar streamCode={r.streamCode} startIso={r.createdAt} dueIso={c.due} nowMs={serverNow} closed={false} label={`SLA ${c.label}ของคำร้อง ${r.requestNo}`} />
                       </div>
                     </div>
                     <div className="nxdp-do">

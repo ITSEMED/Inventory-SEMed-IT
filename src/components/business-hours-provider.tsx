@@ -41,8 +41,10 @@ export function BusinessHoursProvider({
         // แถบ SLA/เวลาคงเหลือบนหน้าจอจึงไม่ตรงกับเส้นตายที่ server คำนวณ
         breakStartMinute: value.breakStartMinute,
         breakEndMinute: value.breakEndMinute,
+        // วันลาของผู้ให้บริการ — คอมโพเนนต์ลูกต้องเลือกช่องเองด้วย withStreamLeave(cfg, streamCode)
+        leaveDays: value.leaveDays,
       }),
-    [value.workdays, value.startMinute, value.endMinute, value.holidays, value.breakStartMinute, value.breakEndMinute]
+    [value.workdays, value.startMinute, value.endMinute, value.holidays, value.breakStartMinute, value.breakEndMinute, value.leaveDays]
   );
   return <BusinessHoursContext value={cfg}>{children}</BusinessHoursContext>;
 }

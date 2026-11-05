@@ -1,5 +1,5 @@
 import "server-only";
-import { businessMinutesBetween, type BusinessHoursConfig } from "@/lib/business-hours";
+import { DESIGN_LEAVE_KEY, businessMinutesBetween, type BusinessHoursConfig, withStreamLeave } from "@/lib/business-hours";
 import { computePausedBusinessMinutes, type PauseIntervalInput } from "@/lib/work-pause";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { getRequestStreams } from "@/lib/stream-config";
@@ -53,6 +53,8 @@ export type ReportDesignRow = {
   requestNo: string;
   status: string;
   createdAt: Date;
+  /** เวลาที่กราฟิกรับงาน — จุดเริ่มนับวันลาที่เลื่อนวันส่ง · ไม่ส่ง = ใช้ createdAt */
+  acceptedAt?: Date | null;
   requestedDueDate: Date;
   committedDueDate: Date | null;
   deliveredAt: Date | null;
@@ -217,8 +219,10 @@ function designOutcomeLabel(d: ReportDesignRow, bh: BusinessHoursConfig, now: Da
   if (!d.committedDueDate) {
     return { finishedAt, label: finishedAt ? "จบงาน (ยังไม่เคยยืนยันวันส่ง)" : "ยังไม่ยืนยันวันส่ง", durationMinutes: null };
   }
-  const pausedMin = computePausedBusinessMinutes(d.pauses, { hardStop: finishedAt ?? now, cfg: bh });
-  const due = computeEffectiveDueDate(d.committedDueDate, pausedMin, bh).getTime();
+  // วันลาของกราฟิก — ตัวเดียวกับ KPI G1
+  const dbh = withStreamLeave(bh, DESIGN_LEAVE_KEY);
+  const pausedMin = computePausedBusinessMinutes(d.pauses, { hardStop: finishedAt ?? now, cfg: dbh });
+  const due = computeEffectiveDueDate(d.committedDueDate, pausedMin, dbh, d.acceptedAt ?? d.createdAt).getTime();
   if (finishedAt) {
     const onTime = finishedAt.getTime() <= due;
     return { finishedAt, label: onTime ? "ส่งตรงกำหนด" : "ส่งเกินกำหนด", durationMinutes: null };
@@ -239,7 +243,7 @@ export function buildAllRequestsRows(
   const ticketRows: AllRequestsRow[] = tickets.map((t) => {
     const finishedAt = t.convertedTicketCreatedAt ?? t.closedAt;
     const durationMinutes = finishedAt
-      ? businessMinutesBetween(t.createdAt, finishedAt, ctxIn.businessHours)
+      ? businessMinutesBetween(t.createdAt, finishedAt, withStreamLeave(ctxIn.businessHours, t.streamCode))
       : null;
     return {
       kind: "ticket", id: t.id, requestNo: t.requestNo, href: `/repairs/requests/${t.id}`,

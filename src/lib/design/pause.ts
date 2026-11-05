@@ -15,6 +15,7 @@ import {
   DEFAULT_BUSINESS_HOURS,
   addBusinessMinutes,
   endOfBusinessDayTH,
+  unforeseenLeaveMinutes,
 } from "@/lib/business-hours";
 
 export {
@@ -32,9 +33,16 @@ export {
 export function computeEffectiveDueDate(
   committedDueDate: Date,
   pausedMinutes: number,
-  cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
+  cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS,
+  /**
+   * จุดที่คนทำงานรับงาน/ตั้งวันส่ง — วันลาของผู้ทำ (cfg ผ่าน withStreamLeave แล้ว) ที่ **กรอกหลังจุดนี้** และอยู่ก่อน
+   * วันส่ง จะเลื่อนวันส่งออกไปเท่าเวลาที่หายไป (ป่วยกะทันหันหลังรับงาน) · ไม่ส่ง = ไม่เลื่อนเพราะวันลา (เพิ่ม 2569-11-05)
+   */
+  leaveFrom?: Date | null
 ): Date {
   const rawDue = endOfBusinessDayTH(committedDueDate, cfg);
-  if (pausedMinutes <= 0) return rawDue;
-  return addBusinessMinutes(rawDue, pausedMinutes, cfg);
+  const lost = leaveFrom ? unforeseenLeaveMinutes(leaveFrom, rawDue, cfg) : 0;
+  const extra = pausedMinutes + lost;
+  if (extra <= 0) return rawDue;
+  return addBusinessMinutes(rawDue, extra, cfg);
 }

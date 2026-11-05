@@ -18,6 +18,8 @@ import { TICKET_DEFAULTS, type TicketConfig } from "@/lib/ticket-config";
 import { addHoliday, copyHolidaysFromYear, removeHoliday, saveBusinessHours, updateHoliday } from "@/lib/actions/holidays";
 import { createRequestStream, deleteRequestStream, updateRequestStream, type RequestStreamInput } from "@/lib/actions/request-streams";
 import { saveTicketConfig } from "@/lib/actions/app-settings";
+import type { BusinessHoursDto } from "@/lib/business-hours";
+import { LeavesTab, type LeaveRow } from "./leaves-tab";
 
 type Priority = "high" | "medium" | "low";
 type Tri = Record<Priority, string>;
@@ -38,7 +40,7 @@ export type HolidayRow = { id: number; date: string; name: string };
 export type AssigneeOption = { email: string; fullName: string };
 type CentralSla = { resolve: Record<Priority, number>; respond: Record<Priority, number> };
 
-const TABS = ["sla", "streams", "holidays", "general"] as const;
+const TABS = ["sla", "streams", "holidays", "leaves", "general"] as const;
 const PRIORITIES: [Priority, string][] = [["high", "ด่วนสูง"], ["medium", "ปกติ"], ["low", "ต่ำ"]];
 const DAY_LABELS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -63,18 +65,25 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z
  * ทุกแท็บอยู่ใน DOM ตลอด ซ่อนด้วย hidden — ค่าที่พิมพ์ค้างไม่หายตอนสลับแท็บ · แต่ละแท็บบันทึกแยกกันด้วย server action เดิมของแต่ละส่วน
  * ค่าในหน้านี้กระทบเส้นตาย SLA ของคำร้องทุกใบและ KPI ทุกข้อ — ตัวเลขเส้นตายที่แสดงมาจาก server (mergeStreamSla) ไม่คิดเองในหน้า
  */
-export function ServiceDeskView({ streams, central, assignees, hours, holidays, config, thisYear, todayIso, savedPerDay, initialEditId }: {
+export function ServiceDeskView({ streams, central, assignees, hours, holidays, config, thisYear, todayIso, savedPerDay, initialEditId, leaves, openByStream, lockedMonths, businessHoursDto }: {
   streams: StreamRow[]; central: CentralSla; assignees: AssigneeOption[];
   hours: Hours; holidays: HolidayRow[]; config: TicketConfig;
   thisYear: number; todayIso: string;
   /** นาทีทำการต่อวันตามเวลาทำการที่บันทึกไว้ — ตัวหารของ "วันทำการ" ในทุกตัวเลขที่แสดง */
   savedPerDay: number;
   initialEditId: number | null;
+  /** วันลาของผู้ให้บริการ (แท็บ "วันลา") */
+  leaves: LeaveRow[];
+  openByStream: Record<string, number>;
+  /** "YYYY-MM" ที่ส่งรายงาน KPI และล็อกแล้ว */
+  lockedMonths: string[];
+  /** เวลาทำการ+วันหยุด+วันลา ที่ server ใช้ — ฟอร์มวันลาคิดตัวอย่างผลด้วยชุดเดียวกัน */
+  businessHoursDto: BusinessHoursDto;
 }) {
   const [tab, setTab] = useUrlTab(TABS, "sla");
   const [editId, setEditId] = useState<number | null>(initialEditId && streams.some((s) => s.id === initialEditId) ? initialEditId : null);
   const labels: [typeof TABS[number], string][] = [
-    ["sla", "SLA & เวลาทำการ"], ["streams", `ประเภทคำร้อง · ${streams.length}`], ["holidays", `วันหยุด · ${holidays.length}`], ["general", "ทั่วไป"],
+    ["sla", "SLA & เวลาทำการ"], ["streams", `ประเภทคำร้อง · ${streams.length}`], ["holidays", `วันหยุด · ${holidays.length}`], ["leaves", `วันลา · ${leaves.length}`], ["general", "ทั่วไป"],
   ];
   const pane = (k: typeof TABS[number]) => ({ hidden: tab !== k, style: { display: tab === k ? "contents" : undefined } as React.CSSProperties });
 
@@ -91,6 +100,9 @@ export function ServiceDeskView({ streams, central, assignees, hours, holidays, 
       </div>
       <div {...pane("holidays")}>
         <HolidaysTab holidays={holidays} workdays={hours.workdays} thisYear={thisYear} todayIso={todayIso} />
+      </div>
+      <div {...pane("leaves")}>
+        <LeavesTab leaves={leaves} streams={streams.map((s) => ({ id: s.id, code: s.code, name: s.name, active: s.active }))} openByStream={openByStream} lockedMonths={lockedMonths} businessHoursDto={businessHoursDto} todayIso={todayIso} />
       </div>
       <div {...pane("general")}>
         <GeneralTab config={config} />

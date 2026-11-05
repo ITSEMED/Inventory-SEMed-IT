@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
-import { businessMinutesBetween } from "@/lib/business-hours";
+import { businessMinutesBetween, withStreamLeave } from "@/lib/business-hours";
 import { computeRequestPausedMinutes } from "@/lib/work-pause";
 import { getRequestStreams, slaMinutesFor } from "@/lib/stream-config";
 import { isProgrammerStream } from "@/lib/programmer-workflow";
@@ -46,7 +46,9 @@ export async function loadPresentRequests(year: number): Promise<PresentRequest[
   return rows.map((r): PresentRequest => {
     const programmer = isProgrammerStream(r.stream.code);
     const end = programmer ? r.testingAt ?? r.closedAt : r.convertedTicket?.createdAt ?? r.closedAt;
-    const paused = end ? computeRequestPausedMinutes(r.pauses, { hardStop: end, cfg: bh.config }) : 0;
+    // วันลาของผู้ให้บริการของช่องนี้ — ตัวเดียวกับ KPI (resMin เทียบกับ resSla ในโหมดนำเสนอ)
+    const sbh = withStreamLeave(bh.config, r.stream.code);
+    const paused = end ? computeRequestPausedMinutes(r.pauses, { hardStop: end, cfg: sbh }) : 0;
     const sla = slaOf.get(r.stream.code);
     return {
       no: r.requestNo,
@@ -61,8 +63,8 @@ export async function loadPresentRequests(year: number): Promise<PresentRequest[
       priorityLabel: IMPACT_META[r.priority].label,
       status: r.status,
       statusLabel: STATUS_META[r.status]?.label ?? r.status,
-      ackMin: r.respondedAt ? round1(businessMinutesBetween(r.createdAt, r.respondedAt, bh.config)) : null,
-      resMin: end ? round1(Math.max(0, businessMinutesBetween(r.createdAt, end, bh.config) - paused)) : null,
+      ackMin: r.respondedAt ? round1(businessMinutesBetween(r.createdAt, r.respondedAt, sbh)) : null,
+      resMin: end ? round1(Math.max(0, businessMinutesBetween(r.createdAt, end, sbh) - paused)) : null,
       ackSla: sla ? slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes) : cfg.slaDefaultMinutes,
       resSla: sla ? slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes) : cfg.slaDefaultMinutes,
       // ปิดข้ามปีไม่นับเป็น "ปิดในเดือน" ของปีนี้ แต่ยังนับว่าไม่ค้าง (เดือน 13 = หลังสิ้นปี)

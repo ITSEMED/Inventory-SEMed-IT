@@ -1,0 +1,6 @@
+/* ประกาศวันลาของผู้ให้บริการบนหน้าสาธารณะ (/service, /report-issue) — ใช้ token --warm กลางของแอป */
+.lvn-wrap { display: grid; gap: 10px; margin: 0 0 16px; }
+.lvn { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; border: 1px solid hsl(var(--warm) / 0.45); background: hsl(var(--warm) / 0.08); font-size: 14.5px; line-height: 1.6; color: hsl(var(--foreground)); }
+.lvn svg { width: 20px; height: 20px; flex: none; color: hsl(var(--warm)); margin-top: 2px; }
+.lvn b { font-weight: 600; }
+.lvn small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }

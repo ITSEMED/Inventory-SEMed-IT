@@ -85,3 +85,26 @@
 .nxsdc-hol.ed { grid-template-columns: 190px minmax(0, 1fr) auto; align-items: start; padding: 10px 0; }
 .nxsdc-hol.ed .nxdm-err { grid-column: 1 / -1; }
 @container nxr (max-width: 560px) { .nxsdc-hol.ed { grid-template-columns: minmax(0, 1fr); } }
+/* แท็บวันลา (แบบ A — docs/mockups/settings-service-leave.html, ผู้ใช้เลือก 2569-11-05) */
+.nxsdc-lv { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxsdc-lv:first-child { border-top: 0; }
+.nxsdc-lv.past { opacity: .55; }
+.nxsdc-lv.ed { background: rgb(var(--nx-w) / 0.04); }
+.nxsdc-lv time { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--nx-soft); }
+.nxsdc-lv time small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsdc-lv > div { display: grid; gap: 3px; min-width: 0; }
+.nxsdc-lv > .nxdm-acts { display: flex; gap: 8px; }
+.nxsdc-lv b { font-weight: 500; font-size: 14.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
+.nxsdc-lv small.by { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxsdc-lvadd { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 16px; align-items: end; padding: 16px 0; border-top: 1px solid var(--nx-line); }
+.nxsdc-lvadd .wide { grid-column: 1 / -1; }
+.nxsdc-lvadd .chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--nx-soft); grid-column: 1 / -1; }
+.nxsdc-lvadd .chk input { width: 18px; height: 18px; }
+.nxsdc-lvfx { grid-column: 1 / -1; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgb(var(--nx-w) / 0.04); font-size: 14px; line-height: 1.6; color: var(--nx-soft); }
+.nxsdc-lvfx b { font-weight: 500; color: var(--nx-text); }
+.nxsdc-lvadd .go { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@container nxr (max-width: 900px) { .nxsdc-lvadd { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container nxr (max-width: 560px) {
+  .nxsdc-lv { grid-template-columns: minmax(0, 1fr) auto; } .nxsdc-lv time { grid-column: 1 / -1; } .nxsdc-lv time small { display: inline; margin-left: 8px; }
+  .nxsdc-lvadd { grid-template-columns: minmax(0, 1fr); }
+}

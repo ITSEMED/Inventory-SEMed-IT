@@ -115,7 +115,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       </td>
 
       <td className="c-sla">
-        <SlaBar startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={closed} stopped={stopped} label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />
+        <SlaBar streamCode={r.streamCode} startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={closed} stopped={stopped} label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />
       </td>
 
       <td className="c-act" onClick={stop}>

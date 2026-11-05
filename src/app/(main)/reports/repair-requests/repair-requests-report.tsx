@@ -15,7 +15,7 @@ import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests
 import { Tag } from "@/components/settings/nx-data-parts";
 import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
 import type { RepairOutcome } from "@prisma/client";
-import { businessMinutesBetween, minutesPerDay, type BusinessHoursConfig } from "@/lib/business-hours";
+import { businessMinutesBetween, minutesPerDay, type BusinessHoursConfig, withStreamLeave } from "@/lib/business-hours";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { computeTicketSla, slaPercent, type TicketInput } from "@/lib/kpi/compute";
 import type { PreparedBy } from "@/lib/export/report-specs";
@@ -196,7 +196,8 @@ export function RepairRequestsReport({
     for (const r of filtered) {
       const finishedIso = r.handedOffAt ?? r.closedAt;
       if (!finishedIso) continue;
-      const mins = businessMinutesBetween(new Date(r.createdAt), new Date(finishedIso), businessHoursConfig);
+      // หน้านี้เป็นของช่อง IT อย่างเดียว — วันลาของ IT ไม่นับเป็นเวลาที่ใช้ (ตัวเดียวกับ KPI M2)
+      const mins = businessMinutesBetween(new Date(r.createdAt), new Date(finishedIso), withStreamLeave(businessHoursConfig, "it_support"));
       if (mins >= 0) durs.push(mins);
     }
     if (durs.length === 0) return { avgMinutes: null as number | null, count: 0 };

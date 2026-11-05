@@ -1540,3 +1540,22 @@ test("จำนวนคอลัมน์: ทุก record.cells.length ต้
     assert.equal(rec.cells.length, source.recordColumns?.length, `record ${rec.id} มี cells ไม่ตรงกับ recordColumns ของ ${source.key}`);
   }
 });
+
+// ── วันลาของผู้ให้บริการ (เพิ่ม 2569-11-05) ─────────────────────────────────
+// อังคาร 8 ก.ย. 2569 IT ลาทั้งวัน · SLA ปานกลาง 120 นาที (08:00–17:00 ไม่มีพัก)
+test("M2 วันลา: ใบที่แจ้งวันลาเลื่อนเส้นตายไปวันทำงานถัดไป ยังนับในฐาน และมีป้ายในรายการ", () => {
+  const bh = makeBusinessHours({ leaveDays: [{ streamCode: "it_support", date: "2026-09-08", part: "full" }] });
+  const tickets = [
+    // แจ้งอังคาร 10:00 (วันลา) ปิดพุธ 09:30 → เส้นตายพุธ 10:00 = ทัน (ถ้าไม่มีวันลาจะเกินตั้งแต่อังคาร 12:00)
+    { id: 1, requestNo: "RQ-1", createdAt: th(2026, 9, 8, 10, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 9, 9, 30) },
+    // ช่อง HIS แจ้งเวลาเดียวกัน ปิดเวลาเดียวกัน → วันลาของ IT ไม่มีผล = เกิน
+    { id: 2, requestNo: "HIS-1", createdAt: th(2026, 9, 8, 10, 0), priority: "medium", streamCode: "his", closedAt: th(2026, 9, 9, 9, 30) },
+  ];
+  const sla = { slaMinutes: { high: 60, medium: 120, low: 240 } };
+  const it = AUTO_CALCULATORS.ticket_sla_closed(autoInput({ ...sla, businessHours: bh, tickets, streamCodes: ["it_support"], withRecords: true }));
+  assert.deepEqual(it.inputs, { ontime: 1, total: 1 });
+  assert.match(it.records?.[0]?.outcomeLabel ?? "", /เลื่อนเพราะวันลา/);
+  const his = AUTO_CALCULATORS.ticket_sla_closed(autoInput({ ...sla, businessHours: bh, tickets, streamCodes: ["his"], withRecords: true }));
+  assert.deepEqual(his.inputs, { ontime: 0, total: 1 });
+  assert.doesNotMatch(his.records?.[0]?.outcomeLabel ?? "", /วันลา/);
+});

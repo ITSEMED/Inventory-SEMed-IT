@@ -4,6 +4,8 @@ import { getAppSettings } from "@/lib/app-settings-read";
 import {
   type BusinessHoursConfig,
   DEFAULT_BUSINESS_HOURS,
+  DESIGN_LEAVE_KEY,
+  expandServiceLeaves,
   makeBusinessHours,
   parseHhMm,
   thDateKey,
@@ -57,7 +59,7 @@ export type BusinessHoursState = {
 
 export async function loadBusinessHours(years?: number[]): Promise<BusinessHoursState> {
   const wanted = years?.length ? years : [new Date().getFullYear()];
-  const [settings, holidays] = await Promise.all([
+  const [settings, holidays, leaves] = await Promise.all([
     getAppSettings([
       BUSINESS_HOURS_KEYS.workdays,
       BUSINESS_HOURS_KEYS.start,
@@ -66,6 +68,9 @@ export async function loadBusinessHours(years?: number[]): Promise<BusinessHours
       BUSINESS_HOURS_KEYS.breakEnd,
     ]),
     prisma.orgHoliday.findMany({ orderBy: { date: "asc" } }),
+    // วันลาของผู้ให้บริการต่อช่อง — ใส่ใน config เป็น streamLeaves เท่านั้น ผู้เรียกต้องเลือกช่องเอง
+    // ด้วย withStreamLeave(cfg, streamCode) จึงไม่กระทบจุดที่คิดเวลาทำการแบบรวมทั้งองค์กร
+    prisma.serviceLeave.findMany({ select: { startDate: true, endDate: true, part: true, target: true, createdAt: true, stream: { select: { code: true } } } }),
   ]);
 
   const keys = holidays.map((h) => thDateKey(h.date));
@@ -77,6 +82,14 @@ export async function loadBusinessHours(years?: number[]): Promise<BusinessHours
     breakStartMinute: parseHhMm(settings[BUSINESS_HOURS_KEYS.breakStart]),
     breakEndMinute: parseHhMm(settings[BUSINESS_HOURS_KEYS.breakEnd]),
     holidays: keys,
+    leaveDays: expandServiceLeaves(leaves.map((l) => ({
+      // งานกราฟิกไม่ใช่ RequestStream — ใช้รหัสแทน DESIGN_LEAVE_KEY
+      streamCode: l.target === "design" ? DESIGN_LEAVE_KEY : l.stream?.code ?? "",
+      recordedAt: l.createdAt.toISOString(),
+      startDate: thDateKey(l.startDate),
+      endDate: thDateKey(l.endDate),
+      part: l.part === "am" || l.part === "pm" ? l.part : "full",
+    }))),
   });
 
   const yearsWithHolidays = new Set(keys.map((k) => Number(k.slice(0, 4))));

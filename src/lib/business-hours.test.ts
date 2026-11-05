@@ -12,6 +12,9 @@ import {
   nextBusinessStart,
   parseHhMm,
   thDateKey,
+  expandServiceLeaves,
+  toBusinessHoursDto,
+  withStreamLeave,
 } from "./business-hours";
 
 /**
@@ -233,4 +236,74 @@ test("ตั้งช่วงพักนอกเวลาทำการ (เ
 test("ตั้งช่วงพักผิด (เริ่ม >= จบ) → เพิกเฉย ไม่ throw", () => {
   const bad = makeBusinessHours({ breakStartMinute: 13 * 60, breakEndMinute: 12 * 60 });
   assert.equal(businessMinutesBetween(th(2026, 9, 7, 9, 0), th(2026, 9, 7, 14, 0), bad), 300);
+});
+
+// ── วันลาของผู้ให้บริการ (ต่อช่องรับงาน) ─────────────────────────────────────
+// ค่าจริงของ SEMed: 09:00–17:00 พัก 12:00–13:00 = 420 นาที/วัน · ช่อง 1 = IT, ช่อง 2 = ช่องอื่น
+const realHours = { startMinute: 9 * 60, endMinute: 17 * 60, breakStartMinute: 12 * 60, breakEndMinute: 13 * 60 };
+const leaveCfg = (part: "full" | "am" | "pm", date = "2026-09-08") =>
+  makeBusinessHours({ ...realHours, leaveDays: [{ streamCode: "it_support", date, part }] });
+
+test("วันลา: config กลางไม่เปลี่ยน — ต้องเลือกช่องด้วย withStreamLeave", () => {
+  const cfg = leaveCfg("full");
+  // อังคาร 8 ก.ย. ลาทั้งวัน แต่ config กลาง (ช่องอื่น) ยังนับเต็มวัน
+  assert.equal(businessMinutesBetween(th(2026, 9, 8, 9), th(2026, 9, 8, 17), cfg), 420);
+  assert.equal(withStreamLeave(cfg, "his"), cfg);
+  assert.equal(withStreamLeave(cfg, null), cfg);
+  assert.equal(businessMinutesBetween(th(2026, 9, 8, 9), th(2026, 9, 8, 17), withStreamLeave(cfg, "it_support")), 0);
+});
+
+test("วันลาเต็มวัน: คำร้องที่แจ้งวันลาเริ่มนับวันทำงานถัดไป", () => {
+  const it = withStreamLeave(leaveCfg("full"), "it_support");
+  assert.equal(nextBusinessStart(th(2026, 9, 8, 10), it).getTime(), th(2026, 9, 9, 9).getTime());
+  // แจ้งจันทร์ 16:00 SLA 120 นาที → จันทร์ 60 นาที + อังคารลา + พุธ 09:00–10:00
+  assert.equal(addBusinessMinutes(th(2026, 9, 7, 16), 120, it).getTime(), th(2026, 9, 9, 10).getTime());
+  // จำผลไว้ต่อ config กลาง — เรียกซ้ำในลูปได้ตัวเดิม
+  const base = leaveCfg("full");
+  assert.equal(withStreamLeave(base, "it_support"), withStreamLeave(base, "it_support"));
+});
+
+test("ลาครึ่งเช้า: นาฬิกาเริ่มเดินหลังพักเที่ยง", () => {
+  const it = withStreamLeave(leaveCfg("am"), "it_support");
+  assert.equal(nextBusinessStart(th(2026, 9, 8, 9, 30), it).getTime(), th(2026, 9, 8, 13).getTime());
+  assert.equal(businessMinutesBetween(th(2026, 9, 8, 9), th(2026, 9, 8, 17), it), 240);
+  assert.equal(addBusinessMinutes(th(2026, 9, 8, 8), 60, it).getTime(), th(2026, 9, 8, 14).getTime());
+});
+
+test("ลาครึ่งบ่าย: นาฬิกาหยุดตั้งแต่พักเที่ยงถึงเช้าวันถัดไป", () => {
+  const it = withStreamLeave(leaveCfg("pm"), "it_support");
+  assert.equal(businessMinutesBetween(th(2026, 9, 8, 9), th(2026, 9, 8, 17), it), 180);
+  assert.equal(nextBusinessStart(th(2026, 9, 8, 14), it).getTime(), th(2026, 9, 9, 9).getTime());
+  // 11:00 + 120 นาที → 11:00–12:00 (60) แล้วต่อพุธ 09:00–10:00
+  assert.equal(addBusinessMinutes(th(2026, 9, 8, 11), 120, it).getTime(), th(2026, 9, 9, 10).getTime());
+});
+
+test("ลาครึ่งวันโดยไม่มีช่วงพัก: แบ่งที่กึ่งกลางเวลาทำการ", () => {
+  const cfg = makeBusinessHours({ leaveDays: [{ streamCode: "it_support", date: "2026-09-08", part: "am" }] }); // 08:00–17:00
+  assert.equal(nextBusinessStart(th(2026, 9, 8, 8), withStreamLeave(cfg, "it_support")).getTime(), th(2026, 9, 8, 12, 30).getTime());
+});
+
+test("ลาครึ่งเช้า + ครึ่งบ่ายวันเดียวกัน = ลาทั้งวัน", () => {
+  const cfg = makeBusinessHours({ ...realHours, leaveDays: [
+    { streamCode: "it_support", date: "2026-09-08", part: "am" }, { streamCode: "it_support", date: "2026-09-08", part: "pm" },
+  ] });
+  assert.equal(businessMinutesBetween(th(2026, 9, 8, 9), th(2026, 9, 8, 17), withStreamLeave(cfg, "it_support")), 0);
+});
+
+test("expandServiceLeaves: แตกช่วงเป็นรายวัน และช่วงหลายวันถือเป็นเต็มวันเสมอ", () => {
+  assert.deepEqual(expandServiceLeaves([{ streamCode: "it_support", startDate: "2026-11-12", endDate: "2026-11-13", part: "am" }]), [
+    { streamCode: "it_support", date: "2026-11-12", part: "full" }, { streamCode: "it_support", date: "2026-11-13", part: "full" },
+  ]);
+  assert.deepEqual(expandServiceLeaves([{ streamCode: "it_support", startDate: "2026-11-12", endDate: "2026-11-12", part: "pm" }]), [
+    { streamCode: "it_support", date: "2026-11-12", part: "pm" },
+  ]);
+  assert.deepEqual(expandServiceLeaves([{ streamCode: "it_support", startDate: "2026-11-13", endDate: "2026-11-12", part: "full" }]), []);
+});
+
+test("DTO ส่งวันลาข้าม server→client ได้ครบ", () => {
+  const cfg = leaveCfg("pm");
+  const dto = toBusinessHoursDto(cfg);
+  assert.deepEqual(dto.leaveDays, [{ streamCode: "it_support", date: "2026-09-08", part: "pm" }]);
+  const back = withStreamLeave(makeBusinessHours({ ...dto }), "it_support");
+  assert.equal(businessMinutesBetween(th(2026, 9, 8, 9), th(2026, 9, 8, 17), back), 180);
 });

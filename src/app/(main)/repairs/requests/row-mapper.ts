@@ -1,6 +1,6 @@
 import type { RepairRequest, RepairStatus } from "@prisma/client";
 import type { TicketConfig } from "@/lib/ticket-config";
-import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessMinutes } from "@/lib/business-hours";
+import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessMinutes, withStreamLeave } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { computeRequestPausedMinutes } from "@/lib/work-pause";
 import { resolveDueDate, respondDueDate } from "@/lib/request-priority";
@@ -56,8 +56,10 @@ export function toRow(
   cfg: Pick<TicketConfig, "slaResolveMinutes" | "slaDefaultMinutes" | "slaRespondMinutes">,
   now: number,
   signed: Record<string, string | null>,
-  businessHours: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
+  globalBusinessHours: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
 ): Row {
+  // วันลาของผู้ให้บริการมีผลเฉพาะช่องของคำร้องนี้ — ต้องเป็นตัวเดียวกับที่ kpi/compute.ts ใช้
+  const businessHours = withStreamLeave(globalBusinessHours, r.stream.code);
   const sla = mergeStreamSla(r.stream, cfg);
   // เวลาที่นาฬิกาหยุดเดิน (รออะไหล่) — เลื่อนเส้นตาย "แก้ไขเสร็จ" ออกไปเท่าที่หยุดจริง
   // ต้องเป็นสูตรเดียวกับที่ KPI M2 ใช้เสมอ (computePausedBusinessMinutes + addBusinessMinutes)
@@ -78,7 +80,8 @@ export function toRow(
   // เป็นเพดานสำหรับใบที่ยังไม่มีใครประเมิน (ซึ่งควรแดงจริง เพราะไม่มีใครแตะ)
   // ผู้แจ้งเห็นวันนี้ที่หน้าติดตามและทุกการแก้มี audit log — การเลื่อนวันจึงไม่ใช่การแอบต่อเวลา
   const committedDue = isProgrammerStream(r.stream.code) && r.committedDueDate
-    ? computeEffectiveDueDate(r.committedDueDate, pausedMinutes, businessHours)
+    // วันลาของโปรแกรมเมอร์ที่กรอกหลังรับเรื่อง เลื่อนวันที่ประเมินไว้ (กติกาเดียวกับวันส่งของงานกราฟิก)
+    ? computeEffectiveDueDate(r.committedDueDate, pausedMinutes, businessHours, r.respondedAt ?? r.createdAt)
     : null;
   const resolveDueMs = (committedDue ?? slaResolveDue).getTime();
   const responseDueMs = respondDueDate(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), r.priorityChangedAt, r.respondedAt, businessHours).getTime();

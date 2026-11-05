@@ -107,7 +107,7 @@ export function RequestCard({ row: r, staff, nameOf, nowMs, busy, onOpen, onStat
           {r.committedDueDate && open ? ` · ประเมินส่ง ${formatDate(r.committedDueDate)}` : ""}
         </span>
         {/* หลอด SLA เฉพาะใบที่นาฬิกายังเดิน */}
-        {open && <SlaBar startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={false} label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />}
+        {open && <SlaBar streamCode={r.streamCode} startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={false} label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />}
       </button>
       <div className="nxr-act">
         <div className="nxr-pillw"><StatusPill row={r} disabled={busy} onStatus={onStatus} /></div>

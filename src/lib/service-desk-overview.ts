@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
-import { addBusinessMinutes, businessMinutesBetween, minutesPerDay } from "@/lib/business-hours";
+import { DESIGN_LEAVE_KEY, addBusinessMinutes, businessMinutesBetween, minutesPerDay, withStreamLeave } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { computePausedBusinessMinutes, computeRequestPausedMinutes } from "@/lib/work-pause";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
@@ -349,7 +349,7 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
         ],
       },
       select: {
-        id: true, requestNo: true, status: true, createdAt: true, requestedDueDate: true,
+        id: true, requestNo: true, status: true, createdAt: true, acceptedAt: true, requestedDueDate: true,
         committedDueDate: true, deliveredAt: true, closedAt: true,
         requesterName: true, title: true,
         department: { select: { name: true } },
@@ -473,8 +473,10 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
       design.unconfirmed++;
       continue; // ยังไม่ยืนยันวันส่ง — ตัดสินเกินกำหนดไม่ได้เลย (เหมือน G1)
     }
-    const pausedMin = computePausedBusinessMinutes(d.pauses, { hardStop: d.deliveredAt ?? new Date(now), cfg: bh.config });
-    const effectiveDue = computeEffectiveDueDate(d.committedDueDate, pausedMin, bh.config).getTime();
+    // วันลาของกราฟิก — ตัวเดียวกับ KPI G1
+    const dbh = withStreamLeave(bh.config, DESIGN_LEAVE_KEY);
+    const pausedMin = computePausedBusinessMinutes(d.pauses, { hardStop: d.deliveredAt ?? new Date(now), cfg: dbh });
+    const effectiveDue = computeEffectiveDueDate(d.committedDueDate, pausedMin, dbh, d.acceptedAt ?? d.createdAt).getTime();
     if (now > effectiveDue) design.overdue++;
   }
   design.byStatus = [...designBucket.entries()]
@@ -519,14 +521,16 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
     if (!finishedAt) continue;
     const sla = mergeStreamSla(c.stream, cfg);
     const programmer = isProgrammerStream(c.stream.code);
+    // วันลาของผู้ให้บริการของช่องนี้ — ตัวเดียวกับกระดาน/KPI
+    const sbh = withStreamLeave(bh.config, c.stream.code);
     let onTime: boolean;
     if (programmer) {
-      const dueRespond = addBusinessMinutes(c.createdAt, slaMinutesFor(sla.respondMinutes, c.priority, sla.defaultMinutes), bh.config).getTime();
+      const dueRespond = addBusinessMinutes(c.createdAt, slaMinutesFor(sla.respondMinutes, c.priority, sla.defaultMinutes), sbh).getTime();
       onTime = c.respondedAt != null && c.respondedAt.getTime() <= dueRespond;
     } else {
-      const pausedMinutes = computeRequestPausedMinutes(c.pauses, { hardStop: finishedAt, cfg: bh.config });
-      const rawDue = addBusinessMinutes(c.createdAt, slaMinutesFor(sla.resolveMinutes, c.priority, sla.defaultMinutes), bh.config);
-      const due = (pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, bh.config) : rawDue).getTime();
+      const pausedMinutes = computeRequestPausedMinutes(c.pauses, { hardStop: finishedAt, cfg: sbh });
+      const rawDue = addBusinessMinutes(c.createdAt, slaMinutesFor(sla.resolveMinutes, c.priority, sla.defaultMinutes), sbh);
+      const due = (pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, sbh) : rawDue).getTime();
       onTime = finishedAt.getTime() <= due;
     }
     if (finishedAt >= trendSince) {
@@ -542,10 +546,10 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
     if (!inNow && !inPrev) continue;
     // เวลาเฉลี่ยนี้คือ "เวลาที่ผ่านไปจริง" ไม่ใช่เทียบ SLA — ตั้งใจไม่หักเวลาหยุดนาฬิกา (คนละเรื่อง
     // จาก overdue/แนวโน้ม % ด้านบน) ดูคอมเมนต์ที่การ์ด "ความเร็วในการทำงาน" บนหน้าประกอบ
-    const resolveMins = businessMinutesBetween(c.createdAt, finishedAt, bh.config);
+    const resolveMins = businessMinutesBetween(c.createdAt, finishedAt, sbh);
     (inNow ? resolveNow : resolvePrev).push(resolveMins);
     if (c.respondedAt) {
-      (inNow ? respondNow : respondPrev).push(businessMinutesBetween(c.createdAt, c.respondedAt, bh.config));
+      (inNow ? respondNow : respondPrev).push(businessMinutesBetween(c.createdAt, c.respondedAt, sbh));
     }
   }
 
@@ -573,7 +577,7 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
     pauses: r.pauses,
   }));
   const reportDesigns: ReportDesignRow[] = designWindowRows.map((d) => ({
-    id: d.id, requestNo: d.requestNo, status: d.status, createdAt: d.createdAt,
+    id: d.id, requestNo: d.requestNo, status: d.status, createdAt: d.createdAt, acceptedAt: d.acceptedAt,
     requestedDueDate: d.requestedDueDate, committedDueDate: d.committedDueDate,
     deliveredAt: d.deliveredAt, closedAt: d.closedAt,
     requesterName: d.requesterName, departmentName: d.department?.name ?? null, title: d.title,

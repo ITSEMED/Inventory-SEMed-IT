@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { useBusinessHours } from "@/components/business-hours-provider";
+import { withStreamLeave } from "@/lib/business-hours";
 import { fmtRelDue, slaProgress } from "./list-logic";
 
 /**
@@ -14,7 +15,9 @@ import { fmtRelDue, slaProgress } from "./list-logic";
  * nowMs ต้องรับเข้ามา ห้ามเรียก Date.now() ในนี้ — ค่านั้นต่างกันระหว่าง server กับ client
  * แล้วจะ hydration mismatch ทันที (requests-inbox เดินนาฬิกาให้ทุก 60 วิอยู่แล้ว)
  */
-export function SlaBar({ startIso, dueIso, nowMs, closed, stopped, label, className }: {
+export function SlaBar({ startIso, dueIso, nowMs, closed, stopped, label, className, streamCode }: {
+  /** รหัสช่องของคำร้อง — นับเวลาคงเหลือโดยข้ามวันลาของผู้ให้บริการช่องนั้น ให้ตรงกับเส้นตายที่ server คิด */
+  streamCode?: string;
   startIso: string;
   dueIso: string;
   nowMs: number;
@@ -31,7 +34,7 @@ export function SlaBar({ startIso, dueIso, nowMs, closed, stopped, label, classN
   className?: string;
 }) {
   // เวลาทำการมาจาก provider ที่ครอบหน้าอยู่ — ต้องเป็นค่าชุดเดียวกับที่ server ใช้คิดเส้นตาย
-  const bh = useBusinessHours();
+  const bh = withStreamLeave(useBusinessHours(), streamCode);
   const halted = !closed && !!stopped;
   const due = fmtRelDue(dueIso, nowMs, closed, bh);
   // แถบหยุดนิ่งแบบจาง: ค่าที่คำนวณต่อจากตอนนี้ไม่มีความหมายเมื่อนาฬิกาหยุดแล้ว

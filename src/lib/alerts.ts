@@ -22,7 +22,7 @@ import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
-import { addBusinessMinutes } from "@/lib/business-hours";
+import { addBusinessMinutes, withStreamLeave } from "@/lib/business-hours";
 import { buildNasAlerts } from "@/lib/nas/nas-alerts";
 import { loadIpScanNewUnknownAlerts } from "@/lib/ip-scanner/alert";
 import { loadSignageOfflineAlerts } from "@/lib/signage/signage-alerts-load";
@@ -694,7 +694,7 @@ export async function getAlerts(): Promise<Alerts> {
   const ackOverdue: AlertItem[] = unacknowledgedRows
     .map((r) => {
       const sla = mergeStreamSla(r.stream, ackCfg);
-      const dueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), ackBh.config).getTime();
+      const dueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), withStreamLeave(ackBh.config, r.stream.code)).getTime();
       return { r, dueMs };
     })
     .filter((x) => now.getTime() > x.dueMs)

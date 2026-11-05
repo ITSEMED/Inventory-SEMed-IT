@@ -1,4 +1,4 @@
-import { addBusinessMinutes, type BusinessHoursConfig } from "@/lib/business-hours";
+import { addBusinessMinutes, type BusinessHoursConfig, withStreamLeave } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { computeRequestPausedMinutes } from "@/lib/work-pause";
 import { isProgrammerStream } from "@/lib/programmer-workflow";
@@ -29,14 +29,16 @@ export function isRequestOverdue(
   ctx: { cfg: Pick<TicketConfig, "slaResolveMinutes" | "slaDefaultMinutes" | "slaRespondMinutes">; bh: BusinessHoursConfig; now: number },
 ): boolean {
   const sla = mergeStreamSla(r.stream, ctx.cfg);
+  // วันลาของผู้ให้บริการของช่องนี้ — ตัวเดียวกับกระดาน/KPI
+  const bh = withStreamLeave(ctx.bh, r.stream.code);
   if (isProgrammerStream(r.stream.code)) {
-    const due = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), ctx.bh).getTime();
+    const due = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), bh).getTime();
     if (r.respondedAt) return r.respondedAt.getTime() > due;
     return ctx.now > due;
   }
-  const pausedMinutes = computeRequestPausedMinutes(r.pauses, { hardStop: r.finishedAt ?? new Date(ctx.now), cfg: ctx.bh });
-  const rawDue = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), ctx.bh);
-  const due = (pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, ctx.bh) : rawDue).getTime();
+  const pausedMinutes = computeRequestPausedMinutes(r.pauses, { hardStop: r.finishedAt ?? new Date(ctx.now), cfg: bh });
+  const rawDue = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), bh);
+  const due = (pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, bh) : rawDue).getTime();
   if (r.finishedAt) return r.finishedAt.getTime() > due;
   return ctx.now > due;
 }

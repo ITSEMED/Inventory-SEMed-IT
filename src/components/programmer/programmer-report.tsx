@@ -7,7 +7,7 @@ import { Tag } from "@/components/settings/nx-data-parts";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
-import { businessMinutesBetween, minutesPerDay } from "@/lib/business-hours";
+import { businessMinutesBetween, minutesPerDay, withStreamLeave } from "@/lib/business-hours";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { CHART_TONE, seriesSlots, slotOf } from "@/lib/chart-colors";
 import { resolveRange, trailingMonthKeysTh, trailingMonthsRangeTh } from "@/lib/report-range";
@@ -112,8 +112,10 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
   const finishedRows = tickets.filter((t) => t.closedAt);
   const respondedRows = tickets.filter((t) => t.respondedAt);
   const avg = (list: number[]) => (list.length > 0 ? list.reduce((s, x) => s + x, 0) / list.length : null);
-  const avgRespond = avg(respondedRows.map((t) => businessMinutesBetween(t.createdAt, t.respondedAt as Date, bh.config)));
-  const avgResolve = avg(finishedRows.map((t) => businessMinutesBetween(t.createdAt, t.closedAt as Date, bh.config)));
+  // วันลาของผู้ให้บริการของช่องนี้ไม่นับเป็นเวลาที่ใช้ — ตัวเดียวกับเส้นตายบนกระดาน
+  const sbh = withStreamLeave(bh.config, streamCode);
+  const avgRespond = avg(respondedRows.map((t) => businessMinutesBetween(t.createdAt, t.respondedAt as Date, sbh)));
+  const avgResolve = avg(finishedRows.map((t) => businessMinutesBetween(t.createdAt, t.closedAt as Date, sbh)));
 
   const perDept = new Map<string, number>();
   for (const t of tickets) perDept.set(t.departmentName ?? "ไม่ระบุแผนก", (perDept.get(t.departmentName ?? "ไม่ระบุแผนก") ?? 0) + 1);

@@ -50,7 +50,7 @@ export async function ProgrammerRequestHistory({ streamCode, title, backHref, ba
   const sla = mergeStreamSla(stream, cfg);
 
   const rows = requests.map((r) => toHistoryRow(r, {
-    priorityLabels: cfg.priorityLabels, businessHours: bh.config,
+    priorityLabels: cfg.priorityLabels, businessHours: bh.config, streamCode,
     respondSlaMinutes: slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes),
   }));
 

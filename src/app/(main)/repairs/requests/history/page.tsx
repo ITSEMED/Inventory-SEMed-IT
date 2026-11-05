@@ -33,7 +33,7 @@ export default async function RepairRequestsHistoryPage() {
       take: MAX_ROWS,
     }),
   ]);
-  const rows = requests.map((r) => toHistoryRow(r, { priorityLabels: cfg.priorityLabels, businessHours: bh.config }));
+  const rows = requests.map((r) => toHistoryRow(r, { priorityLabels: cfg.priorityLabels, businessHours: bh.config, streamCode: "it_support" }));
   const now = new Date();
 
   return (

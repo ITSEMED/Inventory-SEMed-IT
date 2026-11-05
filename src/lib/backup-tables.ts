@@ -31,6 +31,7 @@ export const BACKUP_TABLES = [
   { key: "vendorContacts", model: "VendorContact" },
   { key: "contracts", model: "Contract" },
   { key: "requestStreams", model: "RequestStream" },
+  { key: "serviceLeaves", model: "ServiceLeave" },
   { key: "kpiMetrics", model: "KpiMetric" },
   { key: "kpiMetricInputs", model: "KpiMetricInput" },
   { key: "kpiEntries", model: "KpiEntry" },

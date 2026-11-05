@@ -2345,8 +2345,39 @@ model RequestStream {
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
   requests RepairRequest[]
+  leaves   ServiceLeave[]
 
   @@map("request_streams")
+}
+
+/// วันที่ผู้ให้บริการของช่องรับงานไม่อยู่ (ลา/อบรม) และไม่มีใครรับงานแทนได้ — เพิ่ม 2569-11-05
+/// นาฬิกา SLA ของคำร้องในช่องนั้นหยุดเดินในวันนี้ (เส้นตายเลื่อน ไม่ตัดออกจาก KPI) ผ่าน
+/// withStreamLeave() ใน business-hours.ts · ช่องอื่นไม่ได้รับผล · ลบแบบจริง (audit log เก็บประวัติ)
+/// part ใช้ได้เฉพาะรายการวันเดียว (startDate = endDate) — ช่วงหลายวันเป็น "full" เสมอ
+model ServiceLeave {
+  id             Int           @id @default(autoincrement())
+  /// null = วันลาของงานกราฟิก (target = "design" — งานกราฟิกไม่ใช่ RequestStream แต่มีคนทำคนเดียวเหมือนกัน)
+  streamId       Int?          @map("stream_id")
+  /// "stream" (ช่องรับงานคำร้อง ตาม streamId) | "design" (งานกราฟิก G1)
+  target         String        @default("stream") @db.VarChar(10)
+  startDate      DateTime      @map("start_date") @db.Date
+  endDate        DateTime      @map("end_date") @db.Date
+  /// "full" | "am" (ครึ่งเช้า) | "pm" (ครึ่งบ่าย)
+  part           String        @default("full") @db.VarChar(8)
+  /// vacation | sick | personal | training | other
+  reason         String        @db.VarChar(20)
+  note           String?       @db.VarChar(200)
+  /// แสดงประกาศบนหน้าแจ้งปัญหา/หน้าบริการระหว่างวันที่ลา
+  announce       Boolean       @default(true)
+  createdByEmail String?       @map("created_by_email") @db.VarChar(120)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  stream RequestStream? @relation(fields: [streamId], references: [id], onDelete: Cascade)
+
+  @@index([streamId, startDate])
+  @@index([target, startDate])
+  @@map("service_leaves")
 }
 
 model RepairRequest {

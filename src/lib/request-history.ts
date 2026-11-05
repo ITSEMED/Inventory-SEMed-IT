@@ -1,4 +1,4 @@
-import { businessMinutesBetween, addBusinessMinutes, type BusinessHoursConfig } from "@/lib/business-hours";
+import { businessMinutesBetween, addBusinessMinutes, type BusinessHoursConfig, withStreamLeave } from "@/lib/business-hours";
 import { isDeclinedRequest } from "@/lib/request-declined";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
@@ -51,10 +51,14 @@ type SourceRequest = {
 
 export function toHistoryRow(
   r: SourceRequest,
-  opts: { priorityLabels: Record<string, string>; businessHours: BusinessHoursConfig; /** นาที SLA ตอบรับของใบนี้ — ไม่ส่ง = ไม่ตัดสินทัน/ไม่ทัน */ respondSlaMinutes?: number },
+  opts: {
+    priorityLabels: Record<string, string>; businessHours: BusinessHoursConfig; /** นาที SLA ตอบรับของใบนี้ — ไม่ส่ง = ไม่ตัดสินทัน/ไม่ทัน */ respondSlaMinutes?: number;
+    /** รหัสช่องของคำร้อง — ใช้เลือกวันลาของผู้ให้บริการ (withStreamLeave) · ไม่ส่ง = ไม่หักวันลา */ streamCode?: string;
+  },
 ): RequestHistoryRow {
   const closed = r.closedAt ? thaiDayParts(r.closedAt) : null;
-  const respondDue = opts.respondSlaMinutes != null ? addBusinessMinutes(r.createdAt, opts.respondSlaMinutes, opts.businessHours) : null;
+  const bh = withStreamLeave(opts.businessHours, opts.streamCode);
+  const respondDue = opts.respondSlaMinutes != null ? addBusinessMinutes(r.createdAt, opts.respondSlaMinutes, bh) : null;
   return {
     id: r.id,
     requestNo: r.requestNo,
@@ -68,8 +72,8 @@ export function toHistoryRow(
     closedAt: r.closedAt?.toISOString() ?? null,
     closedDay: closed?.day ?? null,
     closedYm: closed?.ym ?? null,
-    resolveMinutes: r.closedAt ? businessMinutesBetween(r.createdAt, r.closedAt, opts.businessHours) : null,
-    respondMinutes: r.respondedAt ? businessMinutesBetween(r.createdAt, r.respondedAt, opts.businessHours) : null,
+    resolveMinutes: r.closedAt ? businessMinutesBetween(r.createdAt, r.closedAt, bh) : null,
+    respondMinutes: r.respondedAt ? businessMinutesBetween(r.createdAt, r.respondedAt, bh) : null,
     respondOnTime: r.respondedAt && respondDue ? r.respondedAt.getTime() <= respondDue.getTime() : null,
     ticketNo: r.convertedTicket?.ticketNo ?? null,
     rating: r.rating,

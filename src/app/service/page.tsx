@@ -5,6 +5,8 @@ import { PUBLIC_SERVICES, SERVICE_GROUPS } from "@/lib/public-services";
 import { applyServiceHubOverride } from "@/lib/public-service-overrides";
 import { getServiceHubOverrides } from "@/lib/public-service-overrides-server";
 import { loadBusinessHours } from "@/lib/business-hours-server";
+import { loadLeaveNotices } from "@/lib/service-leave-server";
+import { LeaveNoticeBanner } from "@/components/service/leave-notice";
 import { serviceHubHours } from "@/lib/service-hub-hours.pure";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { CombinedTrackLookup } from "./combined-track-lookup";
@@ -36,6 +38,8 @@ const HOURS_TONE = { open: "ok", break: "warn", closed: "" } as const;
 export default async function ServicePortalPage() {
   const [overrides, hoursState] = await Promise.all([getServiceHubOverrides(), loadBusinessHours()]);
   const hours = serviceHubHours(new Date(), hoursState.config);
+  // วันลาของผู้ให้บริการที่ติ๊กประกาศไว้ (แท็บวันลาของ /settings/service-desk) — ทุกช่องที่ลาวันนี้
+  const notices = await loadLeaveNotices(hoursState.config);
 
   return (
     <div className={nxFontVars}>
@@ -53,6 +57,7 @@ export default async function ServicePortalPage() {
                   <h1>วันนี้ให้ฝ่าย IT ช่วยเรื่องอะไร</h1>
                   <p>เลือกเรื่อง กรอกแบบฟอร์ม แล้วรับรหัสติดตาม ไม่ต้องเข้าสู่ระบบ</p>
                 </header>
+                <LeaveNoticeBanner notices={notices} label={(n) => (n.streamCode === "it_support" ? "เจ้าหน้าที่ IT" : `ผู้ดูแล${n.streamName}`)} />
                 <CombinedTrackLookup />
                 {hours && (
                   <section className="nxhb-hours nx-rv" style={rv(3)} aria-label="เวลาทำการของฝ่าย IT">

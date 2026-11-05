@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_BUSINESS_HOURS } from "@/lib/business-hours";
+import { DEFAULT_BUSINESS_HOURS, DESIGN_LEAVE_KEY, makeBusinessHours, withStreamLeave } from "@/lib/business-hours";
 import { computeEffectiveDueDate, computePausedBusinessMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS } from "./pause";
 
 const d = (s: string) => new Date(s); // เขียนเป็น ISO UTC ตรงๆ แล้วแปลงเป็นเวลาไทยเองด้วย +7 ในสตริง
@@ -59,4 +59,28 @@ test("computePausedBusinessMinutes: หลายช่วง แต่ละช�
 
 test("DEFAULT_PAUSE_CAP_BUSINESS_DAYS เป็นค่าที่ตกลงกันไว้ (10 วันทำการ)", () => {
   assert.equal(DEFAULT_PAUSE_CAP_BUSINESS_DAYS, 10);
+});
+
+// ── วันลาของกราฟิก (เพิ่ม 2569-11-05) ───────────────────────────────────────
+// วันส่ง พฤ. 1 ต.ค. 2569 · ลา พ. 30 ก.ย. ทั้งวัน · รับงาน จ. 28 ก.ย. 10:00 (08:00–17:00 ไม่มีพัก)
+const ACCEPTED = d("2026-09-28T03:00:00.000Z"); // 10:00 ไทย
+const leaveCfg = (recordedAt: string) =>
+  withStreamLeave(makeBusinessHours({ leaveDays: [{ streamCode: DESIGN_LEAVE_KEY, date: "2026-09-30", part: "full", recordedAt }] }), DESIGN_LEAVE_KEY);
+
+test("วันลาที่กรอกหลังรับงาน (ป่วยกะทันหัน) เลื่อนวันส่งออกไป 1 วันทำการ", () => {
+  const cfg = leaveCfg("2026-09-30T01:00:00.000Z");
+  const due = computeEffectiveDueDate(d("2026-10-01T00:00:00.000Z"), 0, cfg, ACCEPTED);
+  // เดิม 17:00 พฤ. 1 ต.ค. → 17:00 ศ. 2 ต.ค.
+  assert.equal(due.toISOString(), "2026-10-02T10:00:00.000Z");
+});
+
+test("วันลาที่กรอกไว้ก่อนรับงาน ถือว่ารู้ล่วงหน้าตอนยืนยันวันส่ง ไม่เลื่อนซ้ำ", () => {
+  const cfg = leaveCfg("2026-09-20T01:00:00.000Z");
+  const due = computeEffectiveDueDate(d("2026-10-01T00:00:00.000Z"), 0, cfg, ACCEPTED);
+  assert.equal(due.toISOString(), "2026-10-01T10:00:00.000Z");
+});
+
+test("ไม่ส่งจุดรับงาน = ไม่เลื่อนเพราะวันลา (ผู้เรียกเดิมได้ผลเหมือนเดิม)", () => {
+  const cfg = leaveCfg("2026-09-30T01:00:00.000Z");
+  assert.equal(computeEffectiveDueDate(d("2026-10-01T00:00:00.000Z"), 0, cfg).toISOString(), "2026-10-01T10:00:00.000Z");
 });
