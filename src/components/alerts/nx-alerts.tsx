@@ -218,7 +218,7 @@ function CatDetail({ cat, todayKey, onAck }: { cat: Cat; todayKey: string; onAck
         <ul className={`nxa-list${all ? " nxa-scroll" : ""}`}>
           {rows.map((it, i) => (
             <li key={`${it.ackKey ?? it.href}-${i}`} className="nxa-row plain">
-              <Link href={it.href}><b>{it.name}</b><span className={`wh${it.days != null && it.days >= 0 && it.days <= 7 ? " hot" : ""}`}>{it.sub}</span></Link>
+              <Link href={it.href}><b>{it.name}</b><span className={`wh${it.days != null && it.days >= 0 && it.days <= 7 ? " hot" : ""}`} title={it.sub}>{it.sub}</span></Link>
               <SnoozeBtn it={it} category={cat.key as AlertCategoryKey} onAck={onAck} />
             </li>
           ))}
@@ -413,7 +413,7 @@ export function NxAlerts({ data, canAck = false, todayKey }: { data: AlertsData;
                             <Link href={item.href}>
                               <span className="ic"><Icon aria-hidden="true" /></span>
                               <span><b>{item.name}</b><small>{shortTitle(cat.title)}</small></span>
-                              <span className="wh">{item.sub}</span>
+                              <span className="wh" title={item.sub}>{item.sub}</span>
                             </Link>
                             <SnoozeBtn it={item} category={cat.key} onAck={onAck} />
                           </li>

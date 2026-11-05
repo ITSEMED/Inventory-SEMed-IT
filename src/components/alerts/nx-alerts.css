@@ -37,7 +37,9 @@
 .nxa-row svg, .nxa-cat svg { width: 16px; height: 16px; }
 .nxa-row b { font-weight: 500; display: block; overflow-wrap: anywhere; }
 .nxa-row small { color: var(--nx-muted); font-size: 13px; }
-.nxa-row .wh { font-family: var(--nx-mono); font-size: 13px; color: var(--c, var(--nx-soft)); text-align: right; }
+/* .wh อยู่ในคอลัมน์ auto — ข้อความยาว (เช่น ข้อความตอบกลับของผู้แจ้งในคำร้อง HIS) ไม่มีเพดานจะกินที่จนชื่อรายการเหลือคำละบรรทัด
+   จึงจำกัดความกว้างและตัดเหลือ 2 บรรทัด ข้อความเต็มอยู่ใน title */
+.nxa-row .wh { font-family: var(--nx-mono); font-size: 13px; color: var(--c, var(--nx-soft)); text-align: right; max-width: 22ch; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .nxa-row.plain .wh { color: var(--nx-soft); }
 .nxa-row.plain .wh.hot { color: var(--nx-crit); }
 .nxa-row.more { grid-template-columns: minmax(0, 1fr); min-height: 0; }
@@ -105,7 +107,7 @@
   .nxa-filter .nx-seg { max-width: 100%; }
   .nxa-filter .nx-seg button { padding-inline: 11px; white-space: nowrap; }
   .nxa-row > a { grid-template-columns: auto minmax(0, 1fr); }
-  .nxa-row > a .wh { grid-column: 2; text-align: left; }
+  .nxa-row > a .wh { grid-column: 2; text-align: left; max-width: none; }
   .nxa-row.plain > a { grid-template-columns: minmax(0, 1fr); }
   .nxa-row.plain > a .wh { grid-column: 1; }
   .nxa-cat { grid-template-columns: auto minmax(0, 1fr) auto; }
