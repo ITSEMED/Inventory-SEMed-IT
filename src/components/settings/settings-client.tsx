@@ -16,7 +16,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { roleLabel } from "@/lib/user-display";
 import { NxFx } from "@/components/nx/nx-fx";
 import { cn, employeeDisplayName } from "@/lib/utils";
-import { PeopleDirectory, personMatches, type Person } from "./people-directory";
+import { PeopleDirectory, personMatches, type Person, type Protection } from "./people-directory";
 import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
 import { PositionTab, type PositionMember, type PositionRow } from "./position-tab";
@@ -34,6 +34,7 @@ type AppUser = {
   ownedAssets: number | null; disbursed: number | null;
   assets: { id: number; tag: string; type: string; model: string; serial: string }[];
   team: string | null; level: string | null;
+  protection: Protection;
 };
 export type EmpCard = {
   id: number; empId: string; name: string; nickname: string | null; code: string | null; email: string | null; phone: string | null;
@@ -41,6 +42,7 @@ export type EmpCard = {
   photoUrl: string | null; isActive: boolean; assetCount: number; issueCount: number;
   hireDate: string | null; resignDate: string | null;
   m365PlanManualOverride: boolean; m365LastSyncAt: string | null;
+  protection: Protection;
   assets: { id: number; tag: string; type: string; model: string; serial: string }[];
 };
 type NamedItem = { id: number; name: string; sub?: string; code?: string; assetCount?: number; employeeCount?: number };
@@ -54,6 +56,7 @@ function userToPerson(u: AppUser): Person {
     email: u.email, phone: u.phone ?? "", permLabel: roleLabel(u.roleNames), isAdmin: u.isSystemAdmin, isActive: u.isActive,
     deviceCount: u.ownedAssets ?? 0, disbursed: u.disbursed, photoUrl: u.photoUrl, assets: u.assets,
     roleIds: u.roleIds, roleNames: u.roleNames, firstName: u.firstName, lastName: u.lastName, team: u.team, level: u.level,
+    protection: u.protection,
   };
 }
 function empToPerson(e: EmpCard): Person {
@@ -68,6 +71,7 @@ function empToPerson(e: EmpCard): Person {
     // (วันเริ่มงาน/พ้นสภาพหายเงียบ ๆ) TypeScript จับไม่ได้เพราะ empCards ส่งมาเป็นตัวแปร ไม่ใช่ object literal
     hireDate: e.hireDate, resignDate: e.resignDate,
     m365PlanManualOverride: e.m365PlanManualOverride, m365LastSyncAt: e.m365LastSyncAt,
+    protection: e.protection,
   };
 }
 

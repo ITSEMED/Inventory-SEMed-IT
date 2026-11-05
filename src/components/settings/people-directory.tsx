@@ -72,7 +72,23 @@ export type Person = {
   /** เฉพาะ kind=employee — ที่มาของค่า m365Plan (sync จาก M365 หรือ IT กรอกเอง) */
   m365PlanManualOverride?: boolean;
   m365LastSyncAt?: string | null;
+  /** บัญชี Super admin (AppUser.isProtected) หรือพนักงานที่ผูกกับบัญชีนั้น — null = ทั่วไป */
+  protection?: Protection;
 };
+
+/** "self" = เจ้าของดูบัญชีตัวเอง (แก้ไขได้ ลบ/ปิดไม่ได้) · "locked" = คนอื่นดู (แตะไม่ได้เลย)
+ *  แค่ซ่อนปุ่ม — ด่านจริงคือ assertNotProtectedUser ฝั่ง server (แบบ B: docs/mockups/settings-super-admin-badge.html) */
+export type Protection = "self" | "locked" | null;
+const SA_LOCK_TIP = "Super admin — แก้ไข ลบ หรือปิดใช้งานได้เฉพาะเจ้าของบัญชี";
+const SA_ACTIVE_TIP = "Super admin ต้องเปิดใช้งานเสมอ";
+const LockIc = () => <Ic d="M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4" w={14} sw={2} />;
+function SaTag() {
+  return (
+    <span className="nxset-tag sa" title={SA_LOCK_TIP}>
+      <Ic d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4" w={13} sw={2} />Super admin
+    </span>
+  );
+}
 
 type HistoryItem = { action: string; item: string; date: string };
 type ProfileTab = "info" | "dev" | "his" | "acc";
@@ -488,6 +504,7 @@ const openOnKey = (onOpen: () => void) => (e: React.KeyboardEvent) => {
 
 /** สวิตช์เปิด/ปิดใช้งาน — มีข้อความกำกับเสมอ · ปิดใช้งานถามยืนยันก่อน (toggleActive ใน PeopleDirectoryInner) */
 function ActiveSwitch({ m, onToggle }: { m: Person; onToggle: () => void }) {
+  if (m.protection) return <span className="nxset-lock" title={SA_ACTIVE_TIP}><LockIc />{m.isActive ? "ใช้งาน" : "ปิดอยู่"}</span>;
   return (
     <button type="button" role="switch" className="nxset-sw" aria-checked={m.isActive} aria-label={`${m.isActive ? "ปิด" : "เปิด"}ใช้งาน ${m.name}`}
       onClick={(e) => { e.stopPropagation(); onToggle(); }}>
@@ -497,22 +514,27 @@ function ActiveSwitch({ m, onToggle }: { m: Person; onToggle: () => void }) {
 }
 
 function ItemActions({ m, onEdit, onRemove }: { m: Person; onEdit: () => void; onRemove: () => void }) {
+  if (m.protection === "locked") return <span className="nxset-lock" title={SA_LOCK_TIP}><LockIc />เฉพาะเจ้าของบัญชี</span>;
   return (
     <div className="nxset-ra">
       <button type="button" className="nxset-ic" aria-label={`แก้ไข ${m.name}`} title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }}>
         <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={16} sw={1.9} />
       </button>
-      <button type="button" className="nxset-ic dng" aria-label={`ลบ ${m.name}`} title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
-        <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={16} sw={1.9} />
-      </button>
+      {/* Super admin ลบไม่ได้แม้เจ้าของเอง (ownerToo ฝั่ง server) */}
+      {!m.protection && (
+        <button type="button" className="nxset-ic dng" aria-label={`ลบ ${m.name}`} title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
+          <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={16} sw={1.9} />
+        </button>
+      )}
     </div>
   );
 }
 
-function ItemTags({ m, kind }: { m: Person; kind: "employee" | "user" }) {
+function ItemTags({ m, kind, withSa }: { m: Person; kind: "employee" | "user"; withSa?: boolean }) {
   const hasDv = m.deviceCount > 0;
   return (
     <div className="nxset-tags">
+      {withSa && m.protection && <SaTag />}
       {/* M365 แสดงทุกสถานะ (รวม "ยังไม่ระบุ") เฉพาะ employee — userToPerson ไม่ได้ส่ง m365Plan มา */}
       {kind === "employee" && <span className={cn("nxset-tag", !hasM365(m.m365Plan) && "dim")} title={`Microsoft 365: ${m365Style(m.m365Plan).label}`}>{m365Style(m.m365Plan).label}</span>}
       {/* ลาออกแล้วแต่ยังถือของ = ของที่ไม่ได้ติ๊กคืนตอนตั้งลาออก (OffboardingDialog) — ขึ้นเป็นป้ายเตือน */}
@@ -534,7 +556,7 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemP
       <div className="ph"><Photo photo={m.photoUrl} name={m.name} fit="contain" sizes="(max-width: 640px) 100vw, 400px" /></div>
       <div className="nxset-pct">
         <ActiveSwitch m={m} onToggle={onToggle} />
-        <span className={cn("nxset-tag", m.isAdmin && "adm")}>{m.permLabel}</span>
+        {m.protection ? <SaTag /> : <span className={cn("nxset-tag", m.isAdmin && "adm")}>{m.permLabel}</span>}
       </div>
       <div className="nxset-pcb">
         <div>
@@ -560,7 +582,7 @@ function PersonRow({ m, kind, onOpen, onEdit, onRemove, onToggle }: PersonItemPr
       <div className="nxset-who">
         <b>{employeeDisplayName(m.name, m.nickname)}</b>
         <small>{m.subtitle || "ไม่ระบุตำแหน่ง"}</small>
-        <ItemTags m={m} kind={kind} />
+        <ItemTags m={m} kind={kind} withSa />
       </div>
       <div className="nxset-ct">
         {m.email || "ไม่มีอีเมล"}
@@ -745,6 +767,13 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
           <h2>{employeeDisplayName(m.name, m.nickname)}{m.isAdmin && <Verified size={19} />}</h2>
           <p>{m.subtitle || "ไม่ระบุตำแหน่ง"}</p>
           <div className="nxpw-st">
+            {m.protection ? (
+              <>
+                <span className="nxpw-gb" title={SA_ACTIVE_TIP}><LockIc />{m.isActive ? "ใช้งาน" : "ปิดอยู่"}</span>
+                <span className="nxpw-gb" title={SA_LOCK_TIP}><Ic d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4" w={16} sw={1.9} />Super admin</span>
+              </>
+            ) : (
+            <>
             <button type="button" role="switch" className="nxpw-gb nxpw-sw" aria-checked={m.isActive} aria-label={`${m.isActive ? "ปิด" : "เปิด"}ใช้งาน ${m.name}`} onClick={onToggle}>
               <i />{m.isActive ? "ใช้งาน" : "ปิดอยู่"}
             </button>
@@ -757,6 +786,8 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
               </>
             ) : (
               <span className="nxpw-gb">{m.permLabel}</span>
+            )}
+            </>
             )}
           </div>
         </div>
@@ -839,8 +870,11 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
 
             {tab === "acc" && (
               <>
+                {m.protection === "locked" && (
+                  <p className="nxpw-sa"><LockIc />{SA_LOCK_TIP}</p>
+                )}
                 <div>
-                  {kind === "user" && (
+                  {kind === "user" && m.protection !== "locked" && (
                     <>
                       <button type="button" className="nxpw-op" aria-expanded={pwOpen} onClick={() => setPwOpen((v) => !v)}>
                         <b>รีเซ็ตรหัสผ่าน</b><small>ตั้งรหัสผ่านใหม่ให้บัญชีนี้</small>{chevron}
@@ -855,7 +889,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                       )}
                     </>
                   )}
-                  {kind === "employee" && (
+                  {kind === "employee" && !m.protection && (
                     <>
                       <button type="button" className="nxpw-op" aria-expanded={grantOpen} onClick={() => setGrantOpen((v) => !v)}>
                         <b>ให้สิทธิ์ผู้ใช้งาน</b><small>สร้างบัญชีล็อกอินจากอีเมลของพนักงานคนนี้</small>{chevron}
@@ -872,12 +906,13 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                       )}
                     </>
                   )}
-                  {onMerge && (
+                  {onMerge && !m.protection && (
                     <button type="button" className="nxpw-op" onClick={onMerge}>
                       <b>รวมโปรไฟล์ซ้ำ</b><small>ย้ายอุปกรณ์และประวัติไปรวมกับอีกโปรไฟล์ แล้วลบโปรไฟล์นี้</small>{chevron}
                     </button>
                   )}
                 </div>
+                {!m.protection && (
                 <div className="nxpw-dz">
                   <b>ลบ{kind === "employee" ? "พนักงาน" : "ผู้ใช้"}คนนี้</b>
                   <small>ถามยืนยันก่อนลบ · กู้คืนได้ภายหลังที่ถังขยะ</small>
@@ -885,16 +920,20 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                     <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={15} sw={1.9} />ลบ
                   </button>
                 </div>
+                )}
+                {m.protection === "self" && <p className="nxpw-sa"><LockIc />บัญชี Super admin ลบ ปิดใช้งาน หรือถอดบทบาทผู้ดูแลระบบไม่ได้</p>}
               </>
             )}
           </div>
 
+          {m.protection !== "locked" && (
           <div className="nxpw-foot">
             <Button onClick={onEnterEdit}>
               <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={15} sw={1.9} />
               แก้ไขข้อมูล
             </Button>
           </div>
+          )}
         </>
       ) : (
         <>

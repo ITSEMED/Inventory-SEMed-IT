@@ -173,3 +173,8 @@
 span.nxset-chip { cursor: default; }
 .nasx .nxset-ic:disabled { opacity: .4; cursor: not-allowed; }
 @container nxr (max-width: 640px) { .nxset-irow { grid-template-columns: minmax(0, 1fr); } .nxset-irow .nxset-ra { justify-content: flex-start; } }
+/* -- Super admin (AppUser.isProtected) - variant B: docs/mockups/settings-super-admin-badge.html -- */
+.nxset-tag.sa { gap: 5px; border-color: color-mix(in srgb, var(--nx-ok) 55%, transparent); color: var(--nx-ok); font-weight: 500; }
+.nxset-pc .nxset-tag.sa { border-color: #34d39999; color: #34d399; }
+.nxset-lock { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 13px; color: var(--nx-muted); border: 1px dashed var(--nx-line); white-space: nowrap; cursor: default; }
+.nxset-pc .nxset-lock { color: #b9bec8; border-color: rgb(255 255 255 / 0.25); background: rgb(8 10 14 / 0.45); backdrop-filter: blur(8px); }

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ป้าย Super admin — หน้าผู้ใช้งาน (ตั้งค่า)</title>
+<style>
+/*__NX_THEME__*/
+/*__CSS:src/components/settings/nx-settings.css__*/
+:root { --font-geist: "Segoe UI", system-ui, sans-serif; --font-geist-mono: ui-monospace, Consolas, monospace; }
+body { margin: 0; font-family: "Segoe UI", Tahoma, system-ui, sans-serif; }
+.mk { container: nxr / inline-size; max-width: 1240px; margin: 0 auto; padding: 28px 20px 60px; display: grid; gap: 34px; }
+.mk h1 { font-size: 22px; font-weight: 500; margin: 0; }
+.mk h2 { font-size: 17px; font-weight: 500; margin: 0 0 4px; }
+.mk p.note { margin: 0 0 14px; font-size: 13.5px; color: var(--nx-muted); max-width: 760px; line-height: 1.6; }
+.mk .pair { display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 300px)); gap: 20px; }
+.mk .fake { font-size: 12.5px; color: var(--nx-muted); }
+.mk .ph-ini { position: absolute; inset: 0 0 34% 0; display: grid; place-items: center; font-size: 92px; font-weight: 200; color: rgb(255 255 255 / 0.3); z-index: 0; }
+
+/* ── ของใหม่ (จะย้ายเข้า nx-settings.css ตอนลงโค้ด) ── */
+.nxset-tag.sa { gap: 5px; border-color: color-mix(in srgb, var(--nx-ok) 55%, transparent); color: var(--nx-ok); font-weight: 500; }
+.nxset-tag.sa svg { width: 13px; height: 13px; flex: none; }
+.nxset-pc .nxset-tag.sa { border-color: #34d39999; color: #34d399; }
+/* แบบ B: ปุ่มที่ล็อก */
+.nxset-lock { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 13px; color: var(--nx-muted); border: 1px dashed var(--nx-line); white-space: nowrap; }
+.nxset-lock svg { width: 14px; height: 14px; }
+.nxset-pc .nxset-lock { color: #b9bec8; border-color: rgb(255 255 255 / 0.25); background: rgb(8 10 14 / 0.45); }
+.nxset-pcb .nxset-tags { display: flex; }
+</style>
+</head>
+<body>
+<div class="nasx">
+<div class="mk nxset">
+  <div>
+    <h1>ป้าย Super admin — หน้าตั้งค่า › ผู้ใช้งาน</h1>
+    <p class="note">ข้อมูลจริงจากฐานข้อมูล: ชื่อ ตำแหน่ง อีเมล รหัสพนักงาน บทบาท และจำนวนอุปกรณ์ของ id 1 และ id 2 · ไม่ได้ใส่รูปจริงและเบอร์โทร (ใช้อักษรย่อแทนรูป) · มุมมองที่เห็นคือมุมมองของแอดมินคนอื่น (จิรพงษ์) ดูบัญชี Super admin</p>
+  </div>
+
+  <section>
+    <h2>แบบ A — ป้ายอย่างเดียว</h2>
+    <p class="note">ป้ายเขียว "Super admin" มีรูปโล่ แทนป้ายบทบาท "ผู้ดูแลระบบ" บนการ์ด และขึ้นในแถวป้ายของมุมมองรายการ · ปุ่มลบ/สวิตช์ยังอยู่เหมือนเดิม กดแล้วระบบตอบว่าทำไม่ได้</p>
+    <div class="pair">
+      <article class="nxset-pc">
+        <span class="ph-ini">ร</span>
+        <div class="nxset-pct">
+          <button type="button" role="switch" class="nxset-sw" aria-checked="true"><i></i>ใช้งาน</button>
+          <span class="nxset-tag sa" title="บัญชีที่ได้รับการป้องกัน — ผู้ดูแลระบบคนอื่นลบ ปิดใช้งาน หรือแก้ไขไม่ได้"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Super admin</span>
+        </div>
+        <div class="nxset-pcb">
+          <div><b>รัชชานนท์ เสือสิงห์ (นนท์)</b><br><small>เจ้าหน้าที่เทคโนโลยีสารสนเทศ</small></div>
+          <span class="mono">6703195003</span>
+          <div class="nxset-tags"><span class="nxset-tag">ถือครอง 12 ชิ้น</span></div>
+          <small>admin@semed.co.th</small>
+          <div class="nxset-pcf"><div class="nxset-ra">
+            <button type="button" class="nxset-ic" aria-label="แก้ไข"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+            <button type="button" class="nxset-ic dng" aria-label="ลบ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg></button>
+          </div></div>
+        </div>
+      </article>
+      <article class="nxset-pc">
+        <span class="ph-ini">จ</span>
+        <div class="nxset-pct">
+          <button type="button" role="switch" class="nxset-sw" aria-checked="true"><i></i>ใช้งาน</button>
+          <span class="nxset-tag adm">ผู้ดูแลระบบ</span>
+        </div>
+        <div class="nxset-pcb">
+          <div><b>จิรพงษ์ ยนแสง</b><br><small>หัวหน้ากลุ่มงานเทคโนโลยีสารสนเทศ</small></div>
+          <span class="mono">5902167001</span>
+          <div class="nxset-tags"><span class="nxset-tag">ถือครอง 3 ชิ้น</span></div>
+          <small>jirapong.yolsang@semed.co.th</small>
+          <div class="nxset-pcf"><div class="nxset-ra">
+            <button type="button" class="nxset-ic" aria-label="แก้ไข"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+            <button type="button" class="nxset-ic dng" aria-label="ลบ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg></button>
+          </div></div>
+        </div>
+      </article>
+    </div>
+    <section class="nx-card nx-still nxset-list" style="margin-top:20px">
+      <div class="nxset-row open">
+        <span class="nxset-av">ร</span>
+        <div class="nxset-who"><b>รัชชานนท์ เสือสิงห์ (นนท์)</b><small>เจ้าหน้าที่เทคโนโลยีสารสนเทศ</small>
+          <div class="nxset-tags"><span class="nxset-tag sa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Super admin</span><span class="nxset-tag">ถือครอง 12 ชิ้น</span></div></div>
+        <div class="nxset-ct">admin@semed.co.th<small>6703195003 · ผู้ดูแลระบบ</small></div>
+        <button type="button" role="switch" class="nxset-sw" aria-checked="true"><i></i>ใช้งาน</button>
+        <div class="nxset-ra">
+          <button type="button" class="nxset-ic" aria-label="แก้ไข"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+          <button type="button" class="nxset-ic dng" aria-label="ลบ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg></button>
+        </div>
+      </div>
+      <div class="nxset-row open">
+        <span class="nxset-av">จ</span>
+        <div class="nxset-who"><b>จิรพงษ์ ยนแสง</b><small>หัวหน้ากลุ่มงานเทคโนโลยีสารสนเทศ</small>
+          <div class="nxset-tags"><span class="nxset-tag">ถือครอง 3 ชิ้น</span></div></div>
+        <div class="nxset-ct">jirapong.yolsang@semed.co.th<small>5902167001 · ผู้ดูแลระบบ</small></div>
+        <button type="button" role="switch" class="nxset-sw" aria-checked="true"><i></i>ใช้งาน</button>
+        <div class="nxset-ra">
+          <button type="button" class="nxset-ic" aria-label="แก้ไข"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+          <button type="button" class="nxset-ic dng" aria-label="ลบ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section>
+    <h2>แบบ B — ป้าย + ล็อกปุ่มที่ทำไม่ได้</h2>
+    <p class="note">ป้ายเหมือนแบบ A · แอดมินคนอื่นเห็นปุ่มแก้ไข ลบ และสวิตช์ถูกแทนด้วยกล่อง "ล็อก" (ชี้แล้วขึ้นเหตุผล) จึงไม่ต้องกดแล้วค่อยรู้ว่าทำไม่ได้ · เจ้าของบัญชีเองยังเห็นปุ่มแก้ไข แต่ปุ่มลบและสวิตช์ถูกล็อก</p>
+    <div class="pair">
+      <article class="nxset-pc">
+        <span class="ph-ini">ร</span>
+        <div class="nxset-pct">
+          <span class="nxset-lock" title="Super admin ต้องเปิดใช้งานเสมอ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>ใช้งาน</span>
+          <span class="nxset-tag sa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Super admin</span>
+        </div>
+        <div class="nxset-pcb">
+          <div><b>รัชชานนท์ เสือสิงห์ (นนท์)</b><br><small>เจ้าหน้าที่เทคโนโลยีสารสนเทศ</small></div>
+          <span class="mono">6703195003</span>
+          <div class="nxset-tags"><span class="nxset-tag">ถือครอง 12 ชิ้น</span></div>
+          <small>admin@semed.co.th</small>
+          <div class="nxset-pcf"><span class="nxset-lock" title="แก้ไข ลบ หรือปิดใช้งานได้เฉพาะเจ้าของบัญชี"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>เฉพาะเจ้าของบัญชี</span></div>
+        </div>
+      </article>
+    </div>
+    <section class="nx-card nx-still nxset-list" style="margin-top:20px">
+      <div class="nxset-row open">
+        <span class="nxset-av">ร</span>
+        <div class="nxset-who"><b>รัชชานนท์ เสือสิงห์ (นนท์)</b><small>เจ้าหน้าที่เทคโนโลยีสารสนเทศ</small>
+          <div class="nxset-tags"><span class="nxset-tag sa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Super admin</span><span class="nxset-tag">ถือครอง 12 ชิ้น</span></div></div>
+        <div class="nxset-ct">admin@semed.co.th<small>6703195003 · ผู้ดูแลระบบ</small></div>
+        <span class="nxset-lock" title="Super admin ต้องเปิดใช้งานเสมอ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>ใช้งาน</span>
+        <span class="nxset-lock" title="แก้ไข ลบ หรือปิดใช้งานได้เฉพาะเจ้าของบัญชี">เฉพาะเจ้าของ</span>
+      </div>
+    </section>
+  </section>
+</div>
+</div>
+</body>
+</html>

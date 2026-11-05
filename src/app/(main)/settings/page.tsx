@@ -19,7 +19,7 @@ export default async function SettingsPage() {
   if (!op.isActive || !(op.isSystemAdmin || caps.has("users:manage") || caps.has("masterdata:manage"))) {
     return <RequireView cap="masterdata:manage">{null}</RequireView>;
   }
-  const [users, employees, departments, categories, kbCategories, positions, accessRequestRows] = await Promise.all([
+  const [users, employees, departments, categories, kbCategories, positions, accessRequestRows, protectedUsers] = await Promise.all([
     op.isSystemAdmin
       ? prisma.appUser.findMany({ orderBy: [{ email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } })
       : Promise.resolve([]),
@@ -50,7 +50,16 @@ export default async function SettingsPage() {
       orderBy: [{ employeeId: "asc" }, { completedAt: "desc" }],
       select: { employeeId: true, systems: { select: { labelSnapshot: true, variantLabel: true } } },
     }),
+    // บัญชี Super admin (isProtected) — แยกจาก users เพราะคนที่ไม่ใช่แอดมินไม่ได้รายชื่อผู้ใช้ แต่การ์ดพนักงานที่ผูกต้องล็อกด้วย
+    prisma.appUser.findMany({ where: { isProtected: true }, select: { id: true, email: true, employeeId: true } }),
   ]);
+
+  // ป้าย/ล็อกของ Super admin (แบบ B, docs/mockups/settings-super-admin-badge.html) — ด่านจริงอยู่ฝั่ง server
+  // (assertNotProtectedUser) ตรงนี้แค่บอกหน้าจอว่าซ่อนปุ่มไหน: "self" = เจ้าของดูตัวเอง · "locked" = คนอื่น
+  const opEmail = op.email?.trim().toLowerCase() ?? "";
+  const protectionOf = (email: string): "self" | "locked" => (email.trim().toLowerCase() === opEmail ? "self" : "locked");
+  const protectedById = new Map(protectedUsers.map((u) => [u.id, protectionOf(u.email)]));
+  const protectedByEmpId = new Map(protectedUsers.filter((u) => u.employeeId != null).map((u) => [u.employeeId!, protectionOf(u.email)]));
 
   const currentSystemsByEmployeeId = new Map<number, string[]>();
   for (const r of accessRequestRows) {
@@ -90,6 +99,7 @@ export default async function SettingsPage() {
       ownedAssets: emp ? emp._count.assignedAssets : null,
       disbursed: emp ? emp._count.stockTransactions : null,
       team: u.team, level: u.level,
+      protection: protectedById.get(u.id) ?? null,
       assets: emp ? emp.assignedAssets.map((a) => ({
         id: a.id,
         tag: a.assetId,
@@ -121,6 +131,7 @@ export default async function SettingsPage() {
     resignDate: e.resignDate ? e.resignDate.toISOString().slice(0, 10) : null,
     assetCount: e._count.assignedAssets,
     issueCount: e._count.stockTransactions,
+    protection: protectedByEmpId.get(e.id) ?? null,
     assets: e.assignedAssets.map((a) => ({
       id: a.id,
       tag: a.assetId,

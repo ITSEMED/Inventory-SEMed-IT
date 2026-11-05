@@ -104,3 +104,5 @@ span.nxpw-gb { cursor: default; }
   .nxpw-dev .nxpw-btn, .nxpw-dz .nxpw-btn { grid-row: auto; grid-column: 1; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { .nxpw-op svg, .nxpw-sw i::after { transition: none; } }
+/* Super admin note in the account tab (variant B) */
+.nxpw-sa { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--pw-line-hi); font-size: 13.5px; line-height: 1.5; color: var(--pw-muted); }
