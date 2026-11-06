@@ -290,40 +290,6 @@ export const EXTRAS: Extra[] = [
 ];
 export const extrasFor = (rows: AssetRow[], nowMs: number): Extra[] => EXTRAS.filter((e) => rows.some((r) => !isBlank(e.get(r, nowMs))));
 
-/**
- * หัวเรื่องของแผงเครื่อง — ชื่อที่ตั้งไว้ ถ้าไม่มีใช้ยี่ห้อ/รุ่น แล้วจึงเป็นรหัส
- * (หมวดที่ไม่ได้ตั้งชื่อ รหัสอยู่บรรทัดรองของแผงอยู่แล้ว ไม่ขึ้นรหัสซ้ำสองบรรทัด)
- */
-export function panelTitle(r: AssetRow): { title: string; line: string } {
-  const model = modelOf(r);
-  if (hasName(r)) return { title: nameOf(r), line: model };
-  return model ? { title: model, line: "" } : { title: r.assetId, line: "" };
-}
-
-/** รายการ "ชื่อช่อง → ค่า" ของแผงเครื่อง — ช่องที่ไม่มีค่าไม่ขึ้น */
-export function panelFacts(variant: RowVariant, r: AssetRow, nowMs: number): { label: string; value: string; late?: boolean }[] {
-  const war = warrantyInfo(r, nowMs);
-  const out: { label: string; value: string; late?: boolean }[] = [];
-  const type = typeBadgeOf(variant, r);
-  if (type) out.push({ label: "ชนิด", value: type === "SERVER" ? "Server" : type });
-  if (variant === "computer") {
-    out.push({ label: "ระบบปฏิบัติการ", value: osLabel(r.osLicenseType) ?? "ไม่ระบุ" });
-    out.push({ label: "EDR", value: r.edrInstalled === true ? "ติดตั้งแล้ว" : r.edrInstalled === false ? "ยังไม่ติดตั้ง" : "ไม่ระบุ" });
-  }
-  for (const e of EXTRAS) {
-    if (e.key === "agent" || e.key === "remark" || e.key === "site") continue;
-    const v = e.get(r, nowMs);
-    // ค่าที่กรอกเป็น "-" ไม่ขึ้น · ค่าที่ซ้ำกับบรรทัด "ชนิด" ไม่ขึ้นซ้ำ (จอ: ชนิดคือขนาดหน้าจอ)
-    if (!isBlank(v) && v !== type) out.push({ label: e.label, value: v });
-  }
-  out.push({ label: "ประกัน", value: war.text, late: war.late });
-  if (variant === "computer") out.push({ label: "Agent รายงานล่าสุด", value: r.agentLastSeen ? formatDate(r.agentLastSeen) : r.hasAgent ? "ยังไม่เคยรายงาน" : "ไม่ได้ผูก Agent" });
-  const n = r.repairCount ?? 0;
-  out.push({ label: "ประวัติซ่อม", value: n > 0 ? `${n} ครั้ง${r.repairCost ? ` · ${formatCurrency(r.repairCost)}` : ""}` : "ยังไม่เคยซ่อม" });
-  if (!isBlank(r.remark)) out.push({ label: "หมายเหตุ", value: r.remark! });
-  return out;
-}
-
 /** แถวของไฟล์ส่งออก — ทุกช่องเสมอ ไม่ขึ้นกับคอลัมน์ที่เปิดอยู่บนจอ */
 export function exportRow(variant: RowVariant, r: AssetRow, nowMs: number): Record<string, string | number> {
   const row: Record<string, string | number> = {

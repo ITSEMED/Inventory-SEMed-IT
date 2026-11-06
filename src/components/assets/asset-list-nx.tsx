@@ -1,13 +1,13 @@
 "use client";
 
 import { Select } from "@/components/ui/select";
-import { Fragment, useMemo, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type RefObject } from "react";
+import { Fragment, useMemo, useState, useSyncExternalStore, useTransition, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowDown, ArrowUp, Barcode, Camera, Tag, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Cpu, Download,
-  ExternalLink, Keyboard, Monitor, Network, Package, Phone, Printer, Search, ShieldCheck, SlidersHorizontal, Smartphone, Tablet, Tv2, Wifi, X, Zap,
+  Keyboard, Monitor, Network, Package, Phone, Printer, Search, ShieldCheck, SlidersHorizontal, Smartphone, Tablet, Tv2, Wifi, X, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { cn, currentFiscalYearBE } from "@/lib/utils";
@@ -21,9 +21,9 @@ import { AddAssetDialog } from "./add-asset-dialog";
 import type { AssetRow } from "./asset-list-table";
 import type { RowVariant } from "./asset-row-config";
 import {
-  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterOptions, filterRows, hasName, isBlankValue, isSortKey, matchMix, MIX_OTHER, MORE_KEYS, moreFiltersFor, NONE_LABEL, NONE_VALUE, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts, panelTitle,
+  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterOptions, filterRows, hasName, isBlankValue, isSortKey, matchMix, MIX_OTHER, MORE_KEYS, moreFiltersFor, NONE_LABEL, NONE_VALUE, mixAxisOf, modelOf, nameModeOf, nameOf,
   extraSortKey, SORT_LABEL, sortRows, STATUS_TONE, statusLabel, typeBadgeOf, warrantyInfo, whoWhere,
-  type BaseSortKey, type CareItem, type ListFilter, type SortKey,
+  type BaseSortKey, type ListFilter, type SortKey,
 } from "./asset-list-nx.pure";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
@@ -32,8 +32,6 @@ import "./nx-assets.css";
 type Dept = { id: number; name: string };
 
 const PAGE_SIZE = 25;
-/** เนื้อหาหน้ากว้างตั้งแต่เท่านี้ แผงเครื่องอยู่ทางขวา · แคบกว่านั้นกางใต้แถว (ตรงกับคอมเมนต์หัวไฟล์ nx-assets.css) */
-const SPLIT_PX = 1280;
 /** เฉดของแถบสัดส่วน — สีกลางไล่ความเข้ม (สีสดสงวนไว้บอกสถานะ) */
 const SHADES = ["92%", "66%", "44%", "28%", "18%", "12%"];
 
@@ -50,15 +48,6 @@ const CATEGORY_GROUPS: { group: string; items: { code: string; label: string; ic
     { code: "12", label: "กล้องวงจรปิด", icon: Camera }, { code: "10", label: "ระบบเข้าออก", icon: ShieldCheck },
   ] },
 ];
-
-/** เนื้อหากว้างถึง px ไหม — null ก่อนวัดได้ (ไม่ setState ใน effect) */
-function useWide(ref: RefObject<HTMLElement | null>, px: number): boolean | null {
-  return useSyncExternalStore(
-    (cb) => { const el = ref.current; if (!el) return () => {}; const ro = new ResizeObserver(cb); ro.observe(el); return () => ro.disconnect(); },
-    () => (ref.current ? ref.current.clientWidth >= px : null),
-    () => null,
-  );
-}
 
 /** คอลัมน์ที่เปิดเพิ่ม จำต่อเครื่องแยกตามหมวด (localStorage) — แบบเดียวกับ access-list-view.tsx */
 const colMemory = new Map<string, string>();
@@ -107,7 +96,7 @@ function writeState(s: ListState) {
 /**
  * หน้ารายการของหมวดอุปกรณ์ (ธีม nx) — แบบที่อนุมัติ: docs/mockups/assets-list-nx-minimal-c.html
  *
- * ตารางเขียนเอง ไม่ใช้ <DataTable> (แบบเดียวกับ repairs-nx-view.tsx): ต้องการบรรทัดรอง แผงเครื่อง และการ์ดจอแคบเฉพาะหน้า
+ * ตารางเขียนเอง ไม่ใช้ <DataTable> (แบบเดียวกับ repairs-nx-view.tsx): ต้องการบรรทัดรองและการ์ดจอแคบเฉพาะหน้า
  * ความสามารถเดิมของตาราง (ค้นหา กรอง เรียง เปิดคอลัมน์เพิ่ม เลือกหลายแถว ส่งออก แบ่งหน้า) ทำซ้ำไว้ที่นี่
  * ไดอะล็อกเบิก/คืน/ส่งซ่อม/แจ้งชำรุด ยังเป็นของ <AssetActions> ตัวเดิม (โหมด nx เปลี่ยนเฉพาะหน้าตาปุ่ม)
  * กติกา "หมวดนี้ต้องดูแลอะไร / โชว์ชิปอะไร" ยังมาจาก ROW_CONFIG (asset-row-config.ts) ที่เดียว
@@ -134,15 +123,12 @@ export function AssetListNx({
   const filter = (patch: Partial<ListFilter>) => update({ ...patch, page: 0 });
 
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
-  const [curId, setCurId] = useState<number | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [ovOpen, setOvOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [bulkPending, startBulk] = useTransition();
   const [bulkRecodeOpen, setBulkRecodeOpen] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const wide = useWide(wrapRef, SPLIT_PX);
 
   const colsKey = `cols:assets-nx:${variant}`;
   const colsRaw = useSyncExternalStore(subscribeCols, () => readCols(colsKey), () => "");
@@ -171,7 +157,6 @@ export function AssetListNx({
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const page = Math.min(s.page, pages - 1);
   const pageRows = visible.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
-  const cur = curId != null ? visible.find((r) => r.id === curId) ?? null : null;
 
   const countOf = (st: string) => rows.filter((r) => r.status === st).length;
   // เครื่องที่โอนออกนอกองค์กรยังอยู่ในรายการ (กรองดูได้) แต่ไม่นับในยอดรวมของหมวด
@@ -202,7 +187,16 @@ export function AssetListNx({
   const togglePick = (id: number) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = () => setPicked((p) => { const n = new Set(p); for (const r of pageRows) { if (allPicked) n.delete(r.id); else n.add(r.id); } return n; });
   const toggleSort = (key: SortKey) => update(s.sort === key ? { dir: s.dir === 1 ? -1 : 1 } : { sort: key, dir: 1 });
-  const select = (id: number) => setCurId((c) => (c === id ? null : id));
+  /**
+   * กดแถว = เปิดหน้ารายละเอียดของเครื่อง (ผู้ใช้สั่ง 2569-11-06 เอาแผงเครื่องด้านขวาออก — ข้อมูลซ้ำกับแถว)
+   * Ctrl/⌘/Shift = แท็บใหม่ · ลากคลุมข้อความในแถวอยู่ = ไม่เปิด (คัดลอกรหัส/S/N ได้)
+   */
+  const itemHref = (r: AssetRow) => `/assets/item/${encodeURIComponent(r.assetId)}`;
+  const openRow = (e: ReactMouseEvent, r: AssetRow) => {
+    if (window.getSelection()?.toString()) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(itemHref(r), "_blank", "noopener");
+    else router.push(itemHref(r));
+  };
 
   const tags: { id: string; label: string; clear: () => void }[] = [];
   if (s.type) tags.push({ id: "type", label: s.type, clear: () => filter({ type: "" }) });
@@ -277,13 +271,11 @@ export function AssetListNx({
   };
   const nameHead = nameMode === "id" ? "รหัส" : variant === "computer" ? "ชื่อเครื่อง" : "ชื่อ";
   const detailHead = variant === "computer" ? "ระบบ" : "รายละเอียด";
-  const panelProps = { variant, nowMs, care, departments, revalidatePath, needsDisposal: categoryCode === "01", onClose: () => setCurId(null) };
-  const side = cur != null && wide === true;
 
   return (
     <div className="nxr nxas">
       {confirmDialog}
-      <div className="nxr-wrap nx-enter" ref={wrapRef}>
+      <div className="nxr-wrap nx-enter">
         <header className="nxas-top">
           <div className="nxas-hero">
             <b>{ownedCount}</b>
@@ -453,8 +445,7 @@ export function AssetListNx({
               departments={departments} onDone={() => { setPicked(new Set()); router.refresh(); }} />
           )}
 
-          <div className={cn("nxas-split", side && "on")}>
-            <div className="nxas-list">
+          <div className="nxas-list">
               <div className={cn("nx-card nxas-tcard", s.view === "cards" && "cards")}>
                 {pageRows.length === 0 ? (
                   <p className="nxas-empty">
@@ -480,23 +471,23 @@ export function AssetListNx({
                     <tbody>
                       {pageRows.map((r) => {
                         const who = whoWhere(r, commonSite), war = warrantyInfo(r, nowMs), lines = detailLines(variant, r, nowMs);
-                        const type = typeBadgeOf(variant, r), isCur = cur?.id === r.id, name = nameOf(r);
+                        const type = typeBadgeOf(variant, r), name = nameOf(r);
                         const typeText = type === "SERVER" ? "Server" : type;
                         return (
                           <Fragment key={r.id}>
-                            <tr className={cn(picked.has(r.id) && "sel", isCur && "cur")} onClick={() => select(r.id)}>
+                            <tr className={cn(picked.has(r.id) && "sel")} onClick={(e) => openRow(e, r)}>
                               <td className="c-sel" onClick={(e) => e.stopPropagation()}>
                                 <label className="nxas-ck"><input type="checkbox" checked={picked.has(r.id)} aria-label={`เลือก ${name}`} onChange={() => togglePick(r.id)} /></label>
                               </td>
                               <td className="c-id">
-                                <button type="button" className="nxas-name" aria-expanded={isCur} aria-label={`ดูข้อมูลของ ${name}`}
-                                  onClick={(e) => { e.stopPropagation(); select(r.id); }}>
+                                <Link href={itemHref(r)} className="nxas-name" aria-label={`เปิดหน้ารายละเอียดของ ${name}`}
+                                  onClick={(e) => e.stopPropagation()}>
                                   {nameMode === "id" ? (
                                     <><span className="nxas-mono">{r.assetId}</span>{hasName(r) && <span className="nxas-sub t">{r.deviceName}</span>}</>
                                   ) : (
                                     <><span>{name}</span>{hasName(r) ? <span className="nxas-sub">{r.assetId}</span> : <span className="nxas-sub t">ยังไม่ตั้งชื่อ</span>}</>
                                   )}
-                                </button>
+                                </Link>
                               </td>
                               <td className="c-dev">
                                 <b>{modelOf(r) || <span className="nxas-dim">ไม่ระบุยี่ห้อ</span>}</b>
@@ -542,11 +533,6 @@ export function AssetListNx({
                                   onDelete={canDelete ? () => { void deleteRow(r); } : undefined} />
                               </td>
                             </tr>
-                            {isCur && !side && (
-                              <tr className="nxas-inl">
-                                <td colSpan={8 + shownExtras.length} onClick={(e) => e.stopPropagation()}><AssetPanel r={r} {...panelProps} /></td>
-                              </tr>
-                            )}
                           </Fragment>
                         );
                       })}
@@ -565,58 +551,10 @@ export function AssetListNx({
                   </div>
                 )}
               </div>
-            </div>
-            {side && cur && <AssetPanel key={cur.id} r={cur} {...panelProps} />}
           </div>
         </section>
       </div>
     </div>
-  );
-}
-
-/** แผงของอุปกรณ์ที่เลือก — อยู่กับใคร ที่ไหน เรื่องที่ต้องดูแล ปุ่มทำรายการครบชุด และข้อมูลของเครื่อง */
-function AssetPanel({ r, variant, nowMs, care, departments, revalidatePath, needsDisposal, onClose }: {
-  r: AssetRow; variant: RowVariant; nowMs: number; care: (CareItem & { count: number })[];
-  departments: Dept[]; revalidatePath: string; needsDisposal: boolean; onClose: () => void;
-}) {
-  // ในแผงขึ้นสาขาเสมอ (ไม่ตัดสาขาหลักออกเหมือนในตาราง) — เปิดแผงคือถามว่า "เครื่องนี้อยู่ไหน" ตอบให้ครบ
-  const who = whoWhere(r, null);
-  const todo = care.filter((c) => c.key !== "unassigned" && c.match(r, nowMs));
-  const facts = panelFacts(variant, r, nowMs);
-  const name = nameOf(r), head = panelTitle(r);
-  return (
-    <aside className="nx-card nxas-p nx-still" aria-label={`ข้อมูลของ ${name}`}>
-      <div className="nxas-pl">
-        <div className="nxas-ph">
-          <h2>{head.title}</h2>
-          <button type="button" className="nxas-pclose" aria-label="ปิดแผงของอุปกรณ์" onClick={onClose}><X aria-hidden="true" /></button>
-          <p>
-            <span className={cn("nxas-pill", STATUS_TONE[r.status])}>{statusLabel(r.status)}</span>
-            <span><span className="nxas-mono">{r.assetId}</span>{head.line ? ` · ${head.line}` : ""}</span>
-          </p>
-        </div>
-        <div className="nxas-pw">
-          <small>{who.kind === "user" ? "อยู่กับ" : who.kind === "place" ? "อยู่ที่" : "ที่อยู่"}</small>
-          <b>{who.main}</b>
-          {who.sub && <span>{who.sub}</span>}
-        </div>
-        {(todo.length > 0 || r.openRepair) && (
-          <ul className="nxas-todo" aria-label="เรื่องที่ต้องดูแล">
-            {todo.map((c) => <li key={c.key}><span className={cn("nxas-pill", c.tone)}>{c.label}</span></li>)}
-            {r.openRepair && !todo.some((c) => c.key === "inRepair") && <li><span className="nxas-pill info">กำลังซ่อม</span></li>}
-            {r.openRepair && <li><Link href={`/repairs/${r.openRepair.ticketNo}`} className="nxas-fix">ใบซ่อม {r.openRepair.ticketNo}</Link></li>}
-          </ul>
-        )}
-        <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status}
-          hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]}
-          openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null}
-          needsDisposal={needsDisposal} nx />
-        <Link href={`/assets/item/${r.assetId}`} className="nxas-plink">เปิดหน้ารายละเอียดของอุปกรณ์<ExternalLink aria-hidden="true" /></Link>
-      </div>
-      <dl className="nxas-kv">
-        {facts.map((f) => <Fragment key={f.label}><dt>{f.label}</dt><dd className={f.late ? "l" : undefined}>{f.value}</dd></Fragment>)}
-      </dl>
-    </aside>
   );
 }
 

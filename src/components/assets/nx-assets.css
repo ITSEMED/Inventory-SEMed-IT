@@ -4,7 +4,7 @@
  * ตัวย่อ class ของหน้านี้คือ nxas- · รากของหน้าใช้ .nxr (container + .nxr-wrap) ร่วมกับคำร้อง
  * ความกว้างของ "รายการ" (container nxast): >1060 ครบทุกคอลัมน์ · ≤1060 ซ่อนคอลัมน์รายละเอียด · ≤900 ซ่อน "ประกัน"
  * (ค่าย้ายไปบรรทัดรอง ผ่าน .nxas-only) · ≤800 แถว = การ์ด
- * แผงเครื่อง: เนื้อหาหน้า ≥1280px อยู่ทางขวา (.nxas-split.on) · แคบกว่านั้นกางใต้แถว (tr.nxas-inl)
+ * กดแถว = เปิดหน้ารายละเอียดของเครื่อง (แผงเครื่องด้านขวาเอาออกแล้ว 2569-11-06 — ข้อมูลซ้ำกับแถว)
  */
 .nxas-mono { font-family: var(--font-geist-mono), monospace; }
 .nasx .nxas :is(button, input, select, a):focus-visible ,
@@ -135,7 +135,7 @@
 .nasx .nxas-ck { width: 44px; height: 44px; display: grid; place-items: center; margin: -8px -10px; cursor: pointer; }
 .nxas-ck input { width: 18px; height: 18px; margin: 0; accent-color: var(--nx-text); cursor: pointer; }
 .nxas-tbl .c-id { white-space: nowrap; }
-.nasx .nxas-name { display: grid; align-content: center; justify-items: start; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.nasx .nxas-name { display: grid; align-content: center; justify-items: start; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
 .nasx .nxas-name:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
 .nxas-sub { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
 .nxas-tbl .c-id .nxas-sub { margin-top: 0; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; font-weight: 400; }
@@ -186,46 +186,11 @@
   .nasx .nxas-pager div { flex: 1 1 100%; } .nasx .nxas-pager .pg { flex: 1 1 auto; }
 }
 
-/* แผงเครื่อง (จากแบบ B) */
+/* รายการ (container ที่กฎจอแคบอ้างถึง) · ปุ่มชุดเต็มของ <AssetActions> โหมด nx */
 .nxas-list { min-width: 0; container-type: inline-size; container-name: nxast; }
-.nxas-split.on { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start; }
-.nxas-tbl tbody tr.cur { background: rgb(var(--nx-w) / .08); }
-.nasx .nxas-p { position: sticky; top: 16px; padding: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.nxas-pl { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.nxas-ph { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; }
-.nasx .nxas-ph h2 { margin: 0; padding-top: 6px; font-size: 26px; font-weight: 300; line-height: 1.2; letter-spacing: -.01em; color: var(--nx-text); overflow-wrap: anywhere; }
-.nxas-ph p { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 14px; color: var(--nx-muted); }
-.nasx .nxas-pclose { width: 44px; height: 44px; margin: -4px -8px 0 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--nx-muted); cursor: pointer; }
-.nasx .nxas-pclose:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
-.nxas-pclose svg { width: 16px; height: 16px; }
-.nxas-pw { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: rgb(var(--nx-w) / .05); }
-.nxas-pw small { font-size: 13px; color: var(--nx-muted); }
-.nxas-pw b { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
-.nxas-pw span { font-size: 14px; color: var(--nx-soft); }
-.nxas .nxas-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
 .nxas-pa { display: flex; flex-wrap: wrap; gap: 8px; }
 .nasx .nxas-pa .nxas-btn { flex: 1 1 auto; }
 .nasx .nxas-pa .nxas-btn.danger { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); }
-.nasx .nxas-plink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--nx-soft); font-size: 14px; text-underline-offset: 3px; }
-.nxas-plink svg { width: 15px; height: 15px; }
-.nxas .nxas-kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-content: start; font-size: 14px; }
-.nxas-kv dt { padding: 8px 0; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
-.nxas-kv dd { margin: 0; padding: 8px 0; text-align: right; border-top: 1px solid var(--nx-line); overflow-wrap: anywhere; }
-.nxas-kv dt:first-of-type, .nxas-kv dd:first-of-type { border-top: 0; }
-.nxas-kv dd.l { color: var(--nx-crit); }
-/* แผงกางใต้แถว */
-.nasx .nxas-tbl tbody tr.nxas-inl { cursor: default; background: none; }
-.nasx .nxas-tbl tr.nxas-inl > td { padding: 0 8px 14px; }
-.nasx .nxas-inl .nxas-p { position: static; padding: 18px 20px; border: 1px solid var(--nx-line); border-radius: 18px; background: rgb(var(--nx-w) / .04); box-shadow: none; }
-.nasx .nxas-inl .nxas-p::before, .nasx .nxas-inl .nxas-p::after { display: none; }
-.nasx .nxas-inl .nxas-ph h2 { font-size: 20px; font-weight: 400; }
-@container nxast (min-width: 720px) { .nasx .nxas-inl .nxas-p { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 32px; } }
-.nasx .nxas-tcard.cards tbody tr.cur { border-radius: 18px 18px 0 0; border-bottom-color: transparent; }
-.nasx .nxas-tcard.cards tbody tr.nxas-inl { display: block; grid-column: 1 / -1; margin-top: -12px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 18px 18px; }
-.nasx .nxas-tcard.cards tr.nxas-inl > td { padding: 0; }
-.nasx .nxas-tcard.cards .nxas-inl .nxas-p { padding: 14px; }
-/* การ์ดของแถวบอกที่อยู่ไปแล้ว ไม่ซ้ำในแผงที่กางใต้การ์ด */
-.nasx .nxas-tcard.cards .nxas-inl .nxas-pw { display: none; }
 /* จอแคบ: กฎเดียวกับ .cards ข้างบน ตัดสินด้วยความกว้างของรายการ (แก้คู่กันเสมอ) */
 @container nxast (max-width: 800px) {
   .nasx .nxas-tcard { padding: 0; border: 0; background: none; box-shadow: none; }
@@ -244,11 +209,6 @@
   .nasx .nxas-tcard .nxas-rowact .nxas-btn:not(.ico) { flex: 1 1 auto; }
   .nasx .nxas-tcard .nxas-ck { margin: -12px -10px -12px -12px; }
   .nasx .nxas-tcard .nxas-pager { padding: 14px 2px 0; }
-  .nasx .nxas-tcard tbody tr.cur { border-radius: 18px 18px 0 0; border-bottom-color: transparent; }
-  .nasx .nxas-tcard tbody tr.nxas-inl { display: block; grid-column: 1 / -1; margin-top: -12px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 18px 18px; }
-  .nasx .nxas-tcard tr.nxas-inl > td { padding: 0; }
-  .nasx .nxas-tcard .nxas-inl .nxas-p { padding: 14px; }
-  .nasx .nxas-tcard .nxas-inl .nxas-pw { display: none; }
 }
 
 /* หมวดที่คอลัมน์รายละเอียดว่างเกือบทั้งหมด: ไม่มีคอลัมน์ ค่าที่มีอยู่บรรทัดรองใต้ยี่ห้อ/รุ่น */
