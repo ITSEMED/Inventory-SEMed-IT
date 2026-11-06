@@ -363,3 +363,15 @@
   .nxbi-dt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .nxbi-dt .f { grid-column: 1 / -1; padding-bottom: 0; font-weight: 500; } .nxbi-dt .h.f { display: none; }
   .nxbi-go .nxr-btn, .nxbi-drop .nxr-btn { width: 100%; justify-content: center; }
 }
+/* ประวัติซ้อมกู้คืน (สำรองข้อมูล) — แบบ docs/mockups/it-gaps-5-7.html ส่วนที่ 6 */
+.nxdm-drills { display: grid; gap: 8px; justify-items: start; padding: 12px 0 16px; border-top: 1px solid var(--nx-line); }
+.nxdm-drills h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxdm-drills h3 span { font-weight: 400; }
+.nxdm-drills ul { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
+.nxdm-drills li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px dashed var(--nx-line); font-size: 14px; }
+.nxdm-drills li:first-child { border-top: 0; }
+.nxdm-drills .d { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nxdm-drills .t { display: grid; gap: 2px; min-width: 0; }
+.nxdm-drills .t b { font-weight: 500; }
+.nxdm-drills .t small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+@container (max-width: 560px) { .nxdm-drills li { grid-template-columns: minmax(0, 1fr) auto; } .nxdm-drills .d { grid-column: 1 / -1; } }

@@ -6,6 +6,8 @@ import { runBackupIntegrityCheck, getLastRestoreDrillResult, type IntegrityCheck
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { logAudit } from "@/lib/actions/audit";
+import { todayISOInThailand } from "@/lib/utils";
+import { validateDrill, normalizeChecks, addMonthsISO, drillResultLabel, DRILL_INTERVAL_MONTHS, type DrillInput, type DrillErrors } from "@/lib/backup-drill.pure";
 
 const DRILL_DUE_KEY = "next_restore_drill_due";
 
@@ -92,4 +94,59 @@ export async function runIntegrityCheckNow(): Promise<{ success: boolean; error?
 export async function getLastRestoreDrillSummary(): Promise<IntegrityCheckResult | null> {
   await requireCap("backup:manage");
   return getLastRestoreDrillResult();
+}
+
+export type RestoreDrillRow = {
+  id: number; drilledOn: string; backupFile: string; target: string; durationMin: number | null;
+  checks: string[]; result: string; note: string | null; byEmail: string;
+};
+
+/** ประวัติการซ้อมกู้คืน ใหม่สุดก่อน — ค่าเป็น string ล้วน (ส่งลง client ได้) */
+export async function listRestoreDrills(): Promise<RestoreDrillRow[]> {
+  await requireCap("backup:manage");
+  const rows = await prisma.backupRestoreDrill.findMany({ orderBy: [{ drilledOn: "desc" }, { id: "desc" }], take: 50 });
+  return rows.map((r) => ({
+    id: r.id, drilledOn: r.drilledOn.toISOString().slice(0, 10), backupFile: r.backupFile, target: r.target,
+    durationMin: r.durationMin, checks: r.checks, result: r.result, note: r.note, byEmail: r.byEmail,
+  }));
+}
+
+/**
+ * บันทึกผลซ้อมกู้คืน (บันทึกอย่างเดียว ไม่ได้กู้ข้อมูลในระบบ) แล้วตั้งรอบถัดไป = วันที่ซ้อม + 3 เดือน
+ * ไม่มีทางแก้/ลบผ่านหน้าเว็บ — เป็นหลักฐาน ISO · ตรวจข้อมูลด้วย validateDrill ชุดเดียวกับหน้าต่าง
+ */
+export async function recordRestoreDrill(input: DrillInput): Promise<{ success: boolean; error?: string; errors?: DrillErrors; nextDue?: string }> {
+  try {
+    const op = await requireCap("backup:manage");
+    const clean: DrillInput = {
+      drilledOn: String(input.drilledOn ?? ""), backupFile: String(input.backupFile ?? "").trim(), target: String(input.target ?? ""),
+      durationMin: input.durationMin == null ? null : Number(input.durationMin), checks: normalizeChecks(Array.isArray(input.checks) ? input.checks.map(String) : []),
+      result: String(input.result ?? ""), note: String(input.note ?? "").trim().slice(0, 2000),
+    };
+    const errors = validateDrill(clean, todayISOInThailand());
+    if (Object.keys(errors).length) return { success: false, error: "ข้อมูลยังไม่ครบ", errors };
+
+    const nextDue = addMonthsISO(clean.drilledOn, DRILL_INTERVAL_MONTHS);
+    const row = await prisma.$transaction(async (tx) => {
+      const created = await tx.backupRestoreDrill.create({
+        data: {
+          drilledOn: new Date(`${clean.drilledOn}T00:00:00Z`), backupFile: clean.backupFile, target: clean.target,
+          durationMin: clean.durationMin, checks: clean.checks, result: clean.result, note: clean.note || null, byEmail: op.email ?? "unknown",
+        },
+      });
+      // รอบถัดไปเลื่อนตามการซ้อมล่าสุดเสมอ — ซ้อมย้อนหลัง (วันที่เก่ากว่าครั้งล่าสุด) ไม่ดึงกำหนดถอยกลับ
+      const latest = await tx.backupRestoreDrill.findFirst({ orderBy: [{ drilledOn: "desc" }, { id: "desc" }], select: { drilledOn: true } });
+      const due = addMonthsISO((latest?.drilledOn ?? created.drilledOn).toISOString().slice(0, 10), DRILL_INTERVAL_MONTHS);
+      await tx.appSetting.upsert({ where: { key: DRILL_DUE_KEY }, update: { value: due }, create: { key: DRILL_DUE_KEY, value: due } });
+      return { ...created, due };
+    });
+    await logAudit({
+      entity: "backup", entityId: row.id, entityRef: clean.backupFile, action: "create", byEmail: op.email,
+      summary: `บันทึกผลซ้อมกู้คืน ${clean.drilledOn} — ${drillResultLabel(clean.result)} · รอบถัดไป ${row.due}`,
+    });
+    revalidatePath("/settings/backup");
+    return { success: true, nextDue: row.due ?? nextDue };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "บันทึกผลซ้อมไม่สำเร็จ" };
+  }
 }

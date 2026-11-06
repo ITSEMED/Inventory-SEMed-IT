@@ -1,5 +1,5 @@
 import {
-  ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow, PackageMinus,
+  ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow, PackageMinus, DatabaseBackup,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
@@ -33,7 +33,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request" | "ip_scan_host" | "signage";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request" | "ip_scan_host" | "signage" | "backup";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -77,7 +77,8 @@ export type AlertCategoryKey =
   | "resignedHolding"
   | "pdpaBreachUnreported"
   | "pdpaRequestDue"
-  | "screenOffline";
+  | "screenOffline"
+  | "restoreDrillDue";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -182,6 +183,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // ลาออกแล้วยังไม่ได้ของคืน — ชิ้นที่ไม่ได้ติ๊กคืนตอนตั้งลาออก (OffboardingDialog) · เรื้อรังแบบ noOwner:
   // ต้องรอคนเอาของมาคืน ทำวันนี้ไม่จบ จึงไม่บวกเลขแดง แต่อยู่ /today ให้กด "ได้รับคืนแล้ว" ที่โปรไฟล์ได้
   { key: "resignedHolding", title: "ลาออกแล้วยังค้างคืนอุปกรณ์", digestLabel: "📦 พนักงานลาออกแล้วยังค้างคืนอุปกรณ์", icon: PackageMinus, severity: "warning", empty: "ไม่มีพนักงานลาออกที่ค้างคืนอุปกรณ์", href: "/settings?tab=emp", surfaces: ["today", ...QUIET], kind: "state", entity: "employee", redRule: "never" },
+  { key: "restoreDrillDue", title: "ครบกำหนดซ้อมกู้คืนข้อมูล", digestLabel: "💾 ครบกำหนดซ้อมกู้คืนข้อมูล", icon: DatabaseBackup, severity: "warning", empty: "ซ้อมกู้คืนตามรอบแล้ว ยังไม่ถึงกำหนด", href: "/settings/backup", surfaces: ["today", ...QUIET], kind: "state", entity: "backup", redRule: "never" },
   { key: "m365OrphanLicense", title: "พ้นสภาพแล้วแต่ยังมี M365 license", digestLabel: "💸 M365 license ค้างพนักงานพ้นสภาพ", icon: UserX, severity: "warning", empty: "ไม่มี license ค้างพนักงานพ้นสภาพ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
   // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่กรอก — ไล่ทุกงวดที่ค้างตั้งแต่ต้นปี ไม่ใช่แค่งวดล่าสุด
   // (ผู้ใช้บอกว่างานหนักจนลืมกรอกสะสมได้หลายเดือน) · redRule=never เพราะเป็นงานเอกสารรายเดือน

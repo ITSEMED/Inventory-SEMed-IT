@@ -3,19 +3,26 @@
 import { DatePicker } from "@/components/ui/date-picker";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CalendarClock, ChevronRight, DatabaseBackup, Download, FileArchive, Loader2, RefreshCw, ScanSearch, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CalendarClock, ChevronRight, ClipboardCheck, DatabaseBackup, Download, FileArchive, Loader2, RefreshCw, ScanSearch, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { runManualBackup, downloadBackup, removeBackup, fetchBackupList, setNextRestoreDrillDue, runIntegrityCheckNow } from "@/lib/actions/backup";
 import type { BackupFile, CategoryBreakdownRow } from "@/lib/backup";
 import type { IntegrityCheckResult } from "@/lib/backup-integrity";
 import { TH_TIME_ZONE, daysUntil, formatDate, formatDateTime, todayISOInThailand } from "@/lib/utils";
 import { DataPage, Tag, formatBytes } from "@/components/settings/nx-data-parts";
+import type { RestoreDrillRow } from "@/lib/actions/backup";
+import { DRILL_INTERVAL_MONTHS, DRILL_WARN_DAYS, RESTORE_DRILL_CHECKS, drillTargetLabel, drillResultLabel } from "@/lib/backup-drill.pure";
+import { RestoreDrillDialog } from "./restore-drill-dialog";
+
+const durationText = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} ชม.${min % 60 ? ` ${min % 60} นาที` : ""}` : `${min} นาที`);
 
 interface Props {
   initialBackups: BackupFile[];
   categoryBreakdown: CategoryBreakdownRow[];
   drillDue: string | null;
   drillResult: IntegrityCheckResult | null;
+  drills: RestoreDrillRow[];
   /** เวลาของ server ตอนเรนเดอร์ — ใช้นับวันถึงกำหนดซ้อมกู้คืน ให้ HTML ฝั่ง server กับเบราว์เซอร์ตรงกัน */
   nowMs: number;
 }
@@ -30,7 +37,7 @@ const timeLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeStrin
  * แล้วเส้นเวลาไฟล์สำรอง จุดละไฟล์ (เก่า → ใหม่) กดจุดเพื่อดาวน์โหลดหรือลบไฟล์นั้น
  * ถัดลงมาคือสามอย่างที่บอกว่ากู้ได้จริง: ผลตรวจไฟล์ · กำหนดซ้อมกู้คืน · ชุดเต็มสำหรับเก็บนอกระบบ
  */
-export function BackupManager({ initialBackups, categoryBreakdown, drillDue, drillResult, nowMs }: Props) {
+export function BackupManager({ initialBackups, categoryBreakdown, drillDue, drillResult, drills, nowMs }: Props) {
   const { confirm, dialog } = useConfirm();
   const [backups, setBackups] = useState(initialBackups);
   const [selName, setSelName] = useState<string | null>(initialBackups[0]?.name ?? null);
@@ -40,6 +47,9 @@ export function BackupManager({ initialBackups, categoryBreakdown, drillDue, dri
   const [due, setDue] = useState(drillDue ?? "");
   const [dueDraft, setDueDraft] = useState(drillDue ?? "");
   const [editingDue, setEditingDue] = useState(false);
+  const [drillOpen, setDrillOpen] = useState(false);
+  const [showAllDrills, setShowAllDrills] = useState(false);
+  const router = useRouter();
 
   const sel = backups.find((b) => b.name === selName) ?? backups[0] ?? null;
   const latest = backups[0] ?? null;
@@ -213,10 +223,11 @@ export function BackupManager({ initialBackups, categoryBreakdown, drillDue, dri
 
           <div className="nxdm-row">
             <div className="nxdm-main">
-              <b>ซ้อมกู้คืนครั้งถัดไป<Tag tone={dueTone}>{dueText}</Tag></b>
-              <small>การตรวจไฟล์ไม่ได้ยืนยันว่ากู้ได้จริง ต้องมีคนรันสคริปต์กู้คืนเองไตรมาสละครั้ง</small>
+              <b>ซ้อมกู้คืนจริง{drills.length === 0 && !due ? <Tag tone="warn">ยังไม่เคยซ้อม</Tag> : <Tag tone={dueTone}>{dueText}</Tag>}</b>
+              <small>การตรวจไฟล์ไม่ได้ยืนยันว่ากู้ได้จริง ต้องมีคนลองกู้ไฟล์สำรองลงที่ทดสอบเอง ทุก {DRILL_INTERVAL_MONTHS} เดือน · บันทึกผลแล้วระบบตั้งรอบถัดไปให้ และเตือนในศูนย์แจ้งเตือนก่อนครบ {DRILL_WARN_DAYS} วัน</small>
             </div>
             <div className="nxdm-acts">
+              {!editingDue && <button type="button" className="nxr-btn" disabled={pending} onClick={() => setDrillOpen(true)}><ClipboardCheck aria-hidden="true" />บันทึกผลซ้อม</button>}
               {editingDue ? (
                 <>
                   <DatePicker className="nxdm-in" style={{ width: "auto" }} aria-label="วันที่ซ้อมกู้คืนครั้งถัดไป (เว้นว่าง = ยกเลิกกำหนด)" value={dueDraft} onChange={(nv: string) => setDueDraft(nv)} quick="future" />
@@ -227,6 +238,33 @@ export function BackupManager({ initialBackups, categoryBreakdown, drillDue, dri
                 <button type="button" className="nxr-btn" onClick={() => setEditingDue(true)}><CalendarClock aria-hidden="true" />{due ? "เปลี่ยนกำหนด" : "ตั้งกำหนด"}</button>
               )}
             </div>
+          </div>
+
+          {/* ประวัติซ้อมกู้คืน — หลักฐาน ISO ไม่มีปุ่มแก้/ลบ (ดู BackupRestoreDrill ใน schema) */}
+          <div className="nxdm-drills">
+            <h3>ประวัติการซ้อม{drills.length > 0 && <span> · {drills.length} ครั้ง</span>}</h3>
+            {drills.length === 0 ? (
+              <p className="nxdm-note">ยังไม่มีบันทึก — กด &quot;บันทึกผลซ้อม&quot; หลังลองกู้ไฟล์สำรองลงฐานข้อมูลทดสอบ</p>
+            ) : (
+              <ul>
+                {drills.slice(0, showAllDrills ? drills.length : 5).map((d) => (
+                  <li key={d.id}>
+                    <span className="d">{formatDate(d.drilledOn)}</span>
+                    <span className="t">
+                      <b>กู้ลง{drillTargetLabel(d.target)}{d.durationMin != null ? ` · ${durationText(d.durationMin)}` : ""}</b>
+                      <small>
+                        {d.backupFile} · ตรวจ {d.checks.length} จาก {RESTORE_DRILL_CHECKS.length} ข้อ · โดย {d.byEmail.split("@")[0]}
+                        {d.note ? ` · ${d.note}` : ""}
+                      </small>
+                    </span>
+                    <Tag tone={d.result === "pass" ? "ok" : d.result === "partial" ? "warn" : "bad"}>{drillResultLabel(d.result)}</Tag>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {drills.length > 5 && (
+              <button type="button" className="nxr-btn" onClick={() => setShowAllDrills((v) => !v)}>{showAllDrills ? "ย่อรายการ" : `ดูทั้งหมด ${drills.length} ครั้ง`}</button>
+            )}
           </div>
 
           <div className="nxdm-row">
@@ -257,6 +295,7 @@ export function BackupManager({ initialBackups, categoryBreakdown, drillDue, dri
         · ไฟล์ที่กดสำรองเองเก็บ 2 วัน และไม่เบียดไฟล์อัตโนมัติ
       </p>
       {dialog}
+      {drillOpen && <RestoreDrillDialog backups={backups} onClose={() => setDrillOpen(false)} onSaved={(next) => { setDrillOpen(false); if (next) { setDue(next); setDueDraft(next); } router.refresh(); }} />}
     </DataPage>
   );
 }

@@ -223,6 +223,8 @@ export const BACKUP_TABLES = [
   { key: "signageOverrides", model: "SignageOverride" },
   { key: "signageHistory", model: "SignageHistory" },
   { key: "signagePlayStats", model: "SignagePlayStat" },
+  // บันทึกผลซ้อมกู้คืน (หลักฐาน ISO)
+  { key: "backupRestoreDrills", model: "BackupRestoreDrill" },
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLES)[number]["key"];

@@ -6067,3 +6067,24 @@ model SignagePlayBatch {
   @@index([createdAt])
   @@map("signage_play_batches")
 }
+
+/// บันทึกผลซ้อมกู้คืนข้อมูลจริง (คนกู้ไฟล์สำรองลงที่ทดสอบแล้วตรวจผล) — คนละอย่างกับตรวจไฟล์อัตโนมัติ (backup-integrity.ts)
+/// หลักฐาน ISO: ไม่มีทางลบหรือแก้ผ่านหน้าเว็บ · บันทึกแล้วตั้ง AppSetting next_restore_drill_due เป็นอีก 3 เดือน (actions/backup.ts)
+model BackupRestoreDrill {
+  id          Int      @id @default(autoincrement())
+  drilledOn   DateTime @map("drilled_on") @db.Date
+  backupFile  String   @map("backup_file") @db.VarChar(120)
+  /// test_db | local | other
+  target      String   @db.VarChar(12)
+  durationMin Int?     @map("duration_min")
+  /// รหัสสิ่งที่ตรวจ ดู RESTORE_DRILL_CHECKS ใน lib/backup-drill.pure.ts
+  checks      String[] @default([])
+  /// pass | partial | fail
+  result      String   @db.VarChar(8)
+  note        String?
+  byEmail     String   @map("by_email") @db.VarChar(120)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([drilledOn])
+  @@map("backup_restore_drills")
+}
