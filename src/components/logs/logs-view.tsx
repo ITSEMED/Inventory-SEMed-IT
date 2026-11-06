@@ -302,7 +302,7 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
                         return <li key={x.id} title={formatDateTime(x.createdAt)}>{det ?? <span className="old">{entityLabel(x.entity)} #{x.entityId ?? x.id} — บันทึกเก่า ไม่มีชื่อ</span>}{!sameRef && det !== x.entityRef && x.entityRef && <> <code>{x.entityRef}</code></>}</li>;
                       })}
                     </ul>
-                    {items.some((x) => !logItemDetail(x)) && <p className="nxlg-hint">บันทึกที่เกิดก่อน 6 พ.ย. 2569 ไม่ได้เก็บชื่อของที่ลบไว้ จึงแสดงได้แค่รหัส</p>}
+                    {items.some((x) => !logItemDetail(x)) && <p className="nxlg-hint">บันทึกการลบถาวรก่อนปรับปรุงระบบ (6 พ.ย. 2569 ช่วงเย็น) ไม่ได้เก็บชื่อของที่ลบไว้ จึงแสดงได้แค่รหัส</p>}
                   </>
                 )}
               </div>
