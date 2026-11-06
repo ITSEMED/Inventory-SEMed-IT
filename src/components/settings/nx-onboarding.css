@@ -1,0 +1,28 @@
+/* แถบพนักงานใหม่ (หน้าพนักงาน) — ตัวย่อ nxon- · แบบที่ผู้ใช้เลือก docs/mockups/it-gaps-5-7.html ส่วนที่ 5 · อยู่ใต้ .nasx */
+.nxon { container-type: inline-size; container-name: nxon; display: grid; gap: 10px; margin-bottom: 16px; }
+.nxon > h2 { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxon > h2 span { font-weight: 400; }
+.nxon-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.nxon-card { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 20px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+.nxon-card.warn { border-color: color-mix(in srgb, var(--nx-warn) 55%, transparent); }
+.nxon-card header { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.nxon-card header i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgb(var(--nx-w) / 0.08); font-style: normal; font-size: 17px; }
+.nxon-card header div { display: grid; gap: 2px; min-width: 0; }
+.nxon-card header b { font-weight: 500; font-size: 15.5px; overflow-wrap: anywhere; }
+.nxon-card header span { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxon-card.warn header span { color: var(--nx-warn); }
+.nxon-card header em { font-style: normal; font-family: var(--nx-mono); font-size: 20px; font-weight: 300; }
+.nxon-bar { height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxon-bar i { display: block; height: 100%; background: var(--nx-ok); border-radius: inherit; }
+.nxon-card ol { display: grid; margin: 0; padding: 0; list-style: none; }
+.nxon-card li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; padding: 4px 0; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxon-card li > span:first-child { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-size: 13px; }
+.nxon-card li.done > span:first-child { background: var(--nx-ok); border-color: var(--nx-ok); color: var(--nx-inv-text); }
+.nxon-card li .t { display: grid; gap: 1px; min-width: 0; }
+.nxon-card li .t b { font-weight: 500; }
+.nxon-card li.done .t b { font-weight: 400; color: var(--nx-soft); }
+.nxon-card li .t small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nasx .nxon-card .nxr-btn { min-height: 44px; padding: 0 14px; font-size: 13.5px; text-decoration: none; }
+.nxon-card footer { display: flex; justify-content: flex-end; }
+.nasx .nxon-cancel { min-height: 44px; padding: 0 4px; font-size: 13.5px; color: var(--nx-muted); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+.nxon .nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

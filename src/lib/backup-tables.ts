@@ -225,6 +225,9 @@ export const BACKUP_TABLES = [
   { key: "signagePlayStats", model: "SignagePlayStat" },
   // บันทึกผลซ้อมกู้คืน (หลักฐาน ISO)
   { key: "backupRestoreDrills", model: "BackupRestoreDrill" },
+  // รับพนักงานใหม่ — หลัง employees/assets/accessRequests (อยู่ข้างบนแล้ว) แผนก่อนรายการจอง
+  { key: "onboardingPlans", model: "OnboardingPlan" },
+  { key: "onboardingReservations", model: "OnboardingReservation" },
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLES)[number]["key"];

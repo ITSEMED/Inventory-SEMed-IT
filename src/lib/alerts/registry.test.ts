@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { ALERT_CATEGORIES, ALERT_CATEGORY_BY_KEY, categoriesFor, countRedTier } from "./registry";
 
 test("registry: ครบ 47 หมวดและ key ไม่ซ้ำ", () => {
-  assert.equal(ALERT_CATEGORIES.length, 48);
-  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 48);
+  assert.equal(ALERT_CATEGORIES.length, 49);
+  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 49);
 });
 
 test("registry: ทุกหมวดมีข้อความครบ ไม่มีช่องว่างหลุด", () => {
@@ -18,11 +18,11 @@ test("registry: ทุกหมวดมีข้อความครบ ไม
 });
 
 test("registry: ทุกหมวดต้องอยู่บนกระดาน /alerts — กระดานคือที่รวมที่ครบที่สุด", () => {
-  assert.equal(categoriesFor("board").length, 48);
+  assert.equal(categoriesFor("board").length, 49);
 });
 
 test("registry: ทุกหมวดต้องเข้า digest — ไม่งั้นจะมีเรื่องที่ไม่มีใครรู้เลย", () => {
-  assert.equal(categoriesFor("digest").length, 48);
+  assert.equal(categoriesFor("digest").length, 49);
 });
 
 test("registry: countdown ทุกตัวต้อง throttle digest ส่วน state ต้องไม่ throttle", () => {
@@ -42,7 +42,7 @@ test("registry: กองงานสะสมไม่ขึ้นหน้า�
   const chronic = ALERT_CATEGORIES.filter((c) => c.redRule === "never").map((c) => c.key);
   // kpiPending = งานเอกสารรายเดือน กรอกช้าไปวันสองวันไม่ได้ทำให้ระบบพัง — ไม่ควรบวกเลขแดง
   // แต่ยังอยู่ใน /today เพราะกดเข้าไปกรอกทีละงวดได้จริง (เหตุผลเดียวกับ noOwner/lowStock)
-  assert.deepEqual(chronic.sort(), ["agentEdrMissing", "agentOffline", "ipScanNewUnknown", "kpiPending", "lowStock", "m365OrphanLicense", "m365VanishedAccount", "noOwner", "projectChangeRequestPending", "projectOverdue", "resignedHolding", "restoreDrillDue", "waitingPartsLong", "warrantyExpired"]);
+  assert.deepEqual(chronic.sort(), ["agentEdrMissing", "agentOffline", "ipScanNewUnknown", "kpiPending", "lowStock", "m365OrphanLicense", "m365VanishedAccount", "noOwner", "onboardingNotReady", "projectChangeRequestPending", "projectOverdue", "resignedHolding", "restoreDrillDue", "waitingPartsLong", "warrantyExpired"]);
   for (const k of chronic) {
     assert.ok(!ALERT_CATEGORY_BY_KEY[k as keyof typeof ALERT_CATEGORY_BY_KEY].surfaces.includes("dashboard"), `${k} ไม่ควรอยู่หน้าแรก`);
   }

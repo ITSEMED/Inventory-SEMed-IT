@@ -35,6 +35,8 @@ import dynamic from "next/dynamic";
 // react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
 import "./nx-settings-profile.css";
 import { OffboardingDialog } from "./offboarding-dialog";
+import { OnboardingDialog } from "./onboarding-dialog";
+import { OnboardingStrip } from "./onboarding-strip";
 const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
 
 export type DirAsset = { id: number; tag: string; type: string; model: string; serial: string };
@@ -260,6 +262,8 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
   const [openId, setOpenId] = useState<number | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [onboardOpen, setOnboardOpen] = useState(false);
+  const [onboardKey, setOnboardKey] = useState(0);
   const [pending, setPending] = useState<Person | null>(null); // delete-with-devices warning
   const [mergeFrom, setMergeFrom] = useState<Person | null>(null); // รวมโปรไฟล์ซ้ำ (employee)
   const [resignFor, setResignFor] = useState<Person | null>(null); // ถามวันที่พ้นสภาพก่อนปิดใช้งาน (employee)
@@ -392,12 +396,14 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
               <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>รายการ</button>
             </div>
             {toolbarExtra}
+            {kind === "employee" && <button type="button" className="nxr-btn" onClick={() => setOnboardOpen(true)}><Ic d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6" w={16} sw={2} />รับพนักงานใหม่</button>}
             <button type="button" className="nxr-btn pri" onClick={() => setAddOpen(true)}>
               <Ic d="M12 5v14M5 12h14" w={16} sw={2} />{kind === "employee" ? "เพิ่มพนักงาน" : "เพิ่มผู้ใช้"}
             </button>
           </div>
         </div>
       )}
+      {kind === "employee" && !embedded && <OnboardingStrip reloadKey={onboardKey} />}
 
       {embedded && team.length > 0 && <p className="nxset-gh">{kindLabel} · {team.length}</p>}
 
@@ -445,6 +451,7 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
         </Dialog>
       )}
 
+      {onboardOpen && <OnboardingDialog onClose={() => setOnboardOpen(false)} onDone={() => { setOnboardOpen(false); setOnboardKey((k) => k + 1); router.refresh(); }} />}
       {/* Add dialog */}
       {addOpen && <AddDialog kind={kind} departments={departments} jobTitles={jobTitles} onClose={() => setAddOpen(false)} onDone={() => { setAddOpen(false); router.refresh(); }} />}
 

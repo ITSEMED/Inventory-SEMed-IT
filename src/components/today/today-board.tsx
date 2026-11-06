@@ -46,6 +46,7 @@ export type TodayData = {
   nasLowSpace: AlertItem[];
   resignedHolding: AlertItem[];
   restoreDrillDue: AlertItem[];
+  onboardingNotReady: AlertItem[];
   pdpaBreachUnreported: AlertItem[];
   pdpaRequestDue: AlertItem[];
   screenOffline: AlertItem[];
@@ -76,6 +77,7 @@ const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
   { key: "nasLowSpace", title: "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", urgency: "backlog", tone: "warn" },
   { key: "resignedHolding", title: "ลาออกแล้วยังค้างคืนอุปกรณ์", urgency: "backlog", tone: "warn" },
   { key: "restoreDrillDue", title: "ครบกำหนดซ้อมกู้คืนข้อมูล", urgency: "backlog", tone: "warn" },
+  { key: "onboardingNotReady", title: "ใกล้วันเริ่มงานแต่ยังเตรียมไม่ครบ", urgency: "today", tone: "warn" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", urgency: "backlog" },
   { key: "hisPendingRequests", title: "คำร้องระบบ HIS รอรับเข้า", urgency: "backlog" },
   { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", urgency: "backlog" },

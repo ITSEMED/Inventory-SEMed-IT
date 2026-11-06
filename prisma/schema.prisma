@@ -457,6 +457,7 @@ model Employee {
   ideaSupport               IdeaSupporter[]
   ownedChangeSystems        ChangeSystem[]            @relation("ChangeSystemOwner")
   changeApprovals           SystemChangeApproval[]    @relation("ChangeApprover")
+  onboardingPlan            OnboardingPlan?
 
   @@index([departmentId])
   @@map("employees")
@@ -688,6 +689,7 @@ model Asset {
   rcaCases                RcaCase[]
   replacementItems        BudgetReplacementItem[]
   signageScreen           SignageScreen?
+  onboardingReservation   OnboardingReservation?
   @@index([categoryId])
   @@index([departmentId])
   @@index([status])
@@ -4761,6 +4763,7 @@ model AccessRequest {
   steps      AccessRequestStep[]
   tasks      AccessProvisionTask[]
   tokens     AccessApprovalToken[]
+  onboardingPlans OnboardingPlan[]
 
   @@index([status])
   @@index([kind, status])
@@ -6087,4 +6090,42 @@ model BackupRestoreDrill {
 
   @@index([drilledOn])
   @@map("backup_restore_drills")
+}
+
+/// แผนรับพนักงานใหม่ (หนึ่งคนหนึ่งแผน) — คู่ของหน้าต่างลาออก · แบบที่ผู้ใช้เลือก docs/mockups/it-gaps-5-7.html ส่วนที่ 5
+/// ความคืบหน้าคำนวณสดจากข้อมูลจริง (ใบขอสิทธิ์ อีเมลในทะเบียน งานเตรียมบัญชี การส่งมอบ) ดู lib/onboarding/progress.pure.ts
+/// ไม่มีคอลัมน์ "ติ๊กแล้ว" ให้คนติ๊กซ้ำ · handedOverAt = กด "ส่งมอบแล้ว" (จ่ายเครื่องที่จองจริง) · cancelledAt = ยกเลิกแผน (คืนเครื่องที่จอง)
+model OnboardingPlan {
+  id                Int       @id @default(autoincrement())
+  employeeId        Int       @unique @map("employee_id")
+  startDate         DateTime  @map("start_date") @db.Date
+  accessRequestId   Int?      @map("access_request_id")
+  handedOverAt      DateTime? @map("handed_over_at")
+  handedOverByEmail String?   @map("handed_over_by_email") @db.VarChar(120)
+  cancelledAt       DateTime? @map("cancelled_at")
+  createdByEmail    String    @map("created_by_email") @db.VarChar(120)
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  employee      Employee                @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  accessRequest AccessRequest?          @relation(fields: [accessRequestId], references: [id], onDelete: SetNull)
+  reservations  OnboardingReservation[]
+
+  @@index([startDate])
+  @@map("onboarding_plans")
+}
+
+/// เครื่องสำรองที่จองไว้ให้พนักงานใหม่ — assetId unique = เครื่องหนึ่งจองได้แผนเดียว
+/// จ่ายให้คนอื่นไม่ได้จนกว่าจะส่งมอบหรือยกเลิกแผน (ด่าน reservationBlockedReason ใน lib/onboarding/reserve-guard.ts)
+/// ส่งมอบแล้ว/ยกเลิกแผน → ลบแถว (ประวัติการจ่ายอยู่ใน AssetMovement แล้ว)
+model OnboardingReservation {
+  id        Int      @id @default(autoincrement())
+  planId    Int      @map("plan_id")
+  assetId   Int      @unique @map("asset_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  plan  OnboardingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  asset Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+  @@map("onboarding_reservations")
 }

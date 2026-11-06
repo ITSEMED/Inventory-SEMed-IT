@@ -35,6 +35,7 @@ import { ImageLightbox } from "@/components/ui/image-lightbox";
 import "@/components/access-requests/nx-access.css";
 import "@/components/pm/nx-pm-dialogs.css";
 import "@/components/access-requests/nx-access-link.css";
+import { OnboardingDialog } from "@/components/settings/onboarding-dialog";
 
 type Req = AccessRequest & {
   employee: Pick<Employee, "id" | "fullName"> | null;
@@ -82,6 +83,7 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   const [copied, setCopied] = useState<"url" | "track" | null>(null);
   const [nationalId, setNationalId] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
+  const [onboardOpen, setOnboardOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const { confirm, dialog } = useConfirm();
 
@@ -274,6 +276,7 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
             <dd className="act">
               <span>{req.employee?.fullName ?? <span className="nxp-none">ยังไม่ได้ผูก</span>}</span>
               {canIssueLink && <button type="button" onClick={() => setOpen("employee")}>{req.employee ? "เปลี่ยน" : "ผูกพนักงาน"}</button>}
+              {canIssueLink && !req.employee && req.kind === "grant" && !["rejected", "cancelled"].includes(req.status) && <button type="button" onClick={() => setOnboardOpen(true)}>ตั้งเป็นพนักงานใหม่</button>}
             </dd>
           </div>
           {req.trackToken && (
@@ -502,6 +505,7 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           )}
         </DialogContent>
       </Dialog>
+      {onboardOpen && <OnboardingDialog grantId={req.id} onClose={() => setOnboardOpen(false)} onDone={() => { setOnboardOpen(false); router.refresh(); }} />}
       <Dialog open={open === "employee"} onOpenChange={(v) => { if (!v) setOpen(null); }}>
         <DialogContent className={cn(NX_DIALOG, "nxpw nxpe max-w-[600px]")}>
           {open === "employee" && (

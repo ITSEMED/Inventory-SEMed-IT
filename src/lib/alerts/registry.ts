@@ -1,5 +1,5 @@
 import {
-  ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow, PackageMinus, DatabaseBackup,
+  ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow, PackageMinus, DatabaseBackup, UserPlus,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
@@ -78,7 +78,8 @@ export type AlertCategoryKey =
   | "pdpaBreachUnreported"
   | "pdpaRequestDue"
   | "screenOffline"
-  | "restoreDrillDue";
+  | "restoreDrillDue"
+  | "onboardingNotReady";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -184,6 +185,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // ต้องรอคนเอาของมาคืน ทำวันนี้ไม่จบ จึงไม่บวกเลขแดง แต่อยู่ /today ให้กด "ได้รับคืนแล้ว" ที่โปรไฟล์ได้
   { key: "resignedHolding", title: "ลาออกแล้วยังค้างคืนอุปกรณ์", digestLabel: "📦 พนักงานลาออกแล้วยังค้างคืนอุปกรณ์", icon: PackageMinus, severity: "warning", empty: "ไม่มีพนักงานลาออกที่ค้างคืนอุปกรณ์", href: "/settings?tab=emp", surfaces: ["today", ...QUIET], kind: "state", entity: "employee", redRule: "never" },
   { key: "restoreDrillDue", title: "ครบกำหนดซ้อมกู้คืนข้อมูล", digestLabel: "💾 ครบกำหนดซ้อมกู้คืนข้อมูล", icon: DatabaseBackup, severity: "warning", empty: "ซ้อมกู้คืนตามรอบแล้ว ยังไม่ถึงกำหนด", href: "/settings/backup", surfaces: ["today", ...QUIET], kind: "state", entity: "backup", redRule: "never" },
+  { key: "onboardingNotReady", title: "ใกล้วันเริ่มงานแต่ยังเตรียมไม่ครบ", digestLabel: "🧑‍💼 พนักงานใหม่ใกล้เริ่มงานแต่ยังเตรียมไม่ครบ", icon: UserPlus, severity: "warning", empty: "พนักงานใหม่ทุกคนเตรียมครบแล้ว", href: "/settings?tab=emp", surfaces: ["today", ...QUIET], kind: "state", entity: "employee", redRule: "never" },
   { key: "m365OrphanLicense", title: "พ้นสภาพแล้วแต่ยังมี M365 license", digestLabel: "💸 M365 license ค้างพนักงานพ้นสภาพ", icon: UserX, severity: "warning", empty: "ไม่มี license ค้างพนักงานพ้นสภาพ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
   // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่กรอก — ไล่ทุกงวดที่ค้างตั้งแต่ต้นปี ไม่ใช่แค่งวดล่าสุด
   // (ผู้ใช้บอกว่างานหนักจนลืมกรอกสะสมได้หลายเดือน) · redRule=never เพราะเป็นงานเอกสารรายเดือน

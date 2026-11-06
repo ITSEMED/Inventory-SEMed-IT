@@ -41,7 +41,7 @@ export const BELL_GROUP_SCOPE: Record<string, BellScopeKey> = {
   expirySoon: "expiry",
   pdpaBreach: "pdpa", pdpaRequest: "pdpa",
   screenOffline: "signage",
-  noowner: "backlog", warrantyExpired: "backlog", lowstock: "backlog", expiryLater: "backlog", resignedHolding: "backlog", restoreDrillDue: "backlog",
+  noowner: "backlog", warrantyExpired: "backlog", lowstock: "backlog", expiryLater: "backlog", resignedHolding: "backlog", restoreDrillDue: "backlog", onboardingNotReady: "backlog",
 };
 
 /** href ของจุดแดงที่เมนูข้าง (menuDots ใน getAlertPulse) → กลุ่มงาน */

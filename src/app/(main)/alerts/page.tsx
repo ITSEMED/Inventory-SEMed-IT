@@ -63,6 +63,7 @@ export default async function AlertsPage() {
           nasLowSpace: a.nasLowSpace,
           resignedHolding: a.resignedHolding,
           restoreDrillDue: a.restoreDrillDue,
+          onboardingNotReady: a.onboardingNotReady,
           pdpaBreachUnreported: a.pdpaBreachUnreported,
           pdpaRequestDue: a.pdpaRequestDue,
           screenOffline: a.screenOffline,

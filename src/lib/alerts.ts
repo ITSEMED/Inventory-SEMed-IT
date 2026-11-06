@@ -27,6 +27,7 @@ import { buildNasAlerts } from "@/lib/nas/nas-alerts";
 import { loadIpScanNewUnknownAlerts } from "@/lib/ip-scanner/alert";
 import { loadSignageOfflineAlerts } from "@/lib/signage/signage-alerts-load";
 import { loadRestoreDrillAlerts } from "@/lib/backup-drill-alerts";
+import { loadOnboardingAlerts } from "@/lib/onboarding/alerts";
 import { buildPdpaBreachAlerts, buildPdpaRequestAlerts, PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
 
 export type AlertItem = {
@@ -102,6 +103,7 @@ export type Alerts = {
   nasLowSpace: AlertItem[];   // วอลุ่มของ NAS ที่พื้นที่เหลือต่ำกว่าเกณฑ์
   resignedHolding: AlertItem[]; // อุปกรณ์ที่ยังผูกกับพนักงานที่ลาออกแล้ว (ไม่ได้ติ๊กคืนตอนตั้งลาออก)
   restoreDrillDue: AlertItem[]; // ครบกำหนดซ้อมกู้คืน หรือยังไม่เคยซ้อม (backup-drill-alerts.ts)
+  onboardingNotReady: AlertItem[]; // พนักงานใหม่ใกล้เริ่มงานแต่ยังเตรียมไม่ครบ (onboarding/alerts.ts)
   pdpaBreachUnreported: AlertItem[]; // เหตุละเมิด PDPA ที่ยังไม่แจ้ง สคส. และไม่ได้บันทึกเหตุผลที่ไม่ต้องแจ้ง
   pdpaRequestDue: AlertItem[];  // คำขอเจ้าของข้อมูลที่ยังเปิด เหลือ ≤ 7 วันก่อนครบ 30 วัน หรือเลยแล้ว
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
@@ -647,6 +649,9 @@ export async function getAlerts(): Promise<Alerts> {
   // ซ้อมกู้คืนข้อมูล (หมวดที่ 48) — query แยกเหมือนกัน · กติกาที่ backup-drill.pure.ts (drillAlertState)
   const restoreDrillDue = await loadRestoreDrillAlerts(now);
 
+  // รับพนักงานใหม่ (หมวดที่ 49) — query แยก · กติกาที่ onboarding/progress.pure.ts (warn)
+  const onboardingNotReady = await loadOnboardingAlerts();
+
   // NAS (ADR 0026) — กติกาอยู่ที่ nas/nas-alerts.ts ที่เดียว
   const { nasDegraded, nasOffline, nasLowSpace }: Record<"nasDegraded" | "nasOffline" | "nasLowSpace", AlertItem[]> = buildNasAlerts(nasRows, now.getTime());
 
@@ -761,7 +766,7 @@ export async function getAlerts(): Promise<Alerts> {
     hisPendingRequests, crmPendingRequests, facilityPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
-    nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue, screenOffline, restoreDrillDue,
+    nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue, screenOffline, restoreDrillDue, onboardingNotReady,
   }, now, ackRows);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

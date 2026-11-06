@@ -1,5 +1,6 @@
 "use server";
 
+import { reservationBlockedReason } from "@/lib/onboarding/reserve-guard";
 import { findOrCreateVendorId } from "@/lib/vendor-resolve";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type RepairOutcome, type RepairType, type ClaimOutcome } from "@prisma/client";
@@ -405,6 +406,8 @@ export async function closeRepair(input: {
       if (shouldTouchAsset) {
         // มีคนรับ หรือระบุแค่แผนก (ของกลางไม่สังกัดใครในแผนก เช่น ปริ้นเตอร์ใช้ร่วมกัน) ก็ถือว่า "มีผู้รับคืน" ทั้งคู่
         const hasRecipient = input.toEmployeeId != null || !!input.recipientName?.trim() || resolvedDeptId != null;
+        // เครื่องที่จองไว้ให้พนักงานใหม่คืนให้คนอื่นไม่ได้ (lib/onboarding/reserve-guard.ts)
+        if (hasRecipient) { const reserved = await reservationBlockedReason(tx, ticket.assetId, input.toEmployeeId); if (reserved) throw new Error(reserved); }
         await tx.assetMovement.create({
           data: {
             assetId: ticket.assetId,

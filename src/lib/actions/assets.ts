@@ -1,5 +1,6 @@
 "use server";
 
+import { reservationBlockedReason } from "@/lib/onboarding/reserve-guard";
 import { findOrCreateVendorId } from "@/lib/vendor-resolve";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type OsLicenseType, type WipeMethod, type RepairOutcome, type ClaimOutcome } from "@prisma/client";
@@ -83,7 +84,7 @@ export async function issueAsset(input: {
         throw new Error("อุปกรณ์นี้มีผู้ถือครองแล้ว — รีเฟรชหน้าจอแล้วลองใหม่");
       }
       // เครื่องที่อยู่ระหว่างซ่อมเบิกไม่ได้ — ไม่งั้นสถานะกลายเป็น active แล้ว closeRepair ข้าม repair_in (ดู status-guards.ts)
-      const blocked = issueBlockedReason(asset.status);
+      const blocked = issueBlockedReason(asset.status) ?? await reservationBlockedReason(tx, asset.id, input.toEmployeeId);
       if (blocked) throw new Error(blocked);
       // ถ้าอุปกรณ์มีเจ้าของเดิมอยู่แล้ว และย้ายให้พนักงานคนใหม่ (คนละคน) → เป็น "โอนย้าย" ไม่ใช่ "เบิก"
       const isTransfer =
