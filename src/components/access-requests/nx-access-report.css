@@ -151,8 +151,10 @@
 @container nxarm (max-width: 940px) { .nxar-chips { padding: 0 16px 14px; } }
 /* แถบตัวกรองบนสุด: แผนก ผู้ขอ ช่วงวันที่ อยู่ในแถวเดียว เห็นและใช้ได้ทันทีโดยไม่ต้องเลื่อนหา */
 .nxar-top { padding: 12px 16px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); gap: 8px 16px; }
-.nxar-top select.nxar-in { min-width: 190px; }
-@container nxar (max-width: 700px) { .nxar-top select.nxar-in { min-width: 0; } }
+.nxar-top select.nxar-in ,
+.nxar-top button[role="combobox"].nxar-in { min-width: 190px; }
+@container nxar (max-width: 700px) { .nxar-top select.nxar-in ,
+.nxar-top button[role="combobox"].nxar-in { min-width: 0; } }
 .nxar-grid > .c12 { grid-column: 1 / -1; }
 @container nxar (max-width: 700px) { .nxar-flt > * { flex: 1 1 100%; } .nxar-flt label { display: grid; grid-template-columns: 64px minmax(0, 1fr); } .nxar-flt .nxar-in { width: 100%; } }
 /* ช่วงของกราฟแบบรายสัปดาห์: ป้ายยาวกว่า จึงให้คอลัมน์กว้างขึ้นแล้วเลื่อนแนวนอนในการ์ด */

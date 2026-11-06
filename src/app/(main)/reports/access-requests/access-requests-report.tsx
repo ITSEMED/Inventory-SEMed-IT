@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -472,8 +473,8 @@ export function AccessRequestsReport({ rows, departments, preparedBy }: Props) {
             {personCounts.map((p) => <option key={p.person} value={p.person}>{p.person} ({p.count} ใบ)</option>)}
           </select>
         </label>
-        <label>ตั้งแต่ <input type="date" className="nxar-in" value={dateFrom} max={dateTo || undefined} onChange={(e) => pickFrom(e.target.value)} /></label>
-        <label>ถึง <input type="date" className="nxar-in" value={dateTo} min={dateFrom || undefined} onChange={(e) => pickTo(e.target.value)} /></label>
+        <label>ตั้งแต่ <DatePicker className="nxar-in" value={dateFrom} onChange={(nv: string) => pickFrom(nv)} max={dateTo || undefined} quick="from" /></label>
+        <label>ถึง <DatePicker className="nxar-in" value={dateTo} onChange={(nv: string) => pickTo(nv)} min={dateFrom || undefined} quick="to" /></label>
         {personFilter !== "all" && (
           <a className="nxar-btn" href={printAllHref({ fullName: personFilter, employeeId: selectedPersonEmployeeId })} target="_blank" rel="noopener noreferrer">ปริ้นทุกใบของ {personFilter}</a>
         )}

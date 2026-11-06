@@ -1,7 +1,8 @@
 /* อุปกรณ์ตามห้อง (/rooms) · แบบ docs/mockups/rooms-nx-minimal.html · ตัวย่อ class: nxrm- · รากใช้ .nxr (container) + .nxr-wrap ร่วมกับคำร้อง
    ความกว้างของเนื้อหา: >900 ตึก 4 คอลัมน์ · ≤900 2 คอลัมน์ · ≤560 คอลัมน์เดียว · การ์ดชั้น ≤900 เรียงลงแถวเดียว */
 .nxrm-mono { font-family: var(--font-geist-mono), monospace; font-variant-numeric: tabular-nums; }
-.nasx .nxrm :is(button, input, select, a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nasx .nxrm :is(button, input, select, a):focus-visible ,
+.nasx .nxrm :is(button, input, button[role="combobox"], a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
 .nasx .nxrm a { color: inherit; text-decoration: none; }
 .nxrm .nxr-wrap { gap: 20px; }
 .nxrm .nx-card { padding: 20px; border-radius: 24px; }

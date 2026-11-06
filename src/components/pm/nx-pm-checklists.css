@@ -86,7 +86,8 @@
 .nxcl-er.sec:first-child { margin-top: 0; }
 .nxcl-er > i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
 .nxcl-er .ex { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; font-size: 13px; color: var(--nx-muted); min-width: 0; }
-.nxcl-er .ex select.nxcl-in { flex: 0 1 230px; width: auto; }
+.nxcl-er .ex select.nxcl-in ,
+.nxcl-er .ex button[role="combobox"].nxcl-in { flex: 0 1 230px; width: auto; }
 .nxcl-er .ex label { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .nxcl-er .ex label input.nxcl-in { width: 84px; padding: 0 10px; text-align: center; }
 .nasx .nxcl .nx-seg button { min-height: 44px; }
@@ -130,7 +131,8 @@ textarea.nxcl-in { height: auto; padding: 10px 14px; line-height: 1.6; resize: v
   .nxcl-facts div:nth-child(odd) { border-left: 0; padding-left: 0; } .nxcl-facts div:nth-child(n+3) { border-top: 1px solid var(--nx-line); }
   .nxcl-it { grid-template-columns: 28px minmax(0, 1fr); } .nxcl-ans { grid-column: 2; flex-wrap: wrap; white-space: normal; }
   .nxcl-er > .nxcl-in.lb { grid-column: 2 / -1; } .nxcl-er > .nxcl-ops { grid-column: 2 / -1; justify-content: flex-end; }
-  .nxcl-er .ex select.nxcl-in { flex: 1 1 160px; } .nxcl-er .ex label input.nxcl-in { width: 72px; }
+  .nxcl-er .ex select.nxcl-in ,
+.nxcl-er .ex button[role="combobox"].nxcl-in { flex: 1 1 160px; } .nxcl-er .ex label input.nxcl-in { width: 72px; }
   .nxcl-acts .nxr-btn, .nxcl-add .nxr-btn { flex: 1 1 auto; }
   .nxcl-two { grid-template-columns: minmax(0, 1fr); }
 }
@@ -142,7 +144,8 @@ textarea.nxcl-in.lb { min-height: 44px; padding: 10px 14px; line-height: 1.5; re
 .nxcl-fld small { font-size: 13px; color: var(--nx-muted); }
 .nxcl-fld .nxcl-err, .nxcl-items-err { grid-column: auto; margin: 0; font-size: 13px; color: var(--nx-crit); }
 .nxcl-in[aria-invalid="true"] { border-color: var(--nx-crit); }
-.nxcl-er .ex select.nxcl-in:disabled { opacity: .6; }
+.nxcl-er .ex select.nxcl-in:disabled ,
+.nxcl-er .ex button[role="combobox"].nxcl-in:disabled { opacity: .6; }
 
 .nxcl-body { margin-top: 16px; }
 .nxcl-body:focus-visible { outline: none; }

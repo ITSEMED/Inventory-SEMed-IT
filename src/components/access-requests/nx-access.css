@@ -231,11 +231,14 @@
 .nxp-tbtools .nxr-chip svg { width: 15px; height: 15px; flex: none; }
 .nxp-tbtools .nxr-chip:disabled { opacity: .45; cursor: not-allowed; }
 .nxp-ssel { display: none; }
-.nxp-ssel select { appearance: none; height: 44px; max-width: 100%; padding: 0 36px 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxp-ssel select ,
+.nxp-ssel button[role="combobox"] { appearance: none; height: 44px; max-width: 100%; padding: 0 36px 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 13.5px; cursor: pointer; }
 .nxp-ssel { position: relative; }
 .nxp-ssel::after { content: ""; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--nx-muted); border-bottom: 1.5px solid var(--nx-muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-.nxp-ssel select option { color: #0f1419; background: #fff; }
-.nasx .nxp-ssel select:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxp-ssel select option ,
+.nxp-ssel button[role="combobox"] option { color: #0f1419; background: #fff; }
+.nasx .nxp-ssel select:focus-visible ,
+.nasx .nxp-ssel button[role="combobox"]:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
 .nxp-menuw { position: relative; }
 .nxp-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; min-width: 220px; padding: 8px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
 .nxp-menu label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; cursor: pointer; font-size: 14px; }

@@ -7,6 +7,7 @@ import { Calendar as CalendarIcon, X, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePanelWheel } from "@/lib/use-panel-wheel";
 import { useFieldControl, useFieldHasLabel } from "./field";
+import { isNxClass } from "./nx-bare";
 
 const TH_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -43,6 +44,29 @@ function addDays(n: number): Date {
   d.setDate(d.getDate() + n);
   return d;
 }
+/**
+ * ชุดปุ่มลัดใต้ปฏิทิน — เลือกตามลักษณะงานของช่อง (วิเคราะห์ 2569-11-06):
+ * - future: นัด/กำหนดล่วงหน้า (นัดซ่อมบำรุง, วันครบกำหนด, ตั้งเวลาฉาย) — ค่าเดิม
+ * - past: บันทึกสิ่งที่เกิดขึ้นแล้ว (วันที่ซื้อ, เปลี่ยนแบต, เกิดเหตุ) — ส่วนใหญ่เป็นวันนี้หรือไม่กี่วันก่อน
+ * - from: ช่อง "ตั้งแต่" ของตัวกรองรายงาน — ต้นเดือน/ต้นเดือนก่อน/ต้นปี
+ * - to: ช่อง "ถึง" ของตัวกรองรายงาน — วันนี้/สิ้นเดือนก่อน
+ * - none: ไม่มีปุ่มลัด
+ */
+export type DateQuick = "future" | "past" | "from" | "to" | "none";
+function quickItems(kind: DateQuick): { l: string; d: () => Date }[] {
+  const t = () => addDays(0);
+  switch (kind) {
+    case "past": return [{ l: "วันนี้", d: t }, { l: "เมื่อวาน", d: () => addDays(-1) }, { l: "7 วันก่อน", d: () => addDays(-7) }];
+    case "from": return [
+      { l: "ต้นเดือน", d: () => { const d = t(); return new Date(d.getFullYear(), d.getMonth(), 1); } },
+      { l: "เดือนก่อน", d: () => { const d = t(); return new Date(d.getFullYear(), d.getMonth() - 1, 1); } },
+      { l: "ต้นปี", d: () => new Date(t().getFullYear(), 0, 1) },
+    ];
+    case "to": return [{ l: "วันนี้", d: t }, { l: "สิ้นเดือนก่อน", d: () => { const d = t(); return new Date(d.getFullYear(), d.getMonth(), 0); } }];
+    case "none": return [];
+    default: return [{ l: "วันนี้", d: t }, { l: "พรุ่งนี้", d: () => addDays(1) }, { l: "+7 วัน", d: () => addDays(7) }];
+  }
+}
 /** ปีที่เลือกได้ (ค.ศ.) — ผูกกับ min/max ถ้ามี ไม่งั้นให้ช่วงกว้างพอใช้งานจริง */
 function yearRange(min?: Date, max?: Date): number[] {
   const lo = min ? min.getFullYear() : new Date().getFullYear() - 15;
@@ -66,12 +90,15 @@ export interface DatePickerProps {
   unavailable?: { from: string; to: string }[];
   /** คำอธิบายใต้ปฏิทินเมื่อมี unavailable เช่น "มีคนจองแล้ว เลือกไม่ได้" */
   unavailableNote?: string;
+  /** ชุดปุ่มลัด (ดู DateQuick) — default "future" */
+  quick?: DateQuick;
+  style?: React.CSSProperties;
 }
 
 /** ลายของวันที่จองแล้ว — ใช้ทั้งช่องวันและตัวอย่างในคำอธิบาย (แผงอยู่นอก .nasx จึงใช้ token กลาง --warm) */
 const BOOKED_HATCH = "bg-[repeating-linear-gradient(135deg,hsl(var(--warm)/0.2)_0_4px,transparent_4px_8px)]";
 
-export function DatePicker({ value, onChange, min, max, placeholder = "เลือกวันที่", disabled, clearable = true, className, id: idProp, title, unavailable, unavailableNote, ...rest }: DatePickerProps) {
+export function DatePicker({ value, onChange, min, max, placeholder = "เลือกวันที่", disabled, clearable = true, className, id: idProp, title, unavailable, unavailableNote, quick = "future", style, ...rest }: DatePickerProps) {
   // รับ id/aria-describedby จาก <Field> ที่ครอบอยู่ เหมือน Input/Textarea — ถ้าไม่ทำ
   // <Label htmlFor> ของ Field จะชี้ไปยัง id ที่ไม่มีอยู่จริง แล้วปุ่มนี้จะไม่มีชื่อจากป้ายกำกับ
   // (ฟอร์มขอยืมมีปุ่มวันที่สองปุ่มที่ชื่อ "เลือกวันที่" เหมือนกันเป๊ะ — แยกไม่ออกด้วย screen reader)
@@ -326,12 +353,12 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         </p>
       )}
       <div className="mt-2 flex items-center gap-1 border-t border-border/70 pt-2">
-        {[{ l: "วันนี้", n: 0 }, { l: "พรุ่งนี้", n: 1 }, { l: "+7 วัน", n: 7 }].map((q) => {
-          const target = addDays(q.n);
+        {quickItems(quick).map((q) => {
+          const target = q.d();
           // ปุ่มลัดต้องเคารพ min/max และวันที่จองแล้วเหมือนตารางวัน — ห้ามเลือกวันที่ผู้เรียกกำหนดว่าเลือกไม่ได้
           const isOutOfRange = (minDate && target < minDate) || (maxDate && target > maxDate) || isBooked(target);
           return (
-            <button key={q.n} type="button" disabled={isOutOfRange} onClick={() => !isOutOfRange && pick(target)}
+            <button key={q.l} type="button" disabled={isOutOfRange} onClick={() => !isOutOfRange && pick(target)}
               className="flex-1 rounded-lg border border-border-strong px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-[hsl(var(--svc)/0.4)] hover:text-[hsl(var(--svc))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] disabled:pointer-events-none disabled:opacity-25">
               {q.l}
             </button>
@@ -354,6 +381,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         type="button"
         id={id}
         title={title}
+        style={style}
         aria-label={rest["aria-label"] ?? title ?? (hasFieldLabel ? undefined : placeholder)}
         aria-describedby={field["aria-describedby"]}
         aria-haspopup="dialog"
@@ -361,11 +389,14 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         disabled={disabled}
         onClick={() => { if (!open) makeRoom(); setOpen((o) => !o); }}
         className={cn(
+          isNxClass(className)
+            ? "flex w-full items-center gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50"
+            : cn(
           "flex h-11 sm:h-9 w-full items-center gap-2 rounded-xl border border-input bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color]",
           // hsl(var(--svc)) ไม่ใช่ --primary ตรงๆ — เหมือน input.tsx (2569-09-15 ดูคอมเมนต์เต็มที่นั่น)
           "focus:border-[hsl(var(--svc)/0.4)] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--svc)/0.15)] dark:focus:shadow-[0_0_20px_-6px_hsl(var(--svc)/0.55)]",
           open && "border-[hsl(var(--svc)/0.4)] ring-2 ring-[hsl(var(--svc)/0.15)]",
-          "disabled:cursor-not-allowed disabled:opacity-50",
+          "disabled:cursor-not-allowed disabled:opacity-50"),
           className
         )}
       >

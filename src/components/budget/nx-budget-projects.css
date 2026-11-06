@@ -11,7 +11,8 @@
  */
 /* ── ของใช้ร่วมของ 3 หน้าโครงการ ── */
 .nxbg-pdf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.nxbg-pdf select.nxbg-in { padding: 0 8px; font-size: 13.5px; }
+.nxbg-pdf select.nxbg-in ,
+.nxbg-pdf button[role="combobox"].nxbg-in { padding: 0 8px; font-size: 13.5px; }
 .nxbg-crumb { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .nxbg-warn { color: var(--nx-warn); }
 .nxbg-flag { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--nx-info); white-space: nowrap; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -216,9 +217,9 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
           ))}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <input className="nxdm-in" type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setRange("custom"); setPage(1); }} aria-label="ตั้งแต่วันที่" style={{ width: "auto" }} />
+          <DatePicker className="nxdm-in" style={{ width: "auto" }} aria-label="ตั้งแต่วันที่" value={from} onChange={(nv: string) => { setFrom(nv); setRange("custom"); setPage(1); }} max={to || undefined} quick="from" />
           <span className="nxdm-note">ถึง</span>
-          <input className="nxdm-in" type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setRange("custom"); setPage(1); }} aria-label="ถึงวันที่" style={{ width: "auto" }} />
+          <DatePicker className="nxdm-in" style={{ width: "auto" }} aria-label="ถึงวันที่" value={to} onChange={(nv: string) => { setTo(nv); setRange("custom"); setPage(1); }} min={from || undefined} quick="to" />
         </div>
         <label className="nxdm-note" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           โหลดย้อนหลัง

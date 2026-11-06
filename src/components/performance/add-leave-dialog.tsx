@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { todayISOInThailand } from "@/lib/utils";
 import { useId, useState } from "react";
 import type { LeaveType } from "@prisma/client";
@@ -66,7 +67,7 @@ export function AddLeaveDialog({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={`${id}-date`}>วันที่</Label>
-              <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <DatePicker id={`${id}-date`} value={date} onChange={(nv: string) => setDate(nv)} quick="future" />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={`${id}-days`}>จำนวนวัน</Label>

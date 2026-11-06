@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -255,8 +256,8 @@ export function MovementsNxView({ rows, rangeKey, fromDay, toDay, capped }: {
         </div>
         {customOpen && (
           <div className="nxrp-custom nx-still">
-            <label>ตั้งแต่วันที่<input type="date" value={cf} max={ct || undefined} onChange={(e) => setCf(e.target.value)} /></label>
-            <label>ถึงวันที่<input type="date" value={ct} min={cf || undefined} onChange={(e) => setCt(e.target.value)} /></label>
+            <label>ตั้งแต่วันที่<DatePicker value={cf} onChange={(nv: string) => setCf(nv)} max={ct || undefined} quick="from" /></label>
+            <label>ถึงวันที่<DatePicker value={ct} onChange={(nv: string) => setCt(nv)} min={cf || undefined} quick="to" /></label>
             <button type="button" className="nxr-btn" disabled={!cf || !ct} title={cf && ct ? undefined : "กรอกวันที่ให้ครบทั้งสองช่องก่อน"}
               onClick={() => go("custom", `&from=${cf}&to=${ct}`)}>ใช้ช่วงนี้</button>
           </div>

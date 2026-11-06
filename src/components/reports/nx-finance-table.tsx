@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Columns3, Search, SlidersHorizontal } from "lucide-react";
 import { inDateRange } from "@/lib/utils/date-range";
@@ -217,9 +218,9 @@ export function NxFinanceTable<T>({
             <div className="nxfn-fld dates">
               <span>{dateRange.label}</span>
               <div className="nxfn-dates">
-                <input type="date" className="nxdm-in" aria-label={`${dateRange.label} ตั้งแต่`} value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} />
+                <DatePicker className="nxdm-in" aria-label={`${dateRange.label} ตั้งแต่`} value={dateFrom} onChange={(nv: string) => { setDateFrom(nv); setPage(1); }} max={dateTo || undefined} quick="from" />
                 <span aria-hidden="true">–</span>
-                <input type="date" className="nxdm-in" aria-label={`${dateRange.label} ถึง`} value={dateTo} min={dateFrom || undefined} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} />
+                <DatePicker className="nxdm-in" aria-label={`${dateRange.label} ถึง`} value={dateTo} onChange={(nv: string) => { setDateTo(nv); setPage(1); }} min={dateFrom || undefined} quick="to" />
               </div>
             </div>
           )}

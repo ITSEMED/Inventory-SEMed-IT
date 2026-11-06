@@ -9,8 +9,10 @@
 .nasx .nxsrp-ctl .nx-seg button { min-height: 44px; white-space: nowrap; flex: none; }
 .nxsrp-range { font-size: 13.5px; color: var(--nx-soft); }
 .nxsrp-sel { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 14px; color: var(--nx-soft); }
-.nxsrp-sel select { min-height: 42px; border: 0; background: transparent; color: var(--nx-text); font: inherit; font-size: 14px; max-width: 220px; }
-.nxsrp-sel select option { color: #0f1419; }
+.nxsrp-sel select ,
+.nxsrp-sel button[role="combobox"] { min-height: 42px; border: 0; background: transparent; color: var(--nx-text); font: inherit; font-size: 14px; max-width: 220px; }
+.nxsrp-sel select option ,
+.nxsrp-sel button[role="combobox"] option { color: #0f1419; }
 .nxsrp-custom { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; grid-column: 1 / -1; }
 .nxsrp-custom label { display: grid; gap: 4px; font-size: 13px; color: var(--nx-soft); }
 .nxsrp-custom input { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; }

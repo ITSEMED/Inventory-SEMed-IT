@@ -59,9 +59,12 @@
 .nxcc-th .num, .nxcc-out { text-align: right; }
 .nxcc-r label { display: block; min-width: 0; }
 .nxcc-r label > span { display: none; }
-.nasx .nxcc-r input, .nasx .nxcc-r select { width: 100%; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
-.nasx .nxcc-r select option { background: var(--nx-surface); color: var(--nx-text); }
-.nasx .nxcc-r input:hover, .nasx .nxcc-r select:hover { border-color: var(--nx-line-hi); }
+.nasx .nxcc-r input, .nasx .nxcc-r select ,
+.nasx .nxcc-r button[role="combobox"] { width: 100%; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; }
+.nasx .nxcc-r select option ,
+.nasx .nxcc-r button[role="combobox"] option { background: var(--nx-surface); color: var(--nx-text); }
+.nasx .nxcc-r input:hover, .nasx .nxcc-r select:hover ,
+.nasx .nxcc-r button[role="combobox"]:hover { border-color: var(--nx-line-hi); }
 .nasx .nxcc-r input.man { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.07); }
 .nxcc-step { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; border-radius: 10px; border: 1px solid var(--nx-line); overflow: hidden; }
 .nasx .nxcc-step input { border: 0; border-radius: 0; border-inline: 1px solid var(--nx-line); text-align: center; padding: 0 4px; }

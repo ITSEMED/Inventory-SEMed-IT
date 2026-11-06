@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -56,7 +57,7 @@ export function DefectRowActions({ id, assetTag, notes, movementDate, movementTy
                 </Select>
               </Field>
               <Field label="วันที่">
-                <Input type="date" value={f.date} onChange={(e) => setF((s) => ({ ...s, date: e.target.value }))} />
+                <DatePicker value={f.date} onChange={(nv: string) => setF((s) => ({ ...s, date: nv }))} quick="past" />
               </Field>
               <Field label="สาเหตุ/รายละเอียด">
                 <Textarea value={f.notes} onChange={(e) => setF((s) => ({ ...s, notes: e.target.value }))} />

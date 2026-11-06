@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -170,8 +171,8 @@ export function NxSignageReport({ data, initial, preparedBy }: {
         </div>
         {customOn && (
           <form className="nxsrp-custom" onSubmit={(e) => { e.preventDefault(); go({ range: `${custom.from}..${custom.to}` }); }}>
-            <label><span>ตั้งแต่</span><input type="date" value={custom.from} max={data.todayISO} onChange={(e) => setCustom({ ...custom, from: e.target.value })} /></label>
-            <label><span>ถึง</span><input type="date" value={custom.to} max={data.todayISO} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></label>
+            <label><span>ตั้งแต่</span><DatePicker value={custom.from} onChange={(nv: string) => setCustom({ ...custom, from: nv })} max={data.todayISO} quick="from" /></label>
+            <label><span>ถึง</span><DatePicker value={custom.to} onChange={(nv: string) => setCustom({ ...custom, to: nv })} max={data.todayISO} quick="to" /></label>
             <button type="submit" className="nx-chip" disabled={customDays < 1 || customDays > MAX_CUSTOM_DAYS}>ใช้ช่วงนี้</button>
             {customDays > MAX_CUSTOM_DAYS && <span role="alert" className="nxsrp-limit">เลือกได้ไม่เกิน {MAX_CUSTOM_DAYS} วัน (ตอนนี้ {customDays} วัน)</span>}
           </form>

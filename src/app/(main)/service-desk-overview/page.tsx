@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Form from "next/form";
 import { PageShell } from "@/components/layout/page-shell";
+import { OverviewDateRange } from "@/components/service-desk/overview-date-range";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { PRIORITY_META } from "@/app/(main)/repairs/requests/shared";
 import { requireAuth } from "@/lib/actions/_session";
@@ -77,9 +78,7 @@ export default async function ServiceDeskOverviewPage({ searchParams }: { search
                     <input type="hidden" name="period" value="custom" />
                     {tab === "requests" && <input type="hidden" name="tab" value="requests" />}
                     {streamFilter && <input type="hidden" name="streamFilter" value={streamFilter} />}
-                    <label>จากวันที่<input id="sdo-from" type="date" name="from" defaultValue={sp.from ?? ""} required /></label>
-                    <label>ถึงวันที่<input id="sdo-to" type="date" name="to" defaultValue={sp.to ?? ""} required /></label>
-                    <button type="submit">ใช้ช่วงนี้</button>
+                    <OverviewDateRange from={sp.from ?? ""} to={sp.to ?? ""} />
                   </Form>
                 </details>
               </div>

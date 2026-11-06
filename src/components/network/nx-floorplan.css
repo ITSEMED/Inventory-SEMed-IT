@@ -50,7 +50,8 @@
 .nxfp-pick { display: flex; flex-wrap: wrap; gap: 10px; }
 .nxfp.at-campus .nxfp-pick { display: none; }
 .nxfp-pick label { flex: 1 1 200px; display: grid; gap: 4px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
-.nxfp select, .nxfp-form input:not([type="checkbox"]) { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-text); font: inherit; font-size: 15px; width: 100%; min-width: 0; }
+.nxfp select, .nxfp-form input:not([type="checkbox"]) ,
+.nxfp button[role="combobox"]{ min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-text); font: inherit; font-size: 15px; width: 100%; min-width: 0; }
 @container (min-width: 900px) { .nxfp-lay { grid-template-columns: minmax(0, 1fr) 340px; } .nxfp-pick { grid-column: 1 / -1; } }
 @container (min-width: 1380px) { .nxfp-lay { grid-template-columns: minmax(0, 1fr) 360px; } .nxfp .nxfp-pick { display: none; } }
 
@@ -60,7 +61,8 @@
 .nxfp-tbl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .nxfp .nxfp-tb .nxfp-ic.txt { display: inline-flex; align-items: center; gap: 6px; }
 .nxfp .nxfp-tb .nxfp-ic[aria-expanded="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
-.nxfp-tb select { min-height: 44px; }
+.nxfp-tb select ,
+.nxfp-tb button[role="combobox"] { min-height: 44px; }
 /* เมนู "มุมมอง": ลอยที่มุมบนซ้ายของฉาก (ไม่อยู่ในแถบเครื่องมือ เพราะแถบเลื่อนแนวนอนได้ในเต็มจอ ของข้างในจะถูกตัด) */
 .nxfp-vmenu { position: absolute; z-index: 8; top: 10px; left: 10px; display: grid; gap: 2px; width: min(340px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow-y: auto; padding: 8px; border: 1px solid var(--nx-line-hi); border-radius: 16px; background: var(--nx-surface); box-shadow: var(--nx-sh-2); cursor: default; }
 .nxfp .nxfp-vmenu .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; text-align: left; color: var(--nx-text); }
@@ -71,7 +73,8 @@
 .nxfp-vmenu .val { font-size: 13px; color: var(--nx-muted); }
 .nxfp-vmenu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--nx-line); }
 .nxfp-vmenu .sec { margin: 4px 12px 2px; font-size: 13px; color: var(--nx-muted); }
-.nxfp-vmenu select { width: auto; min-height: 36px; }
+.nxfp-vmenu select ,
+.nxfp-vmenu button[role="combobox"] { width: auto; min-height: 36px; }
 .nxfp.hud .nxfp-vmenu { top: var(--hud-top); left: 50%; transform: translateX(-50%); z-index: 9; }
 @media (prefers-reduced-motion: reduce) { .nxfp-vmenu .sw, .nxfp-vmenu .sw::after { transition: none; } }
 .nxfp-tb .ttl { padding-left: 6px; font-size: 14px; color: var(--nx-soft); }
@@ -80,7 +83,8 @@
 .nxfp .nxfp-ic:hover { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
 .nxfp .nxfp-ic[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
 .nxfp .nxfp-ic.txt { width: auto; padding: 0 14px; font-size: 13.5px; }
-.nxfp-tb select { width: auto; }
+.nxfp-tb select ,
+.nxfp-tb button[role="combobox"] { width: auto; }
 .nxfp-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 8px 14px; font-size: 14px; border-bottom: 1px solid var(--nx-line); background: color-mix(in srgb, var(--nx-info) 9%, var(--nx-surface)); }
 .nxfp-note b { font-weight: 500; }
 .nxfp-pan { overflow: auto; padding: 20px; max-height: 74vh; }
@@ -270,7 +274,8 @@
 .nxfb-scan { position: absolute; left: 0; right: 0; top: 0; height: 140px; pointer-events: none; opacity: 0; background: linear-gradient(180deg, transparent, rgb(var(--nx-w) / .08) 80%, rgb(var(--nx-w) / .45) 100%); }
 .nxfb-scan.go { animation: nxfb-scan 1.1s ease-out; }
 @keyframes nxfb-scan { 0% { transform: translateY(-140px); opacity: 1; } 100% { transform: translateY(780px); opacity: 0; } }
-.nxfb .nxfp-tb select { width: auto; }
+.nxfb .nxfp-tb select ,
+.nxfb .nxfp-tb button[role="combobox"] { width: auto; }
 @container (max-width: 620px) { .nxfb-lift { left: 50%; top: auto; bottom: 8px; transform: translateX(-50%); grid-auto-flow: column; } .nxfb-hint { display: none; } .nxfb-view { height: 440px; } }
 
 /* ของที่เพิ่มตอนลงโค้ดจริง (ไม่มีใน mockup) */
@@ -323,7 +328,8 @@
 .nxfp-seqr { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px); gap: 6px; align-items: center; padding: 4px 8px 4px 14px; border-top: 1px solid var(--nx-line); font-size: 14px; }
 .nxfp .nxfp-seqr button:disabled { opacity: .35; }
 .nxfp-seqadd { padding: 10px 14px 12px; border-top: 1px solid var(--nx-line); }
-.nxfp-seqadd select { width: 100%; min-height: 44px; }
+.nxfp-seqadd select ,
+.nxfp-seqadd button[role="combobox"] { width: 100%; min-height: 44px; }
 
 /* ── ตัววาดผังแบบใหม่ (nx-floor-editor.tsx · docs/mockups/floor-editor-nx.html) — ตัวย่อ nxfe- ใช้ใต้ .nxfp เท่านั้น ── */
 .nxfe-dirty { font-size: 13.5px; color: var(--nx-muted); }
@@ -403,7 +409,8 @@
 .nxfp.hud .nxfp-tb { top: 68px; left: 50%; max-width: calc(100% - 24px); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px; border: 1px solid var(--nx-line-hi); border-radius: 18px; background: var(--fb-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--nx-sh-2); transform: translate(-50%, -160%); }
 .nxfp.hud.h-tools .nxfp-tb { transform: translate(-50%, 0); }
 .nxfp.hud .nxfp-tools { flex-wrap: nowrap; }
-.nxfp.hud .nxfp-tb :is(button, select, .ttl) { flex: none; white-space: nowrap; }
+.nxfp.hud .nxfp-tb :is(button, select, .ttl) ,
+.nxfp.hud .nxfp-tb :is(button, button[role="combobox"], .ttl) { flex: none; white-space: nowrap; }
 /* แผงสถิติ: ซ้าย เรียงลงมา */
 .nxfp.hud .nxfp-cov { top: var(--hud-top); left: 12px; width: min(260px, calc(100% - 24px)); max-height: calc(100% - var(--hud-top) - var(--hud-bottom)); overflow-y: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; background: var(--fb-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transform: translateX(-115%); }
 .nxfp.hud .nxfp-cov .nxfp-meter { flex: none; margin: 0 0 6px; }
@@ -589,7 +596,8 @@
   .nxfp-tb { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .nxfp-tbl, .nxfp-tools { flex-wrap: nowrap; flex: none; }
   .nxfp-tb .ttl { display: none; }
-  .nxfp .nxfp-tb :is(button, select) { flex: none; white-space: nowrap; }
+  .nxfp .nxfp-tb :is(button, select) ,
+.nxfp .nxfp-tb :is(button, button[role="combobox"]) { flex: none; white-space: nowrap; }
 }
 @media (max-width: 700px) {
   .nxfp.hud .nxfp-tb .ttl { display: none; }

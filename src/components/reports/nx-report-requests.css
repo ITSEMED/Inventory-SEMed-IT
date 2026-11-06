@@ -8,8 +8,10 @@
 /* ตัวกรอง */
 .nxrq-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 14px; align-items: end; }
 .nxrq-filters > * { min-width: 0; }
-.nasx .nxrq-filters select.nxdm-in { appearance: none; padding-right: 32px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--nx-muted) 50%), linear-gradient(135deg, var(--nx-muted) 50%, transparent 50%); background-position: calc(100% - 17px) 19px, calc(100% - 12px) 19px; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
-.nasx .nxrq-filters select.nxdm-in option { background: var(--nx-surface); color: var(--nx-text); }
+.nasx .nxrq-filters select.nxdm-in ,
+.nasx .nxrq-filters button[role="combobox"].nxdm-in { appearance: none; padding-right: 32px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--nx-muted) 50%), linear-gradient(135deg, var(--nx-muted) 50%, transparent 50%); background-position: calc(100% - 17px) 19px, calc(100% - 12px) 19px; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
+.nasx .nxrq-filters select.nxdm-in option ,
+.nasx .nxrq-filters button[role="combobox"].nxdm-in option { background: var(--nx-surface); color: var(--nx-text); }
 .nxrq-out { justify-content: flex-end; }
 .nasx .nxrq-out .nxrp-sel, .nasx .nxrq-out .nxr-btn { min-height: 44px; }
 .nasx .nxrq-out .nx-seg button { min-height: 44px; }

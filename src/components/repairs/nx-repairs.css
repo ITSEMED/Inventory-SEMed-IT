@@ -22,7 +22,8 @@
 .nasx .nxv-btn.ico { width: 40px; min-height: 40px; padding: 0; flex: none; }
 .nasx .nxv-btn.danger { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); }
 .nxv-btn svg { width: 16px; height: 16px; flex: none; }
-.nasx .nxv :is(button, input, select, a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nasx .nxv :is(button, input, select, a):focus-visible ,
+.nasx .nxv :is(button, input, button[role="combobox"], a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
 
 /* แถบตัวเลข — การ์ดเดียวแบ่ง 5 ช่อง (ลูกโดยตรงของ .nxv-strip คือปุ่ม/กล่องที่ครอบ .nxv-cell) */
 .nxv-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0; overflow: hidden; }
@@ -65,8 +66,10 @@
 .nasx .nxv-in { min-height: 44px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-text); font: inherit; font-size: 14px; padding: 0 16px; min-width: 0; }
 .nasx .nxv-search { flex: 1 1 220px; }
 .nxv-in::placeholder { color: var(--nx-muted); }
-.nasx select.nxv-in { padding-right: 34px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--nx-muted) 50%), linear-gradient(135deg, var(--nx-muted) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; }
-.nasx select.nxv-in option { background: var(--nx-surface); color: var(--nx-text); }
+.nasx select.nxv-in ,
+.nasx button[role="combobox"].nxv-in { padding-right: 34px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--nx-muted) 50%), linear-gradient(135deg, var(--nx-muted) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; }
+.nasx select.nxv-in option ,
+.nasx button[role="combobox"].nxv-in option { background: var(--nx-surface); color: var(--nx-text); }
 .nxv-sortsel { display: none; }
 .nxv-bulk { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 8px 8px 8px 18px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .06); font-size: 14px; }
 .nxv-bulk div { display: flex; gap: 8px; flex-wrap: wrap; }

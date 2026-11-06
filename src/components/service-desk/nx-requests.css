@@ -75,8 +75,10 @@
 .nxr-act { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--nx-line); }
 .nxr-selw { position: relative; min-width: 0; }
 .nxr-selw::after { content: ""; position: absolute; right: 13px; top: 50%; width: 6px; height: 6px; border-right: 1.5px solid var(--nx-muted); border-bottom: 1.5px solid var(--nx-muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-.nxr-selw select { width: 100%; height: 36px; padding: 0 28px 0 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 13px; appearance: none; text-overflow: ellipsis; cursor: pointer; }
-.nxr-selw select.none { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+.nxr-selw select ,
+.nxr-selw button[role="combobox"] { width: 100%; height: 36px; padding: 0 28px 0 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 13px; appearance: none; text-overflow: ellipsis; cursor: pointer; }
+.nxr-selw select.none ,
+.nxr-selw button[role="combobox"].none { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
 .nxr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .nxr-btn:hover { background: rgb(var(--nx-w) / 0.08); }
 .nxr-btn.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
@@ -92,7 +94,8 @@
 /* ตัวเลือกบนการ์ดกระดาน: มีป้ายกำกับในตัว เรียงคนละแถวเสมอ ข้อความไม่ถูกตัด */
 .nxr-act .nxr-selw { grid-column: 1 / -1; }
 .nxr-selw[data-l]::before { content: attr(data-l); position: absolute; left: 14px; top: 50%; translate: 0 -50%; font-size: 13px; color: var(--nx-muted); pointer-events: none; }
-.nxr-selw[data-l] select { padding-left: 62px; }
+.nxr-selw[data-l] select ,
+.nxr-selw[data-l] button[role="combobox"] { padding-left: 62px; }
 /* ขั้นปัจจุบันกระพริบ: วงแหวนแผ่ออก + เส้นประวิ่งไปหาขั้นถัดไป (ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว) */
 @keyframes nxr-ping { 0% { transform: scale(1); opacity: 0.75; } 80%, 100% { transform: scale(1.75); opacity: 0; } }
 .nxr-st .nxr-dot { animation: nx-breathe 1.8s ease-in-out infinite; }
@@ -224,9 +227,11 @@
 .nxr-f > label, .nxr-f > span.l { font-size: 13px; color: var(--nx-muted); }
 .nxr-f > small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
 .nxr-f2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.nxr-dt .nxr-selw select { height: 44px; border-radius: 14px; font-size: 14px; padding-left: 14px; }
+.nxr-dt .nxr-selw select ,
+.nxr-dt .nxr-selw button[role="combobox"] { height: 44px; border-radius: 14px; font-size: 14px; padding-left: 14px; }
 .nxr-ta { width: 100%; min-height: 92px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; resize: vertical; }
-.nasx .nxr-ta:focus-visible, .nasx .nxr-selw select:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nasx .nxr-ta:focus-visible, .nasx .nxr-selw select:focus-visible ,
+.nasx .nxr-selw button[role="combobox"]:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
 .nxr-send { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .nxr-send label { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--nx-soft); min-height: 44px; cursor: pointer; }
 .nxr-send input { width: 18px; height: 18px; accent-color: var(--nx-info); }
@@ -269,8 +274,10 @@
   .nxr-search { max-width: none; flex-basis: 100%; }
 }
 @media (max-width: 860px) {
-  .nxr-selw select, .nxr-btn, .nxr-chip, .nxr-more { min-height: 44px; height: auto; }
-  .nxr-selw select { height: 44px; }
+  .nxr-selw select, .nxr-btn, .nxr-chip, .nxr-more ,
+.nxr-selw button[role="combobox"]{ min-height: 44px; height: auto; }
+  .nxr-selw select ,
+.nxr-selw button[role="combobox"] { height: 44px; }
   .nasx .nxr-seg button { min-height: 44px; }
 }
 

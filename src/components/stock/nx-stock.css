@@ -41,7 +41,8 @@
 .nxsk-bar .nx-seg button { min-height: 44px; }
 .nxsk-bar .nx-seg i { font-style: normal; margin-left: 6px; font-size: 13px; opacity: .75; font-variant-numeric: tabular-nums; }
 .nxsk-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.nxsk-filters select.nxsk-in { max-width: 100%; }
+.nxsk-filters select.nxsk-in ,
+.nxsk-filters button[role="combobox"].nxsk-in { max-width: 100%; }
 .nxsk-pick { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 16px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-soft); }
 .nxsk-pick[aria-pressed="true"] { background: rgb(var(--nx-w) / .1); border-color: var(--nx-line-hi); color: var(--nx-text); font-weight: 500; }
 .nxsk-pick i { font-style: normal; margin-left: 6px; font-size: 13px; opacity: .7; }

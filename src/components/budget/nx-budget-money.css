@@ -28,7 +28,8 @@
 .nxbg-in { min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font: inherit; font-size: 14px; }
 .nxbg-in::placeholder { color: var(--nx-muted); }
 .nxbg-in:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 1px; border-radius: 14px; }
-select.nxbg-in { padding-right: 10px; }
+select.nxbg-in ,
+button[role="combobox"].nxbg-in { padding-right: 10px; }
 .nxbg-tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 8px; border: 1px solid var(--nx-line-hi); font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
 .nxbg-banner { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 14px 18px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, var(--nx-surface)); font-size: 14px; }
 .nxbg-banner small { font-size: 13px; color: var(--nx-muted); flex-basis: 100%; }

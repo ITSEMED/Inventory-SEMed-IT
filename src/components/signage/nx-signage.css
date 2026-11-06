@@ -129,7 +129,8 @@
 /* ช่องเลือกในการ์ด (ค้างไว้นาน · ชุด) — select เนทีฟของธีม */
 .nxsn-f { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .nxsn-f > span { font-size: 13.5px; color: var(--nx-soft); }
-.nxsn-f input, .nxsn-f select { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; min-width: 0; }
+.nxsn-f input, .nxsn-f select ,
+.nxsn-f button[role="combobox"] { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; min-width: 0; }
 .nxsn-f small { font-size: 13px; color: var(--nx-muted); } .nxsn-f small.err { color: var(--nx-crit); } .nxsn-f small.ok { color: var(--nx-ok); }
 
 /* ── หน้าต่าง ──────────────────────────────────────────────────────────────────────

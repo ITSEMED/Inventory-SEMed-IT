@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -204,7 +205,7 @@ export function RepairPartsCard(
               <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
             <label>วันหมดประกันอะไหล่ (ไม่บังคับ)
-              <input type="date" value={warrantyEnd} onChange={(e) => setWarrantyEnd(e.target.value)} />
+              <DatePicker value={warrantyEnd} onChange={(nv: string) => setWarrantyEnd(nv)} quick="future" />
             </label>
           </div>
           <div className="nxvt-pp-go">

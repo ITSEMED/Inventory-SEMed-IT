@@ -40,7 +40,9 @@
 .nxbd-rows tr.click:focus-visible td:first-child { box-shadow: inset 3px 0 0 var(--nx-info); }
 .nxbd-nil { color: var(--nx-muted); }
 .nxbd-pgsel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.nasx .nxbd-pgsel select, .nxbd-pgsel select { width: auto; }
+.nasx .nxbd-pgsel select, .nxbd-pgsel select ,
+.nasx .nxbd-pgsel button[role="combobox"],
+.nxbd-pgsel button[role="combobox"] { width: auto; }
 /* มุมมองสรุป */
 .nxbd-sum { display: grid; gap: 22px; min-width: 0; }
 .nxbd-group { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 12px; }

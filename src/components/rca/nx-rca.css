@@ -8,7 +8,8 @@
  */
 .nxrc { caret-color: var(--nx-info); }
 .nxrc ::selection { background: rgb(var(--nx-w) / 0.2); }
-.nxrc :is(button, a, input, select):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxrc :is(button, a, input, select):focus-visible ,
+.nxrc :is(button, a, input, button[role="combobox"]):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
 .nxrc-head-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .nasx .nxrc-head-r .nxr-btn, .nxrc-head-r .nxr-btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
 .nxrc-head-r .nxr-btn svg { width: 15px; height: 15px; }

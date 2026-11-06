@@ -23,7 +23,8 @@
 .nxbr-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .nxbr-tools .nxbg-chips { flex: 1 1 100%; }
 .nxbr-tools .q { flex: 1 1 220px; min-width: 0; }
-.nxbr-tools select { flex: 0 1 auto; }
+.nxbr-tools select ,
+.nxbr-tools button[role="combobox"] { flex: 0 1 auto; }
 
 .nxbr-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 @container nxbg (min-width: 1100px) { .nxbr-split { grid-template-columns: minmax(0, 1fr) 360px; } }

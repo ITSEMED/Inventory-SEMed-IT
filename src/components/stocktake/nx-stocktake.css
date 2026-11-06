@@ -77,7 +77,8 @@
 .nxst-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .nxst-in { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 16px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 15px; }
 .nxst-in::placeholder { color: var(--nx-muted); }
-select.nxst-in { flex: 0 1 190px; }
+select.nxst-in ,
+button[role="combobox"].nxst-in { flex: 0 1 190px; }
 .nxst-tag { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px 6px 16px; border-radius: 999px; background: rgb(var(--nx-w) / .08); font-size: 14px; }
 .nxst-tag button { width: 32px; height: 32px; border-radius: 50%; color: var(--nx-soft); font-size: 18px; line-height: 1; }
 .nxst-tbl { width: 100%; border-collapse: collapse; font-size: 14.5px; }

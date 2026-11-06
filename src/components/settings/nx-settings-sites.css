@@ -2,7 +2,8 @@
  * ลงโค้ดตรงโดยไม่มี mockup (ผู้ใช้สั่ง 2569-10-12) — ใช้ชิ้นส่วนของ nx-settings-data.css (nxdm-) เป็นฐาน
  * โครงหน้าคือ <DataPage className="nxloc"> */
 .nasx .nxloc .nxr-btn.ico { width: 44px; padding: 0; }
-.nasx .nxloc select.nxdm-in { cursor: pointer; }
+.nasx .nxloc select.nxdm-in ,
+.nasx .nxloc button[role="combobox"].nxdm-in { cursor: pointer; }
 .nasx .nxloc textarea.nxdm-in { padding-block: 10px; min-height: 68px; resize: vertical; line-height: 1.5; }
 /* รายการสาขา/อาคาร: หัวแถวกดกางตัวแก้ไข + ปุ่มเปิดหน้าของสาขา */
 .nxloc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
@@ -57,7 +58,8 @@
   .nxloc-pad { padding: 16px; }
   .nxloc-room, .nxloc-room.g { grid-template-columns: minmax(0, 1fr) 44px; }
   .nxloc-room > :first-child, .nxloc-room.g > :first-child { grid-column: 1 / -1; }
-  .nxloc-room.g > select { grid-column: 1 / -1; }
+  .nxloc-room.g > select ,
+.nxloc-room.g > button[role="combobox"] { grid-column: 1 / -1; }
   .nxloc-cnt { text-align: left; }
   .nxloc-acts .sp { margin-left: 0; }
 }

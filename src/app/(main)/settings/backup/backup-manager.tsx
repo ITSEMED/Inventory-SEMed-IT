@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CalendarClock, ChevronRight, DatabaseBackup, Download, FileArchive, Loader2, RefreshCw, ScanSearch, Trash2 } from "lucide-react";
@@ -218,7 +219,7 @@ export function BackupManager({ initialBackups, categoryBreakdown, drillDue, dri
             <div className="nxdm-acts">
               {editingDue ? (
                 <>
-                  <input className="nxdm-in" type="date" value={dueDraft} onChange={(e) => setDueDraft(e.target.value)} aria-label="วันที่ซ้อมกู้คืนครั้งถัดไป (เว้นว่าง = ยกเลิกกำหนด)" style={{ width: "auto" }} />
+                  <DatePicker className="nxdm-in" style={{ width: "auto" }} aria-label="วันที่ซ้อมกู้คืนครั้งถัดไป (เว้นว่าง = ยกเลิกกำหนด)" value={dueDraft} onChange={(nv: string) => setDueDraft(nv)} quick="future" />
                   <button type="button" className="nxr-btn" disabled={pending} onClick={saveDue}>{spin("drill", null)}บันทึกกำหนด</button>
                   <button type="button" className="nxr-btn" disabled={pending} onClick={() => { setEditingDue(false); setDueDraft(due); }}>ยกเลิก</button>
                 </>

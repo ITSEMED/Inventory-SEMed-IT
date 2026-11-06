@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -138,7 +139,7 @@ export function CapaFormDialog({ caseId, owners, meEmail, causes, initial, open,
                   </Select>
                 </Field>
                 <Field id="f-dueDateKey" label="กำหนดเสร็จ" required error={errors.dueDateKey}>
-                  <Input type="date" value={v.dueDateKey} onChange={(e) => set("dueDateKey", e.target.value)} />
+                  <DatePicker value={v.dueDateKey} onChange={(nv: string) => set("dueDateKey", nv)} quick="future" />
                 </Field>
               </div>
               {dueChanged && (
@@ -154,7 +155,7 @@ export function CapaFormDialog({ caseId, owners, meEmail, causes, initial, open,
                     <Textarea value={v.successCriteria} onChange={(e) => set("successCriteria", e.target.value)} rows={2} />
                   </Field>
                   <Field id="f-verifyAfterDateKey" label="ตรวจผลได้ตั้งแต่วันที่" required error={errors.verifyAfterDateKey} hint="ต้องไม่ก่อนกำหนดเสร็จ — ตรวจก่อนวันนี้ได้แต่ต้องอธิบายเหตุผล">
-                    <Input type="date" value={v.verifyAfterDateKey} onChange={(e) => set("verifyAfterDateKey", e.target.value)} />
+                    <DatePicker value={v.verifyAfterDateKey} onChange={(nv: string) => set("verifyAfterDateKey", nv)} quick="future" />
                   </Field>
                 </FormPanel>
               )}

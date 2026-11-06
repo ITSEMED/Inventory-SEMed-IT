@@ -6,7 +6,9 @@
 .nxop-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 22px 0; }
 .nxop-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; max-width: 100%; }
 /* เรียงจากหัวคอลัมน์บนจอกว้าง · จอแคบหัวตารางหายจึงมีตัวเลือกเรียงแทน */
-.nasx select.nxop-sort, select.nxop-sort { display: none; width: auto; max-width: 100%; }
+.nasx select.nxop-sort, select.nxop-sort ,
+.nasx button[role="combobox"].nxop-sort,
+button[role="combobox"].nxop-sort { display: none; width: auto; max-width: 100%; }
 .nxop-panel { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: end; padding: 14px 22px; border-top: 1px solid var(--nx-line); }
 .nxop-panel > b { flex: 1 0 100%; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
 .nxop-ck { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--nx-soft); cursor: pointer; }
@@ -45,7 +47,9 @@
 .nxop-bar b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
 
 @container nxr (max-width: 900px) {
-  .nasx select.nxop-sort, select.nxop-sort { display: block; }
+  .nasx select.nxop-sort, select.nxop-sort ,
+.nasx button[role="combobox"].nxop-sort,
+button[role="combobox"].nxop-sort { display: block; }
   .nxop-chips { padding: 12px 18px 0; }
   .nxop-panel { padding: 12px 18px; }
   .nxop-empty { padding-inline: 18px; }

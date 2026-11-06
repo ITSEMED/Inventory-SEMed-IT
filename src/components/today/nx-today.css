@@ -63,7 +63,8 @@ a.nx-chip { display: inline-flex; align-items: center; text-decoration: none; }
 .nxt-act { display: grid; grid-template-columns: 160px 100px; gap: var(--s1); align-items: center; }
 .nxt-act.qty { grid-template-columns: 120px 100px; }
 .nxt-act .nx-chip { width: 100%; padding-inline: 0; text-align: center; justify-content: center; }
-.nxt-act select { font: inherit; font-size: 14px; color: var(--nx-text); background: rgb(var(--nx-w) / 0.04); border: 1px solid var(--nx-line-hi); border-radius: 999px; padding: 0 14px; min-height: 44px; width: 100%; min-width: 0; }
+.nxt-act select ,
+.nxt-act button[role="combobox"] { font: inherit; font-size: 14px; color: var(--nx-text); background: rgb(var(--nx-w) / 0.04); border: 1px solid var(--nx-line-hi); border-radius: 999px; padding: 0 14px; min-height: 44px; width: 100%; min-width: 0; }
 .nxt-act option { color: #0f1419; background: #fff; }
 .nxt-qty { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 0 14px 0 6px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-muted); font-size: 14px; }
 .nxt-qty input { font: inherit; font-family: var(--nx-mono); font-size: 15px; color: var(--nx-text); background: none; border: 0; width: 100%; min-width: 0; min-height: 40px; text-align: right; padding: 0 2px; }

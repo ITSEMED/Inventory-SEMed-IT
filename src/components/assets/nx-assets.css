@@ -7,7 +7,8 @@
  * แผงเครื่อง: เนื้อหาหน้า ≥1280px อยู่ทางขวา (.nxas-split.on) · แคบกว่านั้นกางใต้แถว (tr.nxas-inl)
  */
 .nxas-mono { font-family: var(--font-geist-mono), monospace; }
-.nasx .nxas :is(button, input, select, a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nasx .nxas :is(button, input, select, a):focus-visible ,
+.nasx .nxas :is(button, input, button[role="combobox"], a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
 
 /* หัวหน้า */
 .nxas-top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; }

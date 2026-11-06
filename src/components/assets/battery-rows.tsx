@@ -1,4 +1,5 @@
 "use client";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, X, Copy } from "lucide-react";
@@ -39,7 +40,7 @@ export function BatteryRows({ value, onChange }: { value: BatteryRow[]; onChange
             <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">เลขประกัน</label>
               <Input value={r.warrantyNo} onChange={(e) => set(i, "warrantyNo", e.target.value)} placeholder="ถ้ามีแยกจาก S/N" /></div>
             <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">ประกันหมด</label>
-              <Input type="date" value={r.warrantyEnd} onChange={(e) => set(i, "warrantyEnd", e.target.value)} /></div>
+              <DatePicker value={r.warrantyEnd} onChange={(nv: string) => set(i, "warrantyEnd", nv)} quick="future" /></div>
             <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">ราคา/ก้อน</label>
               <Input type="number" inputMode="numeric" value={r.price} onChange={(e) => set(i, "price", e.target.value)} /></div>
           </div>

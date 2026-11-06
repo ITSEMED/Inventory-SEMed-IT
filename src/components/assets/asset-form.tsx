@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import * as React from "react";
 import { ChevronRight } from "lucide-react";
@@ -459,12 +460,12 @@ export function AssetForm({
         { key: "upsBatterySerial", node: field("S/N แบตเตอรี่", "upsBatterySerial", "text", false, { mono: true }) },
         { key: "upsBatteryDate", node: (
           <Field id="f-upsBatteryDate" label="วันที่ติดตั้ง / เปลี่ยนแบตล่าสุด" error={err("upsBatteryDate")}>
-            <Input type="date" value={value.upsBatteryDate} onChange={(e) => {
-              const d = e.target.value;
+            <DatePicker value={value.upsBatteryDate} onChange={(nv: string) => {
+              const d = nv;
               set("upsBatteryDate", d);
               // ครบกำหนดยังว่างหรือยังเป็นค่าที่คิดให้จากวันเดิม → คิดใหม่ (+2 ปี) · ถ้าผู้ใช้แก้เองแล้วไม่ทับ
               if (!value.upsBatteryNext || value.upsBatteryNext === upsNextDue(value.upsBatteryDate)) set("upsBatteryNext", upsNextDue(d));
-            }} />
+            }} quick="past" />
           </Field>
         ) },
         { key: "upsBatteryNext", node: field(lbl("nextBatteryChangeDate", "ครบกำหนดเปลี่ยนแบตถัดไป"), "upsBatteryNext", "date", req("nextBatteryChangeDate"),

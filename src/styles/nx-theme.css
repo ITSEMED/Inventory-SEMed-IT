@@ -288,8 +288,11 @@ a.nx-chip { display: inline-flex; align-items: center; text-decoration: none; }
 /* ── <select> แบบเนทีฟของเบราว์เซอร์ (เช่น ตัวกรองหน้า /logs) ──
    ช่องใช้พื้นโปร่ง rgb(var(--nx-w) / .04) เบราว์เซอร์จึงวาดรายการที่กางออกบนพื้นขาว แต่ตัวอักษรเป็นสีอ่อนของธีมมืด
    → ตัวเลือกอ่านไม่ออก · ตั้งพื้นทึบและสีตัวอักษรให้ <option> เอง (ตามโหมดสี) */
-.nasx select { color-scheme: inherit; }
-.nasx select option, .nasx select optgroup { background-color: var(--nx-surface); color: var(--nx-text); }
+.nasx select ,
+.nasx button[role="combobox"] { color-scheme: inherit; }
+.nasx select option, .nasx select optgroup ,
+.nasx button[role="combobox"] option,
+.nasx button[role="combobox"] optgroup { background-color: var(--nx-surface); color: var(--nx-text); }
 
 /* ── หน้าต่าง (ui/dialog) และแผงปฏิทิน (ui/date-picker) เมื่อเปิดจากหน้าธีม nx ──
    ทั้งคู่ถูก portal ไปที่ body (อยู่นอก .nasx) จึงจับด้วย body:has(.nasx) เหมือนเมนูเลื่อนลงข้างบน

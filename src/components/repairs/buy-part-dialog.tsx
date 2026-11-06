@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -149,7 +150,7 @@ export function BuyPartDialog({ ticketId, ticketNo, renderTrigger }: {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="ประกันอะไหล่ถึง" hint="ไม่บังคับ — ใช้ตอนเคลมอะไหล่กับร้าน">
-                  <Input type="date" value={warrantyEnd} onChange={(e) => setWarrantyEnd(e.target.value)} />
+                  <DatePicker value={warrantyEnd} onChange={(nv: string) => setWarrantyEnd(nv)} quick="future" />
                 </Field>
                 <Field label="หมายเหตุ"><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               </div>

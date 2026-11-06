@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Download, Search, X } from "lucide-react";
@@ -150,8 +151,8 @@ export function RepairHistoryView({ rows, nowYm, nowMs, capped }: {
         </div>
         {f.range === "custom" && f.month == null && (
           <div className="nxh-custom nx-still">
-            <label>เปิดใบตั้งแต่วันที่<input type="date" value={f.from} max={f.to || undefined} onChange={(e) => patch({ from: e.target.value })} /></label>
-            <label>ถึงวันที่<input type="date" value={f.to} min={f.from || undefined} onChange={(e) => patch({ to: e.target.value })} /></label>
+            <label>เปิดใบตั้งแต่วันที่<DatePicker value={f.from} onChange={(nv: string) => patch({ from: nv })} max={f.to || undefined} quick="from" /></label>
+            <label>ถึงวันที่<DatePicker value={f.to} onChange={(nv: string) => patch({ to: nv })} min={f.from || undefined} quick="to" /></label>
           </div>
         )}
 

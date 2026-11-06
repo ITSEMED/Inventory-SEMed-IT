@@ -43,7 +43,8 @@ html:fullscreen:has(.nxr.nxpb) :is(.nxs-side, .nxs-menu, .nxs-bottom) { display:
 .nxpb-seg { display: inline-flex; flex-wrap: wrap; border-radius: 8px; background: rgb(14 15 18 / .8); border: 1px solid var(--nxpb-ink3); overflow: hidden; }
 .nasx .nxpb-seg button { min-height: 42px; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--nx-soft); white-space: nowrap; }
 .nasx .nxpb-seg button[aria-checked="true"] { background: var(--a); color: #060709; }
-.nxpb-year select { height: 44px; font-size: 14px; }
+.nxpb-year select ,
+.nxpb-year button[role="combobox"] { height: 44px; font-size: 14px; }
 .nxpb-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 13px; color: var(--nx-soft); }
 .nxpb-keys kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; margin-right: 5px; border-radius: 5px; border: 1px solid var(--nx-line-hi); font-family: inherit; font-size: 13px; color: var(--nx-text); }
 .nasx .nxpb .nxr-btn { min-height: 44px; border-radius: 8px; background: rgb(14 15 18 / .8); border: 1px solid var(--nxpb-ink3); color: var(--nx-text); font-weight: 600; }

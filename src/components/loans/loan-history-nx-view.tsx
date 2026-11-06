@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronLeft, Columns3, Download, Search } from "lucide-react";
@@ -196,9 +197,9 @@ export function LoanHistoryNxView({ rows, today, capped }: {
           </div>
           <div>
             <span className="nxln-lbl">วันที่คืน</span>
-            <input className="nxln-in" type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="คืนตั้งแต่วันที่" />
+            <DatePicker className="nxln-in" aria-label="คืนตั้งแต่วันที่" value={from} onChange={(nv: string) => { setFrom(nv); setPage(1); }} max={to || undefined} quick="from" />
             <span className="nxln-lbl">ถึง</span>
-            <input className="nxln-in" type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="คืนถึงวันที่" />
+            <DatePicker className="nxln-in" aria-label="คืนถึงวันที่" value={to} onChange={(nv: string) => { setTo(nv); setPage(1); }} min={from || undefined} quick="to" />
             <select className="nxln-in" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const p = SORT_PRESETS.find((x) => x.value === e.target.value); if (p) { setSort(p.sort); setPage(1); } }} aria-label="เรียงตาม">
               {!SORT_PRESETS.some((p) => p.value === `${sort.key}:${sort.dir}`) && <option value={`${sort.key}:${sort.dir}`}>เรียง: ตามหัวคอลัมน์</option>}
               {SORT_PRESETS.map((p) => <option key={p.value} value={p.value}>เรียง: {p.label}</option>)}

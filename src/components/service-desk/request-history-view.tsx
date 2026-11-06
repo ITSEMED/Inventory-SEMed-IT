@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -182,8 +183,8 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
         </div>
         {range === "custom" && month == null && (
           <div className="nxh-custom nx-still">
-            <label>ปิดตั้งแต่วันที่<input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(0); }} /></label>
-            <label>ถึงวันที่<input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(0); }} /></label>
+            <label>ปิดตั้งแต่วันที่<DatePicker value={from} onChange={(nv: string) => { setFrom(nv); setPage(0); }} max={to || undefined} quick="from" /></label>
+            <label>ถึงวันที่<DatePicker value={to} onChange={(nv: string) => { setTo(nv); setPage(0); }} min={from || undefined} quick="to" /></label>
           </div>
         )}
 

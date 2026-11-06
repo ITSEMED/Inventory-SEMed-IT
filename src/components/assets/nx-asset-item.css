@@ -7,7 +7,8 @@
  */
 .nxai { --s1: 8px; --s2: 12px; --s3: 20px; --s4: 32px; }
 .nxai-mono { font-family: var(--font-geist-mono), monospace; }
-.nasx .nxai :is(button, input, select, a, summary):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nasx .nxai :is(button, input, select, a, summary):focus-visible ,
+.nasx .nxai :is(button, input, button[role="combobox"], a, summary):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
 .nasx .nxai-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .2s, opacity .2s; }
 .nasx .nxai-btn:hover { background: rgb(var(--nx-w) / .06); }
 .nasx .nxai-btn.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
