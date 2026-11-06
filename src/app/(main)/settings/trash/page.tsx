@@ -6,6 +6,8 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { getOperator, hasCap } from "@/lib/actions/_session";
 import { listTrash } from "@/lib/actions/trash";
 import { TrashView } from "@/components/settings/trash-view";
+import { prisma } from "@/lib/prisma";
+import { TRASH_AUTO_PURGE_KEY, parseAutoPurgeDays } from "@/lib/trash-kinds";
 
 export default async function TrashPage() {
   const op = await getOperator();
@@ -17,7 +19,10 @@ export default async function TrashPage() {
       </PageShell>
     );
   }
-  const data = await listTrash();
+  const [data, autoRow] = await Promise.all([
+    listTrash(),
+    prisma.appSetting.findUnique({ where: { key: TRASH_AUTO_PURGE_KEY }, select: { value: true } }),
+  ]);
 
   return (
     <PageShell title="ถังขยะ" subtitle="รายการที่ถูกลบ กู้คืนได้">
@@ -25,7 +30,7 @@ export default async function TrashPage() {
         <div className="nasx">
           <NxFx />
           {/* nowMs: "ลบเมื่อ N วันก่อน" คิดจากเวลาของ server ให้ HTML ฝั่ง server กับเบราว์เซอร์ตรงกัน */}
-          <TrashView data={data} isAdmin={op.isSystemAdmin} nowMs={Date.now()} />
+          <TrashView data={data} isAdmin={op.isSystemAdmin} nowMs={Date.now()} autoDays={parseAutoPurgeDays(autoRow?.value)} />
         </div>
       </div>
     </PageShell>

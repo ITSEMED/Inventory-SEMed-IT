@@ -4,6 +4,7 @@ import { createBackup } from "@/lib/backup";
 import { runStorageGc } from "@/lib/storage-gc";
 import { runBackupIntegrityCheck } from "@/lib/backup-integrity";
 import { rotateAgentSharedSecretIfDue } from "@/lib/agent-computers/shared-secret";
+import { runTrashAutoPurge } from "@/lib/trash-auto-purge";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -14,6 +15,7 @@ export const maxDuration = 60;
  * when the env var is set: https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs
  */
 export async function GET(request: NextRequest) {
+  const startedAt = Date.now();
   // Fail-closed: ต้องตั้ง CRON_SECRET และ header ต้องตรง (ถ้าไม่ตั้ง = ปฏิเสธ ไม่เปิดโล่ง)
   if (!isCronAuthorized(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -35,7 +37,11 @@ export async function GET(request: NextRequest) {
     // gc/drill กันเกินโควตา cron ของ Vercel Hobby (2 งาน) เช็คทุกวันแทนผูกวันตายตัว ทนต่อ cron รันพลาดวันใดวันหนึ่ง
     let agentSecretRotation: Awaited<ReturnType<typeof rotateAgentSharedSecretIfDue>> | null = null;
     try { agentSecretRotation = await rotateAgentSharedSecretIfDue(); } catch (e) { console.error("agent secret rotation check failed:", (e as Error).message); }
-    return NextResponse.json({ success: true, path, tableCounts, mirrored, gc, drill, agentSecretRotation });
+    // ล้างถังขยะอัตโนมัติ (ตั้งที่ /settings/trash) — อยู่ที่นี่เพราะต้องรันหลังสำรองข้อมูลสำเร็จ: ของที่ลบถาวรวันนี้
+    // จึงอยู่ในไฟล์สำรองล่าสุดเสมอ · ใช้งบเวลาที่เหลือ (เผื่อ 8 วิ ก่อนครบ maxDuration) ไม่ทันก็ต่อพรุ่งนี้
+    let trashPurge: Awaited<ReturnType<typeof runTrashAutoPurge>> | null = null;
+    try { trashPurge = await runTrashAutoPurge(Date.now(), startedAt + (maxDuration - 8) * 1000); } catch (e) { console.error("trash auto purge failed:", (e as Error).message); }
+    return NextResponse.json({ success: true, path, tableCounts, mirrored, gc, drill, agentSecretRotation, trashPurge });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "backup failed" },

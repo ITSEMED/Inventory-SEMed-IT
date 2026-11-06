@@ -4,14 +4,14 @@ import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { purgeMedia } from "@/lib/storage-cleanup";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { expenseNet } from "@/lib/budget-expense-totals";
 import { formatCurrency, thTodayDate } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { scheduleRefresh } from "@/lib/realtime/broadcast";
-import { docPaths, parseSlideDoc } from "@/lib/signage/slide-doc.pure";
+import { purgeTrashItem } from "@/lib/trash-purge";
+import { TRASH_AUTO_PURGE_KEY, parseAutoPurgeDays, TRASH_AUTO_PURGE_CHOICES, type TrashKind } from "@/lib/trash-kinds";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -43,7 +43,7 @@ function revalidateRestored(kind: TrashKind) {
   if (kind === "design_request") scheduleRefresh("design-requests");
   if (kind === "signage_screen" || kind === "signage_media") scheduleRefresh("signage");
 }
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison" | "signage_screen" | "signage_media" | "purchase_requisition";
+export type { TrashKind };
 
 const CATEGORY_LABEL: Record<string, string> = {
   "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
@@ -235,7 +235,7 @@ export async function listTrash() {
     signageMedia: signageMedia.map((r) => ({
       id: r.id,
       label: r.name,
-      sub: r.kind === "web" ? "หน้าเว็บ" : "ไฟล์รูป/วิดีโอ",
+      sub: r.kind === "web" ? "หน้าเว็บ" : r.kind === "text" ? "สไลด์ข้อความ" : "ไฟล์รูป/วิดีโอ",
       deletedAt: r.deletedAt!.toISOString(),
     })),
     priceComparisons: priceComparisons.map((r) => ({
@@ -443,100 +443,16 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
-/** ลบถาวร (admin เท่านั้น) — ถ้ามีข้อมูลผูกอยู่จะลบไม่ได้ */
+/** ลบถาวร (admin เท่านั้น) — ถ้ามีข้อมูลผูกอยู่จะลบไม่ได้ · ตัวลบจริงอยู่ที่ lib/trash-purge.ts (ใช้ร่วมกับล้างอัตโนมัติ) */
 export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResult> {
-  try {
-    const { email } = await requireAdmin();
-    if (kind === "asset") {
-      const snap = await prisma.deletedAssetSnapshot.findUnique({ where: { id }, select: { assetId: true, payload: true } });
-      if (!snap) return { ok: false, error: "ไม่พบรายการในถังขยะ" };
-      await prisma.deletedAssetSnapshot.delete({ where: { id } });
-      const imageUrl = (snap.payload as unknown as { asset?: { imageUrl?: string | null } })?.asset?.imageUrl;
-      if (imageUrl) await purgeMedia([imageUrl]);
-      await logAudit({ entity: "asset", entityRef: snap.assetId, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
-      revalidatePath("/settings/trash");
-      return { ok: true };
-    }
-    if (kind === "employee") {
-      // เก็บ path รูปก่อนลบ แล้วลบไฟล์ถ้าไม่ถูกใช้ร่วมกับบัญชีผู้ใช้ (กันไฟล์กำพร้า)
-      const emp = await prisma.employee.findUnique({ where: { id }, select: { photoPath: true } });
-      await prisma.employee.delete({ where: { id } });
-      if (emp?.photoPath) {
-        const shared = await prisma.appUser.count({ where: { photoPath: emp.photoPath } });
-        if (shared === 0) await purgeMedia([emp.photoPath]);
-      }
-    }
-    else if (kind === "department") await prisma.department.delete({ where: { id } });
-    else if (kind === "request") {
-      // ไฟล์แนบถูกเก็บไว้ตอน soft-delete (เพื่อให้กู้คืนแล้วรูปยังอยู่) — ลบถาวรค่อยเก็บกวาด
-      const req = await prisma.repairRequest.findUnique({ where: { id }, select: { attachments: true, requestNo: true } });
-      await prisma.repairRequest.delete({ where: { id } });
-      await purgeMedia(req?.attachments ?? []);
-    }
-    else if (kind === "procurement") {
-      const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { attachments: true } });
-      await prisma.procurementRequest.delete({ where: { id } }); // cascade ลบ ProcurementRequestItem (onDelete: Cascade)
-      await purgeMedia(req?.attachments ?? []);
-    }
-    else if (kind === "access_request") await prisma.accessRequest.delete({ where: { id } }); // cascade ลบ steps/systems/accounts/tokens/tasks
-    else if (kind === "design_request") {
-      const req = await prisma.designRequest.findUnique({ where: { id }, select: { attachments: true, deliverables: true } });
-      await prisma.designRequest.delete({ where: { id } }); // cascade ลบ design_request_pauses (onDelete: Cascade)
-      await purgeMedia(req?.attachments ?? []); // deliverables เป็นข้อความอิสระ ไม่ใช่ path ใน storage เสมอไป ไม่ purge
-    }
-    // ไม่มีไฟล์แนบให้ purge (T-G ตัดช่องแนบไฟล์ออกจากฟอร์มเสนอไอเดีย) — cascade ลบ idea_supporters
-    // เอง (onDelete: Cascade) ถ้าไอเดียนี้เคยถูกยกเป็นโครงการแล้ว FK ของ budget_projects.idea_id
-    // เป็น ON DELETE SET NULL — โครงการยังอยู่ปกติ แค่ลิงก์ย้อนกลับหายไป
-    else if (kind === "idea") await prisma.improvementIdea.delete({ where: { id } });
-    // cascade ลบ capa_actions/capa_attachments (แถว) — ไฟล์หลักฐานจริงต้อง purgeMedia เอง · เรื่องที่อ้าง parentCaseId ถึงเคสนี้เป็น SET NULL
-    else if (kind === "rca_case") {
-      const files = await prisma.capaAttachment.findMany({ where: { action: { rcaCaseId: id } }, select: { filePath: true } });
-      await prisma.rcaCase.delete({ where: { id } });
-      await purgeMedia(files.map((f) => f.filePath));
-    }
-    // cascade ลบกิจกรรม/ผลงานรายสัปดาห์/ปัญหา/คำขอแก้ไข/ไฟล์แนบ (onDelete: Cascade ทุกตารางลูก)
-    // — ไฟล์แนบยังต้อง purgeMedia เองเพราะ cascade ลบแค่แถวในตาราง ไม่ลบไฟล์จริงใน storage
-    else if (kind === "budget_project") {
-      const proj = await prisma.budgetProject.findUnique({ where: { id }, select: { attachments: { select: { filePath: true } } } });
-      await prisma.budgetProject.delete({ where: { id } });
-      await purgeMedia(proj?.attachments.map((a) => a.filePath) ?? []);
-    }
-    // cascade ลบรายการ/ใบเสนอราคา/บรรทัดราคา/แถวไฟล์แนบ (onDelete: Cascade ทุกตารางลูก) — ไฟล์ใบเสนอราคาจริงต้อง purgeMedia เอง
-    else if (kind === "price_comparison") {
-      const files = await prisma.priceQuoteAttachment.findMany({ where: { quote: { comparisonId: id } }, select: { filePath: true } });
-      await prisma.priceComparison.delete({ where: { id } });
-      await purgeMedia(files.map((f) => f.filePath));
-    }
-    // จอ: ผูกกับ media target (cascade) · รหัสผูกจอ SetNull · ไม่มีไฟล์ใน Storage
-    else if (kind === "signage_screen") await prisma.signageScreen.delete({ where: { id } });
-    // สื่อ: cascade ลบ target — ไฟล์ภาพ/วิดีโอแนวนอน-แนวตั้งใน Storage ต้อง purgeMedia เอง
-    else if (kind === "signage_media") {
-      const m = await prisma.signageMedia.findUnique({ where: { id }, select: { landPath: true, portPath: true, thumbPath: true, doc: true } });
-      await prisma.signageMedia.delete({ where: { id } });
-      await purgeMedia([m?.landPath, m?.portPath, m?.thumbPath, ...docPaths(parseSlideDoc(m?.doc))]);
-    }
-    // เอกสารการเงิน — ไม่มีไฟล์แนบให้ purge, ลบตรงได้เลย
-    else if (kind === "expense") await prisma.expense.delete({ where: { id } });
-    else if (kind === "purchase_requisition") await prisma.purchaseRequisition.delete({ where: { id } });
-    else if (kind === "budget_line") await prisma.budgetLine.delete({ where: { id } });
-    // PM ไม่มีไฟล์แนบให้ purge (checklist/events cascade ลบเอง onDelete: Cascade)
-    else if (kind === "pm_schedule") await prisma.pmSchedule.delete({ where: { id } });
-    else if (kind === "pm_batch") await prisma.pmBatch.delete({ where: { id } }); // cascade ลบ pm_schedules ลูกทั้งหมด (onDelete: Cascade)
-    // ContractAsset/ContractAttachment ลบตาม cascade เอง (onDelete: Cascade ทั้งคู่) — ไฟล์แนบจริง
-    // ใน storage ต้อง purgeMedia เองก่อน ไม่งั้นเหลือไฟล์กำพร้าที่ไม่มีแถวไหนอ้างถึงอีกต่อไป
-    else if (kind === "contract") {
-      const c = await prisma.contract.findUnique({ where: { id }, select: { attachments: { select: { filePath: true } } } });
-      await prisma.contract.delete({ where: { id } });
-      await purgeMedia(c?.attachments.map((a) => a.filePath) ?? []);
-    }
-    else await prisma.softwareLicense.delete({ where: { id } });
-    await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
+  let email: string | null;
+  try { ({ email } = await requireAdmin()); } catch { return { ok: false, error: "เฉพาะผู้ดูแลระบบเท่านั้น" }; }
+  const res = await purgeTrashItem(kind, Number(id), email);
+  if (res.ok) {
     if (kind === "signage_screen" || kind === "signage_media") revalidateRestored(kind); // ล้างแท็ก signage + แจ้งจอ (ลบแถวถาวรแล้ว)
     revalidatePath("/settings/trash"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout"); revalidatePath("/tools/price-compare", "layout");
-    return { ok: true };
-  } catch {
-    return { ok: false, error: "ลบถาวรไม่ได้ — ยังมีข้อมูล/ประวัติผูกอยู่ (กู้คืนหรือรวมก่อน)" };
   }
+  return res;
 }
 
 const BULK_LIMIT = 100;
@@ -545,16 +461,18 @@ const BULK_LIMIT = 100;
 async function runBulk(
   items: { kind: TrashKind; id: number }[],
   one: (kind: TrashKind, id: number) => Promise<ActionResult>,
-): Promise<{ ok: boolean; done: number; failed: number; error?: string }> {
-  if (!Array.isArray(items) || items.length === 0) return { ok: false, done: 0, failed: 0, error: "ยังไม่ได้เลือกรายการ" };
-  if (items.length > BULK_LIMIT) return { ok: false, done: 0, failed: 0, error: `เลือกได้ครั้งละไม่เกิน ${BULK_LIMIT} รายการ` };
+): Promise<{ ok: boolean; done: number; failed: number; error?: string; failures: { kind: TrashKind; id: number; error: string }[] }> {
+  if (!Array.isArray(items) || items.length === 0) return { ok: false, done: 0, failed: 0, error: "ยังไม่ได้เลือกรายการ", failures: [] };
+  if (items.length > BULK_LIMIT) return { ok: false, done: 0, failed: 0, error: `เลือกได้ครั้งละไม่เกิน ${BULK_LIMIT} รายการ`, failures: [] };
   let done = 0, failed = 0, error: string | undefined;
+  // รายการที่ทำไม่ได้พร้อมเหตุผล — หน้าถังขยะแสดงชื่อให้ผู้ใช้เห็นว่าอะไรค้างอยู่และทำไม
+  const failures: { kind: TrashKind; id: number; error: string }[] = [];
   for (const it of items) {
     const r = await one(it.kind, Number(it.id));
     if (r.ok) done++;
-    else { failed++; error ??= r.error; }
+    else { failed++; error ??= r.error; failures.push({ kind: it.kind, id: Number(it.id), error: r.error ?? "ไม่ทราบสาเหตุ" }); }
   }
-  return { ok: failed === 0, done, failed, error };
+  return { ok: failed === 0, done, failed, error, failures };
 }
 
 /** กู้คืนหลายรายการที่ติ๊กเลือกในถังขยะ */
@@ -567,4 +485,20 @@ export async function restoreItems(items: { kind: TrashKind; id: number }[]) {
 export async function purgeItems(items: { kind: TrashKind; id: number }[]) {
   await requireAdmin();
   return runBulk(items, purgeItem);
+}
+
+/** ตั้งการล้างถังขยะอัตโนมัติ (ผู้ดูแลระบบเท่านั้น) — 0 = ปิด · ตัวลบจริงรันใน cron backup หลังสำรองข้อมูลสำเร็จ (lib/trash-auto-purge.ts) */
+export async function setTrashAutoPurge(days: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireAdmin();
+    const n = Number(days);
+    if (!(TRASH_AUTO_PURGE_CHOICES as readonly number[]).includes(n)) return { ok: false, error: "ค่าที่เลือกไม่ถูกต้อง" };
+    const before = await prisma.appSetting.findUnique({ where: { key: TRASH_AUTO_PURGE_KEY }, select: { value: true } });
+    const prev = parseAutoPurgeDays(before?.value);
+    await prisma.appSetting.upsert({ where: { key: TRASH_AUTO_PURGE_KEY }, update: { value: String(n) }, create: { key: TRASH_AUTO_PURGE_KEY, value: String(n) } });
+    const label = (d: number) => (d ? `${d} วัน` : "ปิด");
+    await logAudit({ entity: "app_setting", entityRef: TRASH_AUTO_PURGE_KEY, action: "update", byEmail: email, summary: `ล้างถังขยะอัตโนมัติ: ${label(prev)} → ${label(n)}` });
+    revalidatePath("/settings/trash");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
 }

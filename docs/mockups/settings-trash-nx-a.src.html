@@ -1,0 +1,224 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ถังขยะ — แบบ A "โต๊ะคัดแยก"</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "โต๊ะคัดแยก" — ถังขยะ /settings/trash
+   ปัญหาของหน้าเดิม: ต้องกางทีละกอง ติ๊กทีละแถว (แถวละ 8 กด "แสดงอีก") ล้างทั้งหมดไม่ได้ ลบถาวรครั้งละ ≤100
+   แบบนี้: ชิปประเภทกดกรอง · ตัวกรองอายุ · รายการเดียวแบ่งหน้า · ติ๊กหัวตาราง = ทั้งหน้า แล้วขยายเป็น "ทั้งหมดที่ตรงตัวกรอง" ได้
+   · Shift+คลิกเลือกเป็นช่วง · ลบถาวร/กู้คืนรายแถวได้โดยไม่ต้องติ๊ก · ปุ่ม "ล้างถังขยะ" เลือกขอบเขตได้ + แถบความคืบหน้า
+   · การ์ด "ล้างอัตโนมัติ" (ข้อเสนอ) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 86ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ===== ส่วนใหม่ของแบบ A (ตัวย่อ nxtr-) — ลงโค้ดจริงจะย้ายไปต่อท้าย nx-settings-data.css ===== */
+.nxtr-stack { display: grid; gap: 14px; }
+.nxtr-age { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxtr-age .nx-seg button { min-height: 44px; padding: 0 14px; font-size: 13.5px; white-space: nowrap; }
+.nxtr-age .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nxtr-age .nx-seg button b { font-weight: 500; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.nxtr-card { padding: 0 22px; }
+.nxtr-head, .nxtr-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 170px) minmax(0, 130px) auto; gap: 4px 14px; align-items: center; }
+.nxtr-head { min-height: 52px; border-bottom: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxtr-head .nxdm-ck { justify-self: start; }
+.nxtr-row { padding: 6px 0; border-top: 1px solid var(--nx-line); }
+.nxtr-row:first-of-type { border-top: 0; }
+.nxtr-row.sel { background: color-mix(in srgb, var(--nx-info) 7%, transparent); box-shadow: -22px 0 0 color-mix(in srgb, var(--nx-info) 7%, transparent), 22px 0 0 color-mix(in srgb, var(--nx-info) 7%, transparent); }
+.nxtr-kind { font-size: 13px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxtr-when { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxtr-when.old { color: var(--nx-warn); }
+.nasx .nxtr-ico { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid transparent; color: var(--nx-muted); cursor: pointer; }
+.nasx .nxtr-ico:hover { border-color: var(--nx-line-hi); color: var(--nx-text); }
+.nasx .nxtr-ico.dng:hover { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 40%, transparent); }
+.nxtr-ico svg { width: 18px; height: 18px; }
+.nxtr-acts { display: flex; gap: 2px; justify-content: flex-end; }
+.nxtr-all { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; padding: 10px 14px; margin: 10px 0 0; border-radius: 14px; background: color-mix(in srgb, var(--nx-info) 10%, transparent); font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxtr-all button { min-height: 44px; font: inherit; font-weight: 500; color: var(--nx-info); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.nxtr-auto { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; padding: 20px 22px; }
+.nxtr-auto h3 { margin: 0 0 4px; font-size: 15px; font-weight: 500; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxtr-auto .nx-seg button { min-height: 44px; padding: 0 14px; }
+.nxtr-prop { font-size: 13px; font-weight: 400; color: var(--nx-info); border: 1px solid color-mix(in srgb, var(--nx-info) 45%, transparent); border-radius: 999px; padding: 1px 9px; }
+@container (max-width: 760px) {
+  .nxtr-head { grid-template-columns: 44px minmax(0, 1fr); }
+  .nxtr-head > :nth-child(n+3) { display: none; }
+  .nxtr-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .nxtr-row .nxtr-kind, .nxtr-row .nxtr-when { grid-column: 2; }
+  .nxtr-row .nxtr-kind { grid-row: 2; } .nxtr-row .nxtr-when { grid-row: 3; }
+  .nxtr-row .nxtr-acts { grid-column: 3; grid-row: 1 / span 3; flex-direction: column; }
+  .nxtr-auto { grid-template-columns: minmax(0, 1fr); }
+  .nxtr-card { padding: 0 14px; }
+}
+.nxdm { container-type: inline-size; }
+/* หน้าต่างล้างถังขยะ — ในแอปจริงใช้ Dialog + NX_DLG */
+.nxtr-veil { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .55); display: grid; place-items: center; padding: 16px; }
+.nxtr-dlg { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-text); box-shadow: var(--nx-sh-pop); padding: 26px; display: grid; gap: 16px; }
+.nxtr-dlg h2 { margin: 0; font-size: 19px; font-weight: 500; }
+.nxtr-dlg p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nx-soft); }
+.nxtr-opts { display: grid; gap: 8px; }
+.nxtr-opt { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 52px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--nx-line); cursor: pointer; font-size: 14.5px; }
+.nxtr-opt:has(input:checked) { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nxtr-opt input { width: 18px; height: 18px; accent-color: var(--nx-crit); }
+.nxtr-opt b { font-size: 18px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.nxtr-break { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 6px 18px; font-size: 13.5px; color: var(--nx-soft); }
+.nxtr-break li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--nx-line); padding: 4px 0; }
+.nxtr-break li b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxtr-bar { height: 8px; border-radius: 999px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxtr-bar i { display: block; height: 100%; background: var(--nx-crit); border-radius: inherit; transition: width .3s; }
+.nxtr-dacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.nasx .nxtr-dacts .nxr-btn.dngs { background: var(--nx-crit); border-color: var(--nx-crit); color: #fff; }
+.nxtr-toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 60; padding: 12px 18px; border-radius: 14px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); font-size: 14px; color: var(--nx-text); }
+@media (max-width: 560px) { .nxtr-dlg { padding: 20px 18px; } .nxtr-dacts .nxr-btn { flex: 1; } }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>โต๊ะคัดแยก</b> — ชิปประเภทกดกรอง · ตัวกรองอายุ · ติ๊กหัวตารางเลือกทั้งหน้า แล้วกด “เลือกทั้งหมด N รายการ” ได้ · Shift+คลิกเลือกเป็นช่วง · ลบ/กู้คืนรายแถวได้ทันที · ปุ่ม <b>ล้างถังขยะ</b> ล้างทั้งหมดได้ในครั้งเดียว · ตัวเลขบนชิปเป็นของจริงวันที่ 6 พ.ย. 2569 (163 รายการ) · แถวในรายการเป็นของจริง 34 แถวที่ดึงมาเป็นตัวอย่าง จึงไม่ครบตามตัวเลขบนชิป · ไม่มีอะไรถูกลบจริง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="บทบาท"><button type="button" id="r-admin" aria-pressed="true">ผู้ดูแลระบบ</button><button type="button" id="r-staff" aria-pressed="false">เจ้าหน้าที่</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+  <div class="nasx" id="dlg"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),trash:I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')};
+
+/* จำนวนจริงต่อประเภท ณ 6 พ.ย. 2569: [ทั้งหมด, เกิน 30 วัน, เกิน 90 วัน] */
+const KINDS={employee:["พนักงาน",96,89,0],asset:["อุปกรณ์ (คีย์ผิด/ซ้ำ)",25,25,1],request:["คำร้องแจ้งปัญหา",16,13,1],department:["แผนก",9,9,3],access_request:["คำขอสิทธิ์ใช้งานระบบ",5,2,0],design_request:["งานสั่งทำกราฟิก",5,0,0],procurement:["คำขอเบิกอุปกรณ์",3,3,1],idea:["ไอเดียปรับปรุงพัฒนาระบบ",1,1,0],contract:["สัญญาบริการ",1,1,0],purchase_requisition:["ใบ PR ถึงฝ่ายจัดซื้อ",1,0,0],budget_line:["รายการแผนงบ",1,0,0]};
+/* แถวจริง (ป้าย · รายละเอียด · วันที่ลบ) */
+const RAW=[
+["employee","สีตีอัยซะห์ ดือเลาะ","6907063048","2026-11-03"],["employee","วิสุวัฒน์ แซ่ตัน","6907069029","2026-11-03"],["employee","ยศสุนทร ศรีสมศักดิ์","6510057009","2026-11-03"],["purchase_requisition","[TEST-CLAUDE-ลบได้] PR-1","","2026-11-02"],
+["access_request","FM-IT-01-0-0013","ขอสิทธิ์","2026-10-28"],["access_request","FM-IT-01-0-0001","ขอสิทธิ์","2026-10-28"],["access_request","FM-IT-01-0-0002","ขอสิทธิ์","2026-10-28"],["request","CRM-20261028-0001","รัชชานนท์ เสือสิงห์ · test","2026-10-28"],["request","HIS-20261028-0001","รัชชานนท์ เสือสิงห์ · test","2026-10-28"],["design_request","DG-20261028-0001","","2026-10-28"],
+["employee","ภพสรร ฤทธิเรือง","6806163036","2026-10-27"],["request","HIS-20261027-0002","รัชชานนท์ เสือสิงห์ · test","2026-10-27"],["design_request","DG-20261027-0001","","2026-10-27"],["design_request","DG-20261027-0003","","2026-10-27"],["design_request","DG-20261027-0004","","2026-10-27"],
+["employee","มานน์ มีศิล","6712022119","2026-10-17"],["employee","ณัฐณิชา ทองเขียน","6710013320","2026-10-15"],
+["request","RQ-20260923-0003","กล้าณรงค์ พันธกูล · เครื่องสำรองไฟ","2026-09-26"],["idea","II-20260914-0006","","2026-09-26"],
+["asset","15013","Software License","2026-09-22"],["asset","15012","Software License","2026-09-22"],["asset","15011","Software License","2026-09-22"],["asset","15010","Software License","2026-09-22"],["asset","15009","Software License","2026-09-22"],["asset","15008","Software License","2026-09-22"],
+["department","ออกหน่วย","","2026-09-01"],["department","ตรวจสอบและประกันคุณภาพ","","2026-09-01"],["department","หน่วยแพทย์เฉพาะทาง","","2026-08-26"],["department","วิสัญญีแพทย์","","2026-08-26"],["access_request","FM-IT-01-0-0004","ขอสิทธิ์","2026-08-26"],
+["procurement","PR-20260811-0001","","2026-08-24"],["procurement","PR-20260808-0001","","2026-08-24"],["contract","CT-2569-0001","","2026-08-21"],["procurement","PR-20260722-0002","","2026-07-23"]];
+const TODAY=Date.UTC(2026,10,6);
+let ROWS=RAW.map((r,i)=>({id:i+1,kind:r[0],label:r[1],sub:r[2],at:r[3],days:Math.round((TODAY-Date.parse(r[3]))/864e5)}));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const thDate=s=>{const[y,m,d]=s.split("-").map(Number);return d+" "+MON[m-1]+" "+(y+543)};
+const ago=d=>d<=0?"วันนี้":d===1?"เมื่อวาน":d+" วันก่อน";
+
+const S={kind:"all",age:0,q:"",sort:"new",page:0,sel:new Set(),allMatching:false,anchor:null,admin:true,auto:"off"};
+const PER=25;
+const totalOf=(age)=>Object.values(KINDS).reduce((n,k)=>n+(age===0?k[1]:age===30?k[2]:k[3]),0);
+const kindCount=(k)=>S.age===0?KINDS[k][1]:S.age===30?KINDS[k][2]:KINDS[k][3];
+function filtered(){const q=S.q.trim().toLowerCase();let r=ROWS.filter(x=>(S.kind==="all"||x.kind===S.kind)&&x.days>=S.age&&(!q||(x.label+" "+x.sub+" "+KINDS[x.kind][0]).toLowerCase().includes(q)));return S.sort==="new"?r.sort((a,b)=>a.days-b.days||a.id-b.id):r.sort((a,b)=>b.days-a.days||a.id-b.id)}
+/* "ทั้งหมดที่ตรงตัวกรอง" ตามตัวเลขจริง (ไม่มีคำค้น) — mockup มีแถวไม่ครบ */
+const matchCount=()=>S.q?filtered().length:(S.kind==="all"?totalOf(S.age):kindCount(S.kind));
+const selCount=()=>S.allMatching?matchCount():S.sel.size;
+
+function render(focusSel){
+ const list=filtered(),pages=Math.max(1,Math.ceil(list.length/PER));if(S.page>=pages)S.page=pages-1;
+ const pageRows=list.slice(S.page*PER,S.page*PER+PER);
+ const allOnPage=pageRows.length>0&&pageRows.every(r=>S.allMatching||S.sel.has(r.id));
+ const someOnPage=pageRows.some(r=>S.allMatching||S.sel.has(r.id));
+ const chips=['<button type="button" class="nxdm-chip" data-kind="all" aria-pressed="'+(S.kind==="all")+'">ทั้งหมด <b>'+totalOf(S.age)+'</b></button>']
+  .concat(Object.entries(KINDS).filter(([k])=>kindCount(k)>0).sort((a,b)=>kindCount(b[0])-kindCount(a[0])).map(([k,v])=>'<button type="button" class="nxdm-chip" data-kind="'+k+'" aria-pressed="'+(S.kind===k)+'">'+v[0]+' <b>'+kindCount(k)+'</b></button>')).join("");
+ const ageSeg='<div class="nx-seg" role="group" aria-label="อายุในถังขยะ">'+[[0,"ทุกช่วง"],[30,"เกิน 30 วัน"],[90,"เกิน 90 วัน"]].map(([a,t])=>'<button type="button" data-age="'+a+'" aria-pressed="'+(S.age===a)+'">'+t+'<b>'+totalOf(a)+'</b></button>').join("")+'</div>';
+ const sortSeg='<div class="nx-seg" role="group" aria-label="เรียง"><button type="button" data-sort="new" aria-pressed="'+(S.sort==="new")+'">ลบล่าสุดก่อน</button><button type="button" data-sort="old" aria-pressed="'+(S.sort==="old")+'">ค้างนานสุดก่อน</button></div>';
+ const rows=pageRows.map(r=>{const on=S.allMatching||S.sel.has(r.id);return '<div class="nxtr-row'+(on?' sel':'')+'"><label class="nxdm-ck"><input type="checkbox" data-pick="'+r.id+'" '+(on?'checked':'')+' aria-label="เลือก '+esc(r.label)+'"></label><div class="nxdm-main"><b>'+esc(r.label)+'</b>'+(r.sub?'<small>'+esc(r.sub)+'</small>':'')+'</div><span class="nxtr-kind">'+KINDS[r.kind][0]+'</span><span class="nxtr-when'+(r.days>=30?' old':'')+'" title="ลบเมื่อ '+thDate(r.at)+'">'+ago(r.days)+'</span><div class="nxtr-acts"><button type="button" class="nxtr-ico" data-restore="'+r.id+'" aria-label="กู้คืน '+esc(r.label)+'" title="กู้คืน">'+IC.undo+'</button>'+(S.admin?'<button type="button" class="nxtr-ico dng" data-purge="'+r.id+'" aria-label="ลบ '+esc(r.label)+' ถาวร" title="ลบถาวร">'+IC.trash+'</button>':'')+'</div></div>'}).join("");
+ const mc=matchCount();
+ const banner=allOnPage&&!S.allMatching&&mc>pageRows.length?'<div class="nxtr-all" role="status">เลือกครบ '+pageRows.length+' รายการในหน้านี้แล้ว<button type="button" id="selall">เลือกทั้งหมด '+mc+' รายการที่ตรงกับตัวกรอง</button></div>'
+  :S.allMatching?'<div class="nxtr-all" role="status">เลือกทั้งหมด '+mc+' รายการที่ตรงกับตัวกรองแล้ว<button type="button" id="selnone">ยกเลิกการเลือก</button></div>':'';
+ const n=selCount();
+ const foot=n>0?'<div class="nxdm-foot"><p role="status">เลือกไว้ '+n+' รายการ</p><div><button type="button" class="nxr-btn" id="clr">ไม่เลือกแล้ว</button>'+(S.admin?'<button type="button" class="nxr-btn dng" id="bpurge">'+IC.trash+'ลบถาวร '+n+'</button>':'')+'<button type="button" class="nxr-btn pri" id="brestore">'+IC.undo+'กู้คืน '+n+'</button></div></div>'
+  :'<p class="nxdm-note">ติ๊กช่องหัวตารางเพื่อเลือกทั้งหน้า · กด Shift ค้างแล้วคลิกเพื่อเลือกเป็นช่วง · กู้คืน'+(S.admin?'หรือลบถาวร':'')+'รายแถวได้ด้วยปุ่มท้ายแถว</p>';
+ const from=list.length?S.page*PER+1:0,to=Math.min(list.length,S.page*PER+PER);
+ $("page").innerHTML=
+  '<div class="nxrp-title"><div><h1>ถังขยะ</h1><p>รายการที่ถูกลบ กู้คืนได้จนกว่าจะลบถาวร</p></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+(S.admin?'<button type="button" class="nxr-btn dng" id="empty">'+IC.trash+'ล้างถังขยะ…</button>':'')+'<a class="nxr-btn" href="#">'+IC.left+'ตั้งค่า</a></div></div>'+
+  '<div class="nxtr-stack">'+
+  '<div class="nxdm-sum" role="group" aria-label="กรองตามประเภท">'+chips+'</div>'+
+  '<div class="nxdm-tools"><label class="nxr-search">'+IC.search+'<input type="search" id="q" value="'+esc(S.q)+'" placeholder="ค้นหาเลขที่ ชื่อ หรือรายละเอียด" aria-label="ค้นหารายการที่ถูกลบ"></label><div class="nxtr-age">'+ageSeg+sortSeg+'</div></div>'+
+  '<section class="nx-card nx-still nxtr-card">'+
+   (list.length?'<div class="nxtr-head"><label class="nxdm-ck"><input type="checkbox" id="pageall" '+(allOnPage?'checked':'')+' aria-label="เลือกทุกแถวในหน้านี้"></label><span>รายการ</span><span>ประเภท</span><span>ลบเมื่อ</span><span></span></div>'+banner+rows+
+   '<div class="nxdm-pager"><span>'+from+'–'+to+' จาก '+list.length+' แถวในตัวอย่างนี้</span><div><button type="button" class="nxr-btn" id="prev" '+(S.page===0?'disabled':'')+' aria-label="หน้าก่อน">'+IC.left+'</button><button type="button" class="nxr-btn" id="next" '+(S.page>=pages-1?'disabled':'')+' aria-label="หน้าถัดไป">'+IC.right+'</button></div></div>'
+   :'<div class="nxdm-empty"><b>'+(ROWS.length?'ไม่พบรายการที่ตรงกับตัวกรอง':'ถังขยะว่าง')+'</b>'+(ROWS.length?'ลองล้างตัวกรองหรือคำค้น':'ไม่มีรายการที่ถูกลบ')+'</div>')+
+  '</section>'+foot+
+  (S.admin?'<section class="nx-card nx-still nxtr-auto"><div><h3>ล้างถังขยะอัตโนมัติ <span class="nxtr-prop">ข้อเสนอ</span></h3><p class="nxdm-note">ทุกคืนระบบจะลบถาวรรายการที่อยู่ในถังขยะเกินกำหนด พร้อมไฟล์แนบใน Storage — กันพื้นที่เต็มเงียบ ๆ แบบที่เกิดกับสื่อจอประชาสัมพันธ์ (325 MB) · รายการที่ลบไม่ได้เพราะมีข้อมูลผูกอยู่จะข้ามไป</p></div><div class="nx-seg" role="group" aria-label="ล้างอัตโนมัติ">'+[["off","ปิด"],["30","30 วัน"],["60","60 วัน"],["90","90 วัน"]].map(([v,t])=>'<button type="button" data-auto="'+v+'" aria-pressed="'+(S.auto===v)+'">'+t+'</button>').join("")+'</div></section>':'')+
+  '</div>';
+ const pa=$("pageall");if(pa)pa.indeterminate=!allOnPage&&someOnPage;
+ if(focusSel){const el=document.querySelector(focusSel);if(el){el.focus();if(el.setSelectionRange&&el.type==="search")el.setSelectionRange(el.value.length,el.value.length)}}
+}
+function toast(t){const d=document.createElement("div");d.className="nxtr-toast";d.setAttribute("role","status");d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+const closeDlg=()=>{$("dlg").innerHTML=""};
+function ask(title,body,label,run){$("dlg").innerHTML='<div class="nxtr-veil"><div class="nxtr-dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h2>'+title+'</h2><p>'+body+'</p><div class="nxtr-dacts"><button type="button" class="nxr-btn" id="dno">ยกเลิก</button><button type="button" class="nxr-btn dngs" id="dyes">'+label+'</button></div></div></div>';$("dno").onclick=closeDlg;$("dyes").onclick=()=>{closeDlg();run()};$("dno").focus()}
+function removeRows(ids){ROWS=ROWS.filter(r=>!ids.has(r.id))}
+
+/* หน้าต่างล้างถังขยะ: เลือกขอบเขต → สรุปต่อประเภท → ลบเป็นชุดละ 100 พร้อมแถบความคืบหน้า → ผลลัพธ์ */
+const E={scope:"all"};
+function emptyDlg(){
+ const scopes=[["all","ทุกรายการในถังขยะ",totalOf(0),0],["30","เฉพาะที่อยู่ในถังขยะเกิน 30 วัน",totalOf(30),30],["90","เฉพาะที่อยู่ในถังขยะเกิน 90 วัน",totalOf(90),90]];
+ const cur=scopes.find(s=>s[0]===E.scope),age=cur[3];
+ const brk=Object.entries(KINDS).map(([k,v])=>[v[0],age===0?v[1]:age===30?v[2]:v[3]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ $("dlg").innerHTML='<div class="nxtr-veil"><div class="nxtr-dlg" role="dialog" aria-modal="true" aria-labelledby="eh"><h2 id="eh">ล้างถังขยะ</h2><p>รายการที่ล้างจะถูกลบออกจากฐานข้อมูลพร้อมไฟล์แนบ กู้คืนไม่ได้อีก</p>'+
+  '<div class="nxtr-opts" role="radiogroup" aria-label="ขอบเขตที่จะล้าง">'+scopes.map(s=>'<label class="nxtr-opt"><input type="radio" name="sc" value="'+s[0]+'" '+(E.scope===s[0]?'checked':'')+'><span>'+s[1]+'</span><b>'+s[2]+'</b></label>').join("")+'</div>'+
+  '<ul class="nxtr-break" aria-label="แยกตามประเภท">'+brk.map(b=>'<li><span>'+b[0]+'</span><b>'+b[1]+'</b></li>').join("")+'</ul>'+
+  '<div class="nxtr-dacts"><button type="button" class="nxr-btn" id="eno">ยกเลิก</button><button type="button" class="nxr-btn dngs" id="ego" '+(cur[2]?'':'disabled')+'>'+IC.trash+'ลบถาวร '+cur[2]+' รายการ</button></div></div></div>';
+ $("dlg").querySelectorAll("input[name=sc]").forEach(i=>i.onchange=()=>{E.scope=i.value;emptyDlg();$("dlg").querySelector("input[value='"+i.value+"']").focus()});
+ $("eno").onclick=closeDlg;$("ego").onclick=()=>runEmpty(cur[2],age);
+}
+function runEmpty(total,age){
+ let done=0;const step=()=>{done=Math.min(total,done+100);
+  $("dlg").innerHTML='<div class="nxtr-veil"><div class="nxtr-dlg" role="dialog" aria-modal="true" aria-labelledby="eh"><h2 id="eh">'+(done<total?'กำลังล้างถังขยะ…':'ล้างถังขยะเสร็จแล้ว')+'</h2><div class="nxtr-bar" role="progressbar" aria-valuemin="0" aria-valuemax="'+total+'" aria-valuenow="'+done+'"><i style="width:'+(done/total*100)+'%"></i></div><p role="status">'+(done<total?'ลบแล้ว '+done+' จาก '+total+' รายการ · ปิดหน้านี้ระหว่างทำได้ รายการที่ลบไปแล้วไม่ย้อนกลับ':'ลบถาวร '+total+' รายการแล้ว · รายการที่ลบไม่ได้ (เช่น ยังมีข้อมูลอื่นผูกอยู่) จะแสดงชื่อพร้อมเหตุผลตรงนี้ และยังอยู่ในถังขยะ')+'</p>'+(done<total?'':'<div class="nxtr-dacts"><button type="button" class="nxr-btn" id="eok">ปิด</button></div>')+'</div></div>';
+  if(done<total)setTimeout(step,500);else{$("eok").focus();$("eok").onclick=()=>{closeDlg();ROWS=age===0?[]:ROWS.filter(r=>r.days<age);if(age===0)for(const k in KINDS)KINDS[k][1]=KINDS[k][2]=KINDS[k][3]=0;else for(const k in KINDS){const v=KINDS[k];const gone=age===30?v[2]:v[3];v[1]-=gone;if(age===30)v[3]=0;else v[2]-=gone;if(age===30)v[2]=0;else v[3]=0}S.sel.clear();S.allMatching=false;render()}}};step();
+}
+
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;S.page=0;S.allMatching=false;render("#q")}});
+$("page").addEventListener("click",e=>{
+ const t=e.target;
+ if(t.matches("input[data-pick]")){const id=+t.dataset.pick,list=filtered();
+  if(S.allMatching){S.allMatching=false;list.slice(0,999).forEach(r=>S.sel.add(r.id))}
+  if(e.shiftKey&&S.anchor!=null){const ids=list.map(r=>r.id),a=ids.indexOf(S.anchor),b=ids.indexOf(id);if(a>-1&&b>-1){const on=t.checked;ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>on?S.sel.add(x):S.sel.delete(x))}}
+  else t.checked?S.sel.add(id):S.sel.delete(id);
+  S.anchor=id;render('[data-pick="'+id+'"]');return}
+ if(t.id==="pageall"){const list=filtered().slice(S.page*PER,S.page*PER+PER);if(S.allMatching){S.allMatching=false;S.sel.clear()}else if(t.checked)list.forEach(r=>S.sel.add(r.id));else list.forEach(r=>S.sel.delete(r.id));render("#pageall");return}
+ const b=t.closest("button");if(!b)return;const d=b.dataset;
+ if(d.kind){S.kind=d.kind;S.page=0;S.allMatching=false;render('[data-kind="'+d.kind+'"]')}
+ else if(d.age){S.age=+d.age;S.page=0;S.allMatching=false;render('[data-age="'+d.age+'"]')}
+ else if(d.sort){S.sort=d.sort;render('[data-sort="'+d.sort+'"]')}
+ else if(d.auto){S.auto=d.auto;toast(d.auto==="off"?"ปิดการล้างอัตโนมัติ":"ล้างรายการที่อยู่เกิน "+d.auto+" วันทุกคืน (ตัวอย่าง)");render('[data-auto="'+d.auto+'"]')}
+ else if(b.id==="selall"){S.allMatching=true;render()}
+ else if(b.id==="selnone"||b.id==="clr"){S.allMatching=false;S.sel.clear();render()}
+ else if(b.id==="prev"){S.page--;render("#prev")}else if(b.id==="next"){S.page++;render("#next")}
+ else if(d.restore){const r=ROWS.find(x=>x.id===+d.restore);removeRows(new Set([r.id]));S.sel.delete(r.id);toast("กู้คืน “"+r.label+"” แล้ว");render()}
+ else if(d.purge){const r=ROWS.find(x=>x.id===+d.purge);ask("ลบ “"+esc(r.label)+"” ถาวร?",KINDS[r.kind][0]+" · ลบเมื่อ "+thDate(r.at)+" — จะถูกลบออกจากฐานข้อมูลพร้อมไฟล์แนบ กู้คืนไม่ได้อีก","ลบถาวร",()=>{removeRows(new Set([r.id]));S.sel.delete(r.id);toast("ลบถาวรแล้ว");render()})}
+ else if(b.id==="brestore"){const n=selCount();if(S.allMatching){const ids=new Set(filtered().map(r=>r.id));removeRows(ids)}else removeRows(S.sel);S.sel.clear();S.allMatching=false;toast("กู้คืน "+n+" รายการแล้ว");render()}
+ else if(b.id==="bpurge"){const n=selCount();ask("ลบ "+n+" รายการถาวร?","รายการที่เลือกจะถูกลบออกจากฐานข้อมูลพร้อมไฟล์แนบ กู้คืนไม่ได้อีก"+(n>100?" · ระบบลบเป็นชุดละ 100 รายการ มีแถบความคืบหน้า":""),"ลบถาวร "+n+" รายการ",()=>{if(S.allMatching)removeRows(new Set(filtered().map(r=>r.id)));else removeRows(S.sel);S.sel.clear();S.allMatching=false;toast("ลบถาวร "+n+" รายการแล้ว");render()})}
+ else if(b.id==="empty"){E.scope="all";emptyDlg();$("dlg").querySelector("input[name=sc]:checked").focus()}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("dlg").innerHTML)closeDlg()});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+const setRole=a=>{S.admin=a;$("r-admin").setAttribute("aria-pressed",a);$("r-staff").setAttribute("aria-pressed",!a);render()};
+$("r-admin").onclick=()=>setRole(true);$("r-staff").onclick=()=>setRole(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>
