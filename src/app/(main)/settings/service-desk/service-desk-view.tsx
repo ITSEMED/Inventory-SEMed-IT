@@ -1,5 +1,7 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
+import { TimePicker } from "@/components/ui/time-picker";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -184,15 +186,15 @@ function HoursTab({ hours, streams, savedPerDay, onEditStream }: { hours: Hours;
             })}
           </div>
           <div className="nxsdc-hours">
-            <label className="nxdm-fld">เปิดทำการ<input className="nxdm-in" type="time" value={draft.start} onChange={(ev) => set({ start: ev.target.value })} /></label>
-            <label className="nxdm-fld">ปิดทำการ<input className="nxdm-in" type="time" value={draft.end} onChange={(ev) => set({ end: ev.target.value })} /></label>
+            <label className="nxdm-fld">เปิดทำการ<TimePicker aria-label="เปิดทำการ" className="nxdm-in" value={draft.start} onChange={(nv: string) => set({ start: nv })} /></label>
+            <label className="nxdm-fld">ปิดทำการ<TimePicker aria-label="ปิดทำการ" className="nxdm-in" value={draft.end} onChange={(nv: string) => set({ end: nv })} /></label>
             <button type="button" role="switch" className="nxcfg-sw" aria-checked={hasBreak} aria-label="หักช่วงพักออกจากนาฬิกา SLA และ KPI" onClick={() => { setHasBreak(!hasBreak); setServerError(""); }}>
               <i />{hasBreak ? "หักช่วงพัก" : "ไม่หักช่วงพัก"}
             </button>
             {hasBreak && (
               <>
-                <label className="nxdm-fld">เริ่มพัก<input className="nxdm-in" type="time" value={breakTimes.from} onChange={(ev) => { setBreakTimes((b) => ({ ...b, from: ev.target.value })); setServerError(""); }} /></label>
-                <label className="nxdm-fld">เลิกพัก<input className="nxdm-in" type="time" value={breakTimes.to} onChange={(ev) => { setBreakTimes((b) => ({ ...b, to: ev.target.value })); setServerError(""); }} /></label>
+                <label className="nxdm-fld">เริ่มพัก<TimePicker aria-label="เริ่มพัก" className="nxdm-in" value={breakTimes.from} onChange={(nv: string) => { setBreakTimes((b) => ({ ...b, from: nv })); setServerError(""); }} /></label>
+                <label className="nxdm-fld">เลิกพัก<TimePicker aria-label="เลิกพัก" className="nxdm-in" value={breakTimes.to} onChange={(nv: string) => { setBreakTimes((b) => ({ ...b, to: nv })); setServerError(""); }} /></label>
               </>
             )}
           </div>
@@ -349,11 +351,11 @@ function StreamForm({ initial, isNew, central, assignees, perDay, onCancel, onSu
   const assigneeSelect = (field: "defaultAssigneeEmail" | "backupAssigneeEmail", emptyLabel: string) => {
     const v = form[field] ?? "";
     return (
-      <select className="nxdm-in" value={v} onChange={(e) => set({ [field]: e.target.value })}>
+      <Select className="nxdm-in" value={v} onChange={(e) => set({ [field]: e.target.value })}>
         <option value="">{emptyLabel}</option>
         {gone(v) && <option value={v}>{v} (ไม่พบบัญชีที่เปิดใช้งาน)</option>}
         {assignees.map((a) => <option key={a.email} value={a.email}>{a.fullName}</option>)}
-      </select>
+      </Select>
     );
   };
   const slaRow = (kind: "slaRespondMinutes" | "slaResolveMinutes", fallback: Record<Priority, number>, title: string) => (
