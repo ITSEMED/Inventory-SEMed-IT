@@ -32,7 +32,9 @@ const PRIORITY_ORDER: Record<RequestPriority, number> = { high: 0, medium: 1, lo
 const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE }) : "");
 const dueSoon = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 3 * 86400000;
 
-export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, hasFilter, emptyText, onOpen }: {
+export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, hasFilter, emptyText, title, onOpen }: {
+  /** หัวกล่องรายการ — เปลี่ยนตามแท็บ (ต้องทำ / ปิดแล้ว / ทั้งหมด) */
+  title?: string;
   /** หลังค้นหา กรองแท็บ และกรองความเร่งแล้ว */
   rows: ProcRow[];
   /** หลังค้นหาอย่างเดียว — ใช้กับแผงของที่ต้องเตรียม (ไม่ขึ้นกับแท็บ) */
@@ -139,7 +141,7 @@ export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, 
       <div className="nxpq-main">
         <div className="nxpq-box nx-still">
           <div className="nxpq-bh">
-            <h2>ใบที่ต้องจ่าย<span>{sorted.length.toLocaleString()} ใบ</span></h2>
+            <h2>{title ?? "ใบที่ต้องจ่าย"}<span>{sorted.length.toLocaleString()} ใบ</span></h2>
             {shownIds.length > 0 && (
               <label className="nxpq-all">
                 <input type="checkbox" checked={allPicked} onChange={() => setSelected(allPicked ? new Set() : new Set(shownIds))} /> เลือกทุกใบที่แสดง

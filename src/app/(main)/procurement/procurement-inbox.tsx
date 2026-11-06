@@ -352,6 +352,7 @@ export function ProcurementInbox({
         ) : (
           <ProcurementNxList rows={rows} allRows={searchedRows} sort={sort} onHandById={onHandById} unreadIds={unread}
             hasFilter={filter !== "all" || prio !== "all" || q !== ""}
+            title={tab === "closed" ? "ใบที่ปิดแล้ว" : tab === "all" ? "คำขอทั้งหมด" : "ใบที่ต้องทำ"}
             emptyText={extra.length > 0 ? { title: "ไม่มีคำขอที่ตรงตัวกรอง", hint: "กด “ล้างตัวกรอง” เพื่อดูทั้งแท็บ" }
               : tab === "open" ? { title: "ไม่มีงานค้าง", hint: "คำขอทุกใบปิดแล้ว — ดูได้ที่แท็บ “ปิดแล้ว”" }
               : tab === "closed" ? { title: "ยังไม่มีใบที่ปิด", hint: allClosed ? "ยังไม่เคยมีใบที่ปิดแล้ว" : "ใน 30 วันล่าสุด — กด “ดูทั้งหมด” ในกล่องหมายเหตุเพื่อดูใบเก่า" }
