@@ -73,7 +73,8 @@ export function TimePicker({ value, onChange, step = 5, presets, placeholder = "
     if (!open) return;
     const id = requestAnimationFrame(() => {
       for (const box of [hourBox.current, minBox.current]) {
-        const el = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+        // ยังไม่มีค่า: ชั่วโมงเลื่อนไปที่ 08 (เวลาทำงาน) แทนการเริ่มที่ 00
+        const el = box?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? (box === hourBox.current && !cur ? (box?.children[8] as HTMLElement | undefined) : undefined) ?? null;
         if (box && el) box.scrollTop = el.offsetTop - (box.clientHeight - el.offsetHeight) / 2;
       }
     });
