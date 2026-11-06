@@ -11,7 +11,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { validateExtension } from "@/lib/loan-extension";
 import { generateTrackToken } from "@/lib/track-token-server";
-import { CUSTODY_LABELS, type LoanCustodyPhase } from "@/lib/loans/custody-labels";
+import { CUSTODY_LABELS, LOAN_CONDITION_LABEL, type LoanCustodyPhase } from "@/lib/loans/custody-labels";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
@@ -238,7 +238,7 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
       if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
       return { success: false, error: (e as Error).message };
     }
-    await auditLoan(id, "update", `ส่งมอบเครื่องให้ ${input.to.trim()} สภาพ ${input.condition}`, op.email);
+    await auditLoan(id, "update", `ส่งมอบเครื่องให้ ${input.to.trim()} สภาพ${LOAN_CONDITION_LABEL[input.condition]}`, op.email);
     revalidateAll();
     return { success: true };
   } catch (e) {
@@ -283,7 +283,7 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
       if (signaturePath) await purgeMedia([signaturePath]).catch((purgeErr) => console.error("purgeMedia cleanup failed", purgeErr));
       return { success: false, error: (e as Error).message };
     }
-    await auditLoan(id, "update", `รับเครื่องคืนจาก ${input.to.trim()} สภาพ ${input.condition}`, op.email);
+    await auditLoan(id, "update", `รับเครื่องคืนจาก ${input.to.trim()} สภาพ${LOAN_CONDITION_LABEL[input.condition]}`, op.email);
     revalidateAll();
     return { success: true };
   } catch (e) {

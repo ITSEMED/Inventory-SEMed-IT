@@ -10,6 +10,39 @@ import type { TrashKind } from "@/lib/trash-kinds";
  * ผู้เรียกต้องตรวจเอง: ปุ่มในหน้าเว็บผ่าน purgeItem() (requireAdmin) · ล้างอัตโนมัติผ่าน cron (CRON_SECRET)
  * อยู่นอกไฟล์ "use server" โดยตั้งใจ — export ในไฟล์นั้นทุกตัวเป็น endpoint ที่เบราว์เซอร์เรียกได้
  */
+/**
+ * ชื่อ/เลขที่ของรายการ อ่านก่อนลบ — ใส่ลงแถว audit ให้รู้ว่าลบอะไรไป (เดิมบันทึกแค่ entityId
+ * หลังลบถาวรแล้วไม่มีทางย้อนหาได้ หน้า /logs เลยขึ้น "ลบถาวรจากถังขยะ" เหมือนกันทุกแถว)
+ * ป้ายเดียวกับที่หน้าถังขยะแสดง (listTrash ใน actions/trash.ts) · ไม่พบ = null
+ */
+async function purgedItemName(kind: Exclude<TrashKind, "asset">, id: number): Promise<string | null> {
+  const where = { where: { id } };
+  switch (kind) {
+    case "employee": return (await prisma.employee.findUnique({ ...where, select: { fullName: true } }))?.fullName ?? null;
+    case "department": return (await prisma.department.findUnique({ ...where, select: { name: true } }))?.name ?? null;
+    case "software": return (await prisma.softwareLicense.findUnique({ ...where, select: { softwareName: true } }))?.softwareName ?? null;
+    case "request": return (await prisma.repairRequest.findUnique({ ...where, select: { requestNo: true } }))?.requestNo ?? null;
+    case "procurement": return (await prisma.procurementRequest.findUnique({ ...where, select: { requestNo: true } }))?.requestNo ?? null;
+    case "access_request": return (await prisma.accessRequest.findUnique({ ...where, select: { requestNo: true } }))?.requestNo ?? null;
+    case "design_request": {
+      const r = await prisma.designRequest.findUnique({ ...where, select: { requestNo: true, title: true } });
+      return r ? [r.requestNo, r.title].filter(Boolean).join(" ") : null;
+    }
+    case "idea": return (await prisma.improvementIdea.findUnique({ ...where, select: { ideaNo: true } }))?.ideaNo ?? null;
+    case "rca_case": return (await prisma.rcaCase.findUnique({ ...where, select: { caseNo: true } }))?.caseNo ?? null;
+    case "budget_project": return (await prisma.budgetProject.findUnique({ ...where, select: { name: true } }))?.name ?? null;
+    case "price_comparison": return (await prisma.priceComparison.findUnique({ ...where, select: { compareNo: true } }))?.compareNo ?? null;
+    case "signage_screen": return (await prisma.signageScreen.findUnique({ ...where, select: { name: true } }))?.name ?? null;
+    case "signage_media": return (await prisma.signageMedia.findUnique({ ...where, select: { name: true } }))?.name ?? null;
+    case "expense": return (await prisma.expense.findUnique({ ...where, select: { docNo: true } }))?.docNo ?? null;
+    case "purchase_requisition": return (await prisma.purchaseRequisition.findUnique({ ...where, select: { prNo: true } }))?.prNo ?? null;
+    case "budget_line": return (await prisma.budgetLine.findUnique({ ...where, select: { name: true } }))?.name ?? null;
+    case "pm_batch": return (await prisma.pmBatch.findUnique({ ...where, select: { batchNo: true } }))?.batchNo ?? null;
+    case "pm_schedule": return (await prisma.pmSchedule.findUnique({ ...where, select: { pmNo: true } }))?.pmNo ?? null;
+    case "contract": return (await prisma.contract.findUnique({ ...where, select: { contractNo: true } }))?.contractNo ?? null;
+  }
+}
+
 export async function purgeTrashItem(kind: TrashKind, id: number, email: string | null): Promise<{ ok: boolean; error?: string }> {
   try {
     if (kind === "asset") {
@@ -18,9 +51,10 @@ export async function purgeTrashItem(kind: TrashKind, id: number, email: string 
       await prisma.deletedAssetSnapshot.delete({ where: { id } });
       const imageUrl = (snap.payload as unknown as { asset?: { imageUrl?: string | null } })?.asset?.imageUrl;
       if (imageUrl) await purgeMedia([imageUrl]);
-      await logAudit({ entity: "asset", entityRef: snap.assetId, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
+      await logAudit({ entity: "asset", entityRef: snap.assetId, action: "delete", byEmail: email, summary: `ลบถาวรจากถังขยะ: ${snap.assetId}` });
       return { ok: true };
     }
+    const name = await purgedItemName(kind, id);
     if (kind === "employee") {
       // เก็บ path รูปก่อนลบ แล้วลบไฟล์ถ้าไม่ถูกใช้ร่วมกับบัญชีผู้ใช้ (กันไฟล์กำพร้า)
       const emp = await prisma.employee.findUnique({ where: { id }, select: { photoPath: true } });
@@ -94,7 +128,8 @@ export async function purgeTrashItem(kind: TrashKind, id: number, email: string 
       await purgeMedia(c?.attachments.map((a) => a.filePath) ?? []);
     }
     else await prisma.softwareLicense.delete({ where: { id } });
-    await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
+    // "ลบถาวรจากถังขยะ: <ชื่อ>" — หน้า /logs รวมแถวที่ขึ้นต้นเหมือนกันแล้วใช้ส่วนหลัง ":" เป็นรายชื่อตอนกางดู
+    await logAudit({ entity: kind, entityId: id, entityRef: name, action: "delete", byEmail: email, summary: name ? `ลบถาวรจากถังขยะ: ${name}` : "ลบถาวรจากถังขยะ" });
     return { ok: true };
   } catch {
     return { ok: false, error: "ลบถาวรไม่ได้ — ยังมีข้อมูล/ประวัติผูกอยู่ (กู้คืนหรือรวมก่อน)" };

@@ -63,3 +63,34 @@
   .nxac-box { width: 100%; grid-auto-flow: column; justify-content: start; gap: 6px; } .nxac-box em { display: inline; } .nxac-mx.one .nxac-box em { display: none; }
   .nxac-stp { grid-template-columns: minmax(0, 1fr); gap: 6px; } .nxac-stp:not(:last-child) > div::before { display: none; }
 }
+
+/* ===== บันทึกการใช้งาน แบบ A "สมุดเหตุการณ์" (2569-11-06, mockup docs/mockups/logs-nx-a.src.html) — ตัวย่อ nxlg- ===== */
+.nxlg-when { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.nxlg-when .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxlg-when .nx-seg button { min-height: 44px; padding: 0 14px; font-size: 13.5px; white-space: nowrap; }
+.nxlg-range { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxac .nxlg-range .nxdm-in { width: auto; }
+.nxlg-picks { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; width: min(100%, 440px); }
+.nxlg-row { display: grid; grid-template-columns: 52px minmax(0, 168px) 124px minmax(0, 1fr); gap: 2px 14px; align-items: baseline; padding: 10px 0; font-size: 14.5px; border-top: 1px solid color-mix(in srgb, var(--nx-line) 55%, transparent); overflow: hidden; }
+.nxac-day + .nxlg-row { border-top: 0; }
+.nxlg-row time { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxlg-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--nx-soft); }
+.nxlg-who.sys { color: var(--nx-muted); font-style: italic; }
+.nxlg-txt { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
+.nxlg-txt .ent { color: var(--nx-muted); }
+.nxlg-txt code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-info); }
+.nxlg-txt .n { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nasx .nxlg-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 2px 0 -8px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--nx-info); cursor: pointer; }
+.nxlg-more .nxdm-note { font-size: 13px; }
+.nxlg-more svg { width: 16px; height: 16px; transition: transform .15s; }
+.nxlg-more[aria-expanded="true"] svg { transform: rotate(90deg); }
+.nxlg-list { grid-column: 4; margin: 6px 0 2px; padding: 10px 14px; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 4px 18px; border-radius: 12px; background: rgb(var(--nx-w) / 0.035); font-size: 13.5px; color: var(--nx-soft); }
+.nxlg-list li { min-width: 0; overflow-wrap: anywhere; }
+.nxlg-list code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-info); }
+.nxlg-list .old { color: var(--nx-muted); }
+.nxlg-hint { grid-column: 4; margin: 0; font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 700px) {
+  .nxlg-row { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "t w g" "x x x" "l l l" "h h h"; gap: 4px 10px; }
+  .nxlg-row time { grid-area: t; } .nxlg-who { grid-area: w; } .nxlg-row > .nxdm-tag { grid-area: g; justify-self: end; } .nxlg-txt { grid-area: x; }
+  .nxlg-list { grid-area: l; } .nxlg-hint { grid-area: h; }
+}

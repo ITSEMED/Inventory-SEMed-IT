@@ -1,8 +1,8 @@
 "use client";
 
-import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
-import { useMemo, useState } from "react";
+import { Select } from "@/components/ui/select";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDate, formatDateTime, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import "@/components/settings/nx-settings-access.css";
-import { LOGIN_FAIL_ENTITY, type LogActionFilter } from "@/lib/logs-filter";
+import { LOGIN_FAIL_ENTITY, LOG_RANGES, LOG_RANGE_DEFAULT, isoDaysBack, logRangeLabel, type LogActionFilter, type LogRange, type LogRangeKey } from "@/lib/logs-filter";
+import { groupLogRows, humanizeLogSummary, logItemDetail, logTag, logVerb, showLogRef, type LogTagKey } from "@/lib/logs-display.pure";
 
 export type LogRow = {
   id: number;
@@ -27,14 +28,19 @@ export type LogRow = {
   createdAt: string;
 };
 
-const ACTION: Record<string, { label: string; tone: "ok" | "info" | "bad" | "warn" }> = {
+const TAG: Record<LogTagKey, { label: string; tone?: "ok" | "info" | "bad" | "warn" }> = {
   create: { label: "เพิ่ม", tone: "ok" },
   update: { label: "แก้ไข", tone: "info" },
   delete: { label: "ลบ", tone: "bad" },
   view: { label: "เปิดดูความลับ", tone: "warn" },
   login: { label: "เข้าสู่ระบบไม่สำเร็จ", tone: "bad" },
+  lock: { label: "ล็อกงวด", tone: "warn" },
+  public: { label: "ค้นจากหน้าสาธารณะ" },
 };
-const rowAction = (r: LogRow) => (r.entity === LOGIN_FAIL_ENTITY ? "login" : r.action);
+const tagOf = (r: LogRow) => {
+  const k = logTag(r);
+  return k === "lock" && (r.summary ?? "").startsWith("ปลด") ? { label: "ปลดล็อกงวด", tone: "warn" as const } : TAG[k];
+};
 
 // เดิมมีแค่ 11 คีย์ ทั้งที่ logAudit() ทั่วระบบใช้ entity string ~30 แบบ — ค่าที่ไม่ match
 // (budget_line, login_fail, asset_movement ฯลฯ) หลุดเป็น snake_case ดิบใน dropdown ภาษาไทย
@@ -99,79 +105,97 @@ const ENTITY_MORE: Record<string, string> = {
 const entityLabel = (e: string) => ENTITY[e]?.label ?? ENTITY_MORE[e] ?? e;
 
 const PER_PAGE = 30;
-const WINDOWS = [1, 3, 6, 12, 24];
-type Range = "all" | "today" | "7d" | "30d" | "custom";
-const CSV_HEADER = ["วันเวลา", "การกระทำ", "ประเภท", "อ้างอิง", "รายละเอียด", "ผู้ใช้"];
+const CSV_HEADER = ["วันเวลา", "ผู้ใช้", "การกระทำ", "ประเภท", "รายละเอียด", "อ้างอิง"];
 
 const dayKey = (iso: string) => todayISOInThailand(new Date(iso));
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
-/** yyyy-mm-dd ย้อนหลัง n วันจากวันนี้ (ตามปฏิทินไทย) */
-const daysBack = (todayIso: string, n: number) => new Date(new Date(`${todayIso}T00:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
+
+/** ผู้ทำ — แถวที่ไม่มีอีเมล บอกให้ชัดว่ามาจากไหน แทนคำว่า "ระบบ" ทุกแถว */
+function whoOf(r: LogRow, nameOf: (e: string) => string): { text: string; sys: boolean } {
+  if (r.byEmail) return { text: nameOf(r.byEmail), sys: false };
+  if (r.entity === LOGIN_FAIL_ENTITY) return { text: "ไม่ทราบผู้ใช้", sys: true };
+  if (r.entity === "track_lookup") return { text: "ผู้ใช้หน้าสาธารณะ", sys: true };
+  return { text: "ระบบ", sys: true };
+}
+
+/** ข้อความของแถวเดี่ยว — แปลคำดิบของแถวเก่าแล้ว (humanizeLogSummary) */
+function LogText({ r }: { r: LogRow }) {
+  if (r.entity === LOGIN_FAIL_ENTITY) return <>ล็อกอินผิด{r.entityRef && <> จาก IP <code>{r.entityRef}</code></>}</>;
+  if (r.entity === "track_lookup" && !r.summary) return <><span className="ent">{entityLabel(r.entity)} · </span>มีคนค้นสถานะคำขอ{r.entityRef && <> จาก IP <code>{r.entityRef}</code></>}</>;
+  return (
+    <>
+      <span className="ent">{entityLabel(r.entity)} · </span>
+      {humanizeLogSummary(r) || "-"}
+      {showLogRef(r) && <> <RefCode r={r} /></>}
+    </>
+  );
+}
+function RefCode({ r }: { r: LogRow }) {
+  return r.entity === "asset" ? <Link href={`/assets/item/${r.entityRef}`}><code>{r.entityRef}</code></Link> : <code>{r.entityRef}</code>;
+}
 
 /**
- * บันทึกการใช้งาน (แบบ A): แถวเรียงเป็นวัน อ่านเป็นประโยค · ชิ้นสรุปกดกรองตามการกระทำ
- * ตัวกรองการกระทำ ประเภท ผู้ใช้ และช่วงย้อนหลัง อยู่ใน URL (server กรองให้) — คำค้นและช่วงวันที่กรองในหน้าจากแถวที่โหลดมา
+ * บันทึกการใช้งาน (แบบ A "สมุดเหตุการณ์", mockup docs/mockups/logs-nx-a.src.html): แถวเรียงเป็นวัน อ่านเป็นประโยค เวลา → ใคร → ทำอะไร → กับอะไร
+ * แถวที่คนเดียวทำเรื่องเดียวซ้ำติดกันรวมเป็นแถวเดียวกางดูได้ (groupLogRows) · ช่วงเวลาชุดเดียว · ทุกตัวกรองรวมคำค้นอยู่ใน URL (server กรองให้)
  */
-export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entityOptions, byOptions, counts, truncatedAt }: {
-  logs: LogRow[]; todayIso: string; monthsBack: number;
-  action: LogActionFilter; entity: string; by: string;
+export function LogsView({ logs, todayIso, range, action, entity, by, q, entityOptions, byOptions, counts, truncatedAt }: {
+  logs: LogRow[]; todayIso: string; range: LogRange;
+  action: LogActionFilter; entity: string; by: string; q: string;
   entityOptions: string[]; byOptions: { email: string; name: string }[];
   counts: Record<LogActionFilter, number>;
   /** ไม่ใช่ 0 = แถวถูกตัดที่จำนวนนี้ (ยังมีแถวเก่ากว่านี้ที่ไม่ได้โหลด) */
   truncatedAt: number;
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [range, setRange] = useState<Range>("all");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [query, setQuery] = useState(q);
   const [page, setPage] = useState(1);
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+  // "กำหนดช่วง" ยังไม่ส่งคำขอจนกว่าจะเลือกวันที่ — แค่เปิดช่องวันที่ให้กรอก
+  const [customOpen, setCustomOpen] = useState(range.key === "custom");
 
-  const go = (next: { months?: number; action?: LogActionFilter; entity?: string; by?: string }) => {
-    const q = new URLSearchParams({ months: String(next.months ?? monthsBack) });
-    const a = next.action ?? action, en = next.entity ?? entity, b = next.by ?? by;
-    if (a !== "all") q.set("action", a);
-    if (en !== "all") q.set("entity", en);
-    if (b !== "all") q.set("by", b);
+  const go = (next: { range?: LogRange; action?: LogActionFilter; entity?: string; by?: string; q?: string }, replace = false) => {
+    const r = next.range ?? range, a = next.action ?? action, en = next.entity ?? entity, b = next.by ?? by, qq = (next.q ?? q).trim();
+    const p = new URLSearchParams();
+    if (r.key !== LOG_RANGE_DEFAULT) p.set("range", r.key);
+    if (r.key === "custom") { if (r.from) p.set("from", r.from); if (r.to) p.set("to", r.to); }
+    if (a !== "all") p.set("action", a);
+    if (en !== "all") p.set("entity", en);
+    if (b !== "all") p.set("by", b);
+    if (qq) p.set("q", qq);
     setPage(1);
-    router.push(`/logs?${q.toString()}`, { scroll: false });
+    setOpen(new Set());
+    const url = p.size ? `/logs?${p.toString()}` : "/logs";
+    if (replace) router.replace(url, { scroll: false }); else router.push(url, { scroll: false });
   };
+
+  // คำค้นส่งไปให้ server ค้นทั้งช่วง (หน่วง 400ms ระหว่างพิมพ์) — ไม่ใช่กรองเฉพาะแถวที่โหลดมาเหมือนเดิม
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onSearch = (v: string) => {
+    setQuery(v);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { if (v.trim() !== q) go({ q: v }, true); }, 400);
+  };
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const nameOf = useMemo(() => {
     const m = new Map(byOptions.map((o) => [o.email, o.name]));
-    return (email: string | null) => (email ? m.get(email) ?? email : "ระบบ");
+    return (email: string) => m.get(email) ?? email;
   }, [byOptions]);
 
-  const activeRange = range === "custom" ? { from: from || null, to: to || null }
-    : range === "today" ? { from: todayIso, to: todayIso }
-    : range === "7d" ? { from: daysBack(todayIso, 6), to: todayIso }
-    : range === "30d" ? { from: daysBack(todayIso, 29), to: todayIso }
-    : { from: null, to: null };
-
-  const q = query.trim().toLowerCase();
-  const filtered = useMemo(() => logs.filter((l) => {
-    if (activeRange.from || activeRange.to) {
-      const d = dayKey(l.createdAt);
-      if (activeRange.from && d < activeRange.from) return false;
-      if (activeRange.to && d > activeRange.to) return false;
-    }
-    if (q && ![l.summary, l.entityRef, l.byEmail, nameOf(l.byEmail), entityLabel(l.entity)].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
-    return true;
-  }), [logs, q, activeRange.from, activeRange.to, nameOf]);
-
-  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const units = useMemo(() => groupLogRows(logs, dayKey), [logs]);
+  const pages = Math.max(1, Math.ceil(units.length / PER_PAGE));
   const curPage = Math.min(page, pages);
-  const show = filtered.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
+  const show = units.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
   const perDay = useMemo(() => {
     const m = new Map<string, number>();
-    for (const l of filtered) { const d = dayKey(l.createdAt); m.set(d, (m.get(d) ?? 0) + 1); }
+    for (const l of logs) { const d = dayKey(l.createdAt); m.set(d, (m.get(d) ?? 0) + 1); }
     return m;
-  }, [filtered]);
-  const dayTitle = (d: string) => (d === todayIso ? "วันนี้ · " : d === daysBack(todayIso, 1) ? "เมื่อวาน · " : "") + formatDate(`${d}T12:00:00+07:00`);
+  }, [logs]);
+  const dayTitle = (d: string) => (d === todayIso ? "วันนี้ · " : d === isoDaysBack(todayIso, 1) ? "เมื่อวาน · " : "") + formatDate(`${d}T12:00:00+07:00`);
 
   const exportCsv = () => downloadCsv(
-    `audit-log-${monthsBack}m-${todayIso}`, CSV_HEADER,
-    filtered.map((r) => [formatDateTime(r.createdAt), ACTION[rowAction(r)]?.label ?? r.action, entityLabel(r.entity), r.entityRef ?? "", r.summary ?? "", nameOf(r.byEmail)]),
+    `audit-log-${range.key}-${todayIso}`, CSV_HEADER,
+    logs.map((r) => [formatDateTime(r.createdAt), whoOf(r, nameOf).text, tagOf(r).label, entityLabel(r.entity), humanizeLogSummary(r), r.entityRef ?? ""]),
   );
 
   // ค่าที่มากับลิงก์แต่ไม่อยู่ในตัวเลือก (เช่น "budget_project*" หรือผู้ใช้ที่ไม่มีบันทึกในช่วงนี้) ต้องโชว์ ไม่งั้นช่องเลือกว่าง
@@ -180,11 +204,17 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
   const byList = by !== "all" && !byOptions.some((o) => o.email === by) ? [{ email: by, name: by }, ...byOptions] : byOptions;
   const chips: [LogActionFilter, string][] = [["all", "ทั้งหมด"], ["create", "เพิ่ม"], ["update", "แก้ไข"], ["delete", "ลบ"], ["view", "เปิดดูความลับ"], ["login", "เข้าสู่ระบบไม่สำเร็จ"]];
   const th = (n: number) => n.toLocaleString("th-TH");
+  const pickRange = (k: LogRangeKey) => {
+    if (k === "custom") { setCustomOpen(true); return; }
+    setCustomOpen(false);
+    go({ range: { key: k } });
+  };
+  const rangePressed = (k: LogRangeKey) => (customOpen ? k === "custom" : range.key === k);
 
   let lastDay = "";
   return (
-    <DataPage className="nxac" title="บันทึกการใช้งาน" sub={`ใครทำอะไร เมื่อไร · ย้อนหลัง ${monthsBack < 12 ? `${monthsBack} เดือน` : `${monthsBack / 12} ปี`}`}
-      actions={<button type="button" className="nxr-btn" disabled={filtered.length === 0} onClick={exportCsv}><Download aria-hidden="true" />ส่งออก CSV</button>}>
+    <DataPage className="nxac" title="บันทึกการใช้งาน" sub={`ใครทำอะไร เมื่อไร · ${logRangeLabel(range)}`}
+      actions={<button type="button" className="nxr-btn" disabled={logs.length === 0} onClick={exportCsv}><Download aria-hidden="true" />ส่งออก CSV</button>}>
       <div className="nxdm-sum" role="group" aria-label="กรองตามการกระทำ">
         {chips.map(([k, label]) => (
           <button key={k} type="button" className="nxdm-chip" aria-pressed={action === k} onClick={() => go({ action: action === k ? "all" : k })}>
@@ -193,72 +223,95 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
         ))}
       </div>
 
+      <div className="nxlg-when">
+        <div className="nx-seg" role="group" aria-label="ช่วงเวลา">
+          {LOG_RANGES.map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={rangePressed(k)} onClick={() => pickRange(k)}>{label}</button>
+          ))}
+        </div>
+        {customOpen && (
+          <div className="nxlg-range">
+            <DatePicker className="nxdm-in" aria-label="ตั้งแต่วันที่" value={range.key === "custom" ? range.from ?? "" : ""} max={(range.key === "custom" && range.to) || todayIso}
+              onChange={(nv: string) => go({ range: { key: "custom", from: nv || undefined, to: range.key === "custom" ? range.to : undefined } })} quick="from" />
+            <span className="nxdm-note">ถึง</span>
+            <DatePicker className="nxdm-in" aria-label="ถึงวันที่" value={range.key === "custom" ? range.to ?? "" : ""} min={(range.key === "custom" && range.from) || undefined} max={todayIso}
+              onChange={(nv: string) => go({ range: { key: "custom", from: range.key === "custom" ? range.from : undefined, to: nv || undefined } })} quick="to" />
+          </div>
+        )}
+      </div>
+
       <div className="nxdm-tools">
         <label className="nxr-search">
           <Search aria-hidden="true" />
-          <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="ค้นหารายละเอียด เลขอ้างอิง หรือชื่อผู้ใช้" aria-label="ค้นหาบันทึก" />
+          <input type="search" value={query} onChange={(e) => onSearch(e.target.value)} placeholder="ค้นหารายละเอียด เลขอ้างอิง หรือชื่อผู้ใช้" aria-label="ค้นหาบันทึก" />
         </label>
         {/* จอแคบ: ชื่อตัวเลือกยาว (อีเมลเต็ม) ดันช่องเลือกล้นขอบ — ให้ช่องหดได้ */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, minWidth: 0, maxWidth: "100%" }}>
-          <Select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={entity} onChange={(e) => go({ entity: e.target.value })} aria-label="กรองตามประเภท">
+        <div className="nxlg-picks">
+          <Select className="nxdm-in" style={{ flex: "1 1 180px", minWidth: 0 }} value={entity} onChange={(e) => go({ entity: e.target.value })} aria-label="กรองตามประเภท">
             <option value="all">ทุกประเภท</option>
             {sortedEntities.map((e) => <option key={e} value={e}>{e.endsWith("*") ? `${entityLabel(e.slice(0, -1))} (ทุกส่วน)` : entityLabel(e)}</option>)}
           </Select>
-          <Select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={by} onChange={(e) => go({ by: e.target.value })} aria-label="กรองตามผู้ใช้">
+          <Select className="nxdm-in" style={{ flex: "1 1 180px", minWidth: 0 }} value={by} onChange={(e) => go({ by: e.target.value })} aria-label="กรองตามผู้ใช้">
             <option value="all">ทุกคน</option>
             {byList.map((o) => <option key={o.email} value={o.email}>{o.name}</option>)}
           </Select>
         </div>
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-        <div className="nx-seg nxac-seg" role="group" aria-label="ช่วงเวลา">
-          {([["all", "ทั้งช่วงที่โหลด"], ["today", "วันนี้"], ["7d", "7 วัน"], ["30d", "30 วัน"]] as [Range, string][]).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={range === k} onClick={() => { setRange(k); setFrom(""); setTo(""); setPage(1); }}>{label}</button>
-          ))}
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <DatePicker className="nxdm-in" style={{ width: "auto" }} aria-label="ตั้งแต่วันที่" value={from} onChange={(nv: string) => { setFrom(nv); setRange("custom"); setPage(1); }} max={to || undefined} quick="from" />
-          <span className="nxdm-note">ถึง</span>
-          <DatePicker className="nxdm-in" style={{ width: "auto" }} aria-label="ถึงวันที่" value={to} onChange={(nv: string) => { setTo(nv); setRange("custom"); setPage(1); }} min={from || undefined} quick="to" />
-        </div>
-        <label className="nxdm-note" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          โหลดย้อนหลัง
-          <Select className="nxdm-in" value={monthsBack} onChange={(e) => go({ months: Number(e.target.value) })} aria-label="โหลดย้อนหลังกี่เดือน">
-            {WINDOWS.map((m) => <option key={m} value={m}>{m < 12 ? `${m} เดือน` : `${m / 12} ปี`}</option>)}
-          </Select>
-        </label>
-      </div>
-
       <section className="nx-card nx-still nxdm-card">
         {show.length === 0 ? (
           <div className="nxdm-empty"><b>ไม่พบบันทึกตามตัวกรอง</b>ลองคำอื่น ขยายช่วงเวลา หรือกด “ทั้งหมด”</div>
-        ) : show.map((l) => {
+        ) : show.map((items) => {
+          const l = items[0];
+          const n = items.length;
           const d = dayKey(l.createdAt);
           const headRow = d !== lastDay;
           lastDay = d;
-          const a = ACTION[rowAction(l)];
+          const tag = tagOf(l);
+          const who = whoOf(l, nameOf);
+          const t1 = timeOf(l.createdAt), t0 = timeOf(items[n - 1].createdAt);
+          const span = n > 1 && t0 !== t1 ? `${t0}–${t1}` : t1;
+          const isOpen = open.has(l.id);
+          const sameRef = n > 1 && !!l.entityRef && items.every((x) => x.entityRef === l.entityRef);
           return (
             <div key={l.id} style={{ display: "contents" }}>
               {headRow && <h3 className="nxac-day"><span>{dayTitle(d)}</span><span>{th(perDay.get(d) ?? 0)} รายการ</span></h3>}
-              <div className="nxac-log">
-                <time dateTime={l.createdAt} title={formatDateTime(l.createdAt)}>{timeOf(l.createdAt)}</time>
-                <Tag tone={a?.tone}>{a?.label ?? l.action}</Tag>
-                <p>
-                  {l.entity !== LOGIN_FAIL_ENTITY && <><b style={{ fontWeight: 500 }}>{entityLabel(l.entity)}</b> · </>}
-                  {l.summary ?? "-"}{" "}
-                  {l.entityRef && (l.entity === "asset"
-                    ? <Link href={`/assets/item/${l.entityRef}`}><code>{l.entityRef}</code></Link>
-                    : <code>{l.entityRef}</code>)}
+              <div className="nxlg-row">
+                <time dateTime={l.createdAt} title={formatDateTime(l.createdAt)}>{t1}</time>
+                <span className={`nxlg-who${who.sys ? " sys" : ""}`} title={l.byEmail ?? who.text}>{who.text}</span>
+                <Tag tone={tag.tone}>{tag.label}</Tag>
+                <p className="nxlg-txt">
+                  {n === 1 ? <LogText r={l} /> : (
+                    <>
+                      <span className="ent">{entityLabel(l.entity)} · </span>
+                      {humanizeLogSummary({ entity: l.entity, summary: logVerb(l.summary) })} <span className="n">{th(n)} รายการ</span>
+                      {sameRef && !(l.summary ?? "").includes(l.entityRef!) && <> <RefCode r={l} /></>}
+                      <br />
+                      <button type="button" className="nxlg-more" aria-expanded={isOpen}
+                        onClick={() => setOpen((s) => { const x = new Set(s); if (x.has(l.id)) x.delete(l.id); else x.add(l.id); return x; })}>
+                        <ChevronRight aria-hidden="true" />{isOpen ? "ซ่อนรายการ" : `ดูทั้ง ${th(n)} รายการ`}<span className="nxdm-note"> · {span} น.</span>
+                      </button>
+                    </>
+                  )}
                 </p>
-                <span>{l.entity === LOGIN_FAIL_ENTITY && !l.byEmail ? "ไม่ทราบผู้ใช้" : nameOf(l.byEmail)}</span>
+                {n > 1 && isOpen && (
+                  <>
+                    <ul className="nxlg-list">
+                      {items.map((x) => {
+                        const det = logItemDetail(x);
+                        return <li key={x.id} title={formatDateTime(x.createdAt)}>{det ?? <span className="old">{entityLabel(x.entity)} #{x.entityId ?? x.id} — บันทึกเก่า ไม่มีชื่อ</span>}{!sameRef && det !== x.entityRef && x.entityRef && <> <code>{x.entityRef}</code></>}</li>;
+                      })}
+                    </ul>
+                    {items.some((x) => !logItemDetail(x)) && <p className="nxlg-hint">บันทึกที่เกิดก่อน 6 พ.ย. 2569 ไม่ได้เก็บชื่อของที่ลบไว้ จึงแสดงได้แค่รหัส</p>}
+                  </>
+                )}
               </div>
             </div>
           );
         })}
-        {filtered.length > PER_PAGE && (
+        {units.length > PER_PAGE && (
           <div className="nxdm-pager">
-            <span>{(curPage - 1) * PER_PAGE + 1}–{Math.min(curPage * PER_PAGE, filtered.length)} จาก {th(filtered.length)} รายการ</span>
+            <span>{(curPage - 1) * PER_PAGE + 1}–{Math.min(curPage * PER_PAGE, units.length)} จาก {th(units.length)} แถว{units.length < logs.length ? ` (รวมจาก ${th(logs.length)} รายการ)` : ""}</span>
             <div>
               <button type="button" className="nxr-btn" disabled={curPage === 1} onClick={() => setPage(curPage - 1)}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
               <button type="button" className="nxr-btn" disabled={curPage === pages} onClick={() => setPage(curPage + 1)}>ถัดไป<ChevronRight aria-hidden="true" /></button>
@@ -268,8 +321,8 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
       </section>
 
       <p className="nxdm-note">
-        {truncatedAt > 0 && <>โหลดมา {th(truncatedAt)} รายการล่าสุดจากทั้งหมด {th(counts[action])} — คำค้นและช่วงวันที่ค้นเฉพาะที่โหลดมา ลดช่วงย้อนหลังหรือกรองเพิ่มเพื่อดูให้ครบ · </>}
-        เลขอ้างอิงของอุปกรณ์กดไปหน้าอุปกรณ์ได้ · ตัวกรองการกระทำ ประเภท และผู้ใช้อยู่ในที่อยู่ของหน้า ส่งลิงก์ต่อได้ · หน้านี้ดูได้เฉพาะผู้ดูแลระบบ
+        {truncatedAt > 0 && <>แสดง {th(truncatedAt)} รายการล่าสุดจากทั้งหมด {th(counts[action])} — เลือกช่วงเวลาให้แคบลงหรือกรองเพิ่มเพื่อดูส่วนที่เก่ากว่า · </>}
+        คำค้นค้นทั้งช่วงเวลาที่เลือก · แถวที่คนเดียวทำเรื่องเดียวซ้ำติดกันรวมเป็นแถวเดียว กดดูรายการได้ · เลขอ้างอิงของอุปกรณ์กดไปหน้าอุปกรณ์ได้ · ตัวกรองอยู่ในที่อยู่ของหน้า ส่งลิงก์ต่อได้ · หน้านี้ดูได้เฉพาะผู้ดูแลระบบ
       </p>
     </DataPage>
   );

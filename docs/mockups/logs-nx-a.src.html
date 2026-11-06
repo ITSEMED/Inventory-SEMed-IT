@@ -1,0 +1,199 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บันทึกการใช้งาน — แบบ A "สมุดเหตุการณ์"</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "สมุดเหตุการณ์" — บันทึกการใช้งาน /logs
+   ปัญหาของหน้าเดิม: แถวซ้ำติดกันเต็มหน้า (ลบถาวร 29 แถวเหมือนกันทุกตัวอักษร ไม่บอกว่าลบอะไร) · คำดิบ (handled, review, good)
+   · ปี ค.ศ. ปน พ.ศ. · ป้ายอ้างอิงซ้ำกับข้อความ · ตัวกรองเวลา 2 ชุด · ชื่อผู้ใช้อยู่ขวาสุดห่างจากข้อความ
+   แบบนี้: รวมแถวที่ทำซ้ำติดกัน (คนเดียว เรื่องเดียว ภายใน 10 นาที) กางดูได้ · แปลคำดิบเป็นไทย · งวดเป็น พ.ศ.
+   · ซ่อนป้ายที่ซ้ำ · ตัวกรองเวลาชุดเดียว · เรียงเป็นประโยค เวลา → ใคร → ทำอะไร → กับอะไร */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/settings/nx-settings-access.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 90ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ===== ส่วนใหม่ของแบบ A (ตัวย่อ nxlg-) — ลงโค้ดจริงจะย้ายไปต่อท้าย nx-settings-access.css ===== */
+.nxlg-stack { display: grid; gap: 14px; }
+.nxlg-when { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.nxlg-when .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.nasx .nxlg-when .nx-seg button { min-height: 44px; padding: 0 14px; font-size: 13.5px; white-space: nowrap; }
+.nxlg-range { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxlg-range .nxdm-in { width: auto; }
+.nxlg-row { display: grid; grid-template-columns: 52px minmax(0, 168px) 124px minmax(0, 1fr); gap: 2px 14px; align-items: baseline; padding: 10px 0; font-size: 14.5px; border-top: 1px solid color-mix(in srgb, var(--nx-line) 55%, transparent); }
+.nxac-day + .nxlg-row { border-top: 0; }
+.nxlg-row time { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxlg-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--nx-soft); }
+.nxlg-who.sys { color: var(--nx-muted); font-style: italic; }
+.nxlg-txt { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
+.nxlg-txt .ent { color: var(--nx-muted); }
+.nxlg-txt code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-info); }
+.nxlg-txt q { quotes: "“" "”"; }
+.nxlg-txt .n { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nasx .nxlg-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 2px 0 -8px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--nx-info); cursor: pointer; }
+.nxlg-more svg { width: 16px; height: 16px; transition: transform .15s; }
+.nxlg-more[aria-expanded="true"] svg { transform: rotate(90deg); }
+.nxlg-list { grid-column: 4; margin: 6px 0 2px; padding: 10px 14px; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 4px 18px; border-radius: 12px; background: rgb(var(--nx-w) / 0.035); font-size: 13.5px; color: var(--nx-soft); }
+.nxlg-list li { min-width: 0; overflow-wrap: anywhere; }
+.nxlg-list .old { color: var(--nx-muted); }
+.nxlg-hint { grid-column: 4; margin: 0; font-size: 13px; color: var(--nx-muted); }
+.nxlg-raw { color: var(--nx-warn); }
+.nasx .nxlg-pick { flex: 1 1 180px; min-width: 0; display: inline-flex; justify-content: space-between; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+.nxlg-pick svg, .nxlg-range svg { width: 16px; height: 16px; flex: none; color: var(--nx-muted); }
+@media (max-width: 760px) {
+  .nxlg-row { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "t w g" "x x x" "l l l" "h h h"; gap: 4px 10px; }
+  .nxlg-row time { grid-area: t; } .nxlg-who { grid-area: w; } .nxlg-row > .nxdm-tag { grid-area: g; justify-self: end; } .nxlg-txt { grid-area: x; }
+  .nxlg-list { grid-area: l; } .nxlg-hint { grid-area: h; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>สมุดเหตุการณ์</b> — แถวที่คนเดียวทำซ้ำเรื่องเดียวติดกันรวมเป็นแถวเดียว กด “ดูทั้ง N รายการ” กางดูได้ · คำดิบแปลเป็นไทย · งวดเป็น พ.ศ. · ป้ายอ้างอิงที่ซ้ำกับข้อความซ่อนไป · ตัวกรองเวลาเหลือชุดเดียว · กด <b>ก่อนแก้</b> เพื่อเทียบข้อความเดิม · แถวในรายการเป็นของจริง 110 แถวล่าสุด (4–6 พ.ย. 2569) · ตัวเลขบนชิปช่วง 3 เดือนเป็นของจริงจากหน้าเดิม ช่วงอื่นนับจากแถวตัวอย่าง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อความ"><button type="button" id="x-fix" aria-pressed="true">หลังแก้</button><button type="button" id="x-raw" aria-pressed="false">ก่อนแก้</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm nxac"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+</div>
+
+<script>
+const RAW=[["2026-11-06T09:37:08.545Z","kpi","update",13,"2026-10","ล็อกงวด 2026-10 · ค่าที่รายงาน 100","รัชชานนท์ เสือสิงห์"],["2026-11-06T09:37:01.613Z","kpi","update",13,"2026-10","กรอกผล การจัดการมัลแวร์ที่ตรวจพบ งวด 2026-10 · ช่อง handled: ว่าง → 12","รัชชานนท์ เสือสิงห์"],["2026-11-06T09:37:00.126Z","kpi","update",13,"2026-10","กรอกผล การจัดการมัลแวร์ที่ตรวจพบ งวด 2026-10 · ช่อง detected: 152 → 12","รัชชานนท์ เสือสิงห์"],["2026-11-06T09:36:57.119Z","kpi","update",13,"2026-10","กรอกผล การจัดการมัลแวร์ที่ตรวจพบ งวด 2026-10 · ช่อง detected: ว่าง → 152","รัชชานนท์ เสือสิงห์"],["2026-11-06T09:36:09.396Z","kpi","update",13,"2026-9","ล็อกงวด 2026-9 · ค่าที่รายงาน 100","รัชชานนท์ เสือสิงห์"],["2026-11-06T09:36:02.194Z","kpi","update",13,"2026-9","กรอกผล การจัดการมัลแวร์ที่ตรวจพบ งวด 2026-9 · ช่อง handled: ว่าง → 4","รัชชานนท์ เสือสิงห์"],["2026-11-06T09:36:01.021Z","kpi","update",13,"2026-9","กรอกผล การจัดการมัลแวร์ที่ตรวจพบ งวด 2026-9 · ช่อง detected: ว่าง → 4","รัชชานนท์ เสือสิงห์"],["2026-11-06T09:19:48.350Z","design_request","update",63,"DG-20261106-0001","ส่งงาน \"บริษัท เท็นมะ (ประเทศไทย) จำกัด\"","วุฒินันท์ จีนะเทศ"],["2026-11-06T06:09:47.834Z","login_fail","view",null,"183.88.x.x","เข้าสู่ระบบไม่สำเร็จ","รัชชานนท์ เสือสิงห์"],["2026-11-06T06:05:50.423Z","procurement_request","update",41,"PR-20261106-0001","ยกเลิกคำร้อง: ทดสอบระบบเฉยๆ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:29.211Z","signage_media","delete",3,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:28.929Z","signage_media","delete",4,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:28.691Z","signage_media","delete",6,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:28.438Z","signage_media","delete",5,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:28.178Z","signage_media","delete",17,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:28.076Z","signage_media","delete",16,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:27.777Z","signage_media","delete",18,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:27.668Z","signage_media","delete",19,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:26.383Z","signage_media","delete",20,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:26.078Z","signage_media","delete",21,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:25.818Z","signage_media","delete",23,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:25.710Z","signage_media","delete",22,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:25.433Z","signage_media","delete",24,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:15.043Z","signage_media","delete",25,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:14.969Z","signage_media","delete",26,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:14.894Z","signage_media","delete",29,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:14.819Z","signage_media","delete",30,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:14.533Z","signage_media","delete",32,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:13.889Z","signage_media","delete",33,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:13.661Z","signage_media","delete",27,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:13.588Z","signage_media","delete",31,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:13.317Z","signage_media","delete",37,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:13.235Z","signage_media","delete",38,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:12.969Z","signage_media","delete",39,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:12.634Z","signage_media","delete",40,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:12.227Z","signage_media","delete",41,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:12.154Z","signage_media","delete",43,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:12.074Z","signage_media","delete",42,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:58:11.963Z","signage_media","delete",44,null,"ลบถาวรจากถังขยะ","รัชชานนท์ เสือสิงห์"],["2026-11-06T04:32:40.497Z","budget_line","update",2,null,"แก้ไขรายการงบ \"เครื่องเซิฟเวอร์\" ปีงบ 2569","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T04:32:25.756Z","budget_line","update",2,null,"แก้ไขรายการงบ \"เครื่องเซิฟเวอร์\" ปีงบ 2569","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T04:27:26.566Z","wifi_network","view",2,"SEMed_Staff","ดูรหัส วง WiFi SEMed_Staff","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T04:21:11.674Z","loan","update",26,"LN-2569-0005","รับเครื่องคืนจาก รัชชานนท์ เสือสิงห์ สภาพ good","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T04:20:27.115Z","loan","update",26,"LN-2569-0005","ส่งมอบเครื่องให้ รัชชานนท์ เสือสิงห์ สภาพ good","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T04:19:49.990Z","loan","update",26,"LN-2569-0005","อนุมัติคำขอยืม","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T03:51:21.715Z","employee","create",283,null,"สร้างโปรไฟล์พนักงานจากบัญชี Microsoft 365 ที่หาคนตรงกันไม่เจอ (suthatta.buayang@semed.co.th)","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T03:50:04.375Z","m365_sync","update",null,null,"กด sync Microsoft 365 เอง — อัปเดต 120 คน","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T03:49:27.631Z","user","update",null,null,"Backfill ผูกผู้ใช้↔พนักงาน + ออกรหัส (0 รายใหม่, 0 รหัส)","รัชชานนท์ เสือสิงห์"],["2026-11-06T03:49:20.471Z","user","update",null,null,"Backfill ผูกผู้ใช้↔พนักงาน + ออกรหัส (0 รายใหม่, 6 รหัส)","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T03:48:17.555Z","signup_key","update",3,"YXJR","ยกเลิก key สมัครผู้ใช้","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T03:48:00.234Z","signup_key","create",3,"YXJR","ออก key สมัครผู้ใช้ อายุ 7 วัน · Test","ปรเมศวร์ พันธ์เรืองฤทธิ์"],["2026-11-06T02:28:05.925Z","design_request","update",63,"DG-20261106-0001","เปลี่ยนสถานะ \"บริษัท เท็นมะ (ประเทศไทย) จำกัด\" เป็น review","วุฒินันท์ จีนะเทศ"],["2026-11-06T02:16:56.236Z","design_request","update",63,"DG-20261106-0001","เปลี่ยนสถานะ \"บริษัท เท็นมะ (ประเทศไทย) จำกัด\" เป็น in_progress","วุฒินันท์ จีนะเทศ"],["2026-11-06T02:16:13.291Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: วีเอส ที่ปรึกษาและบัญชี","itsemed@semed.co.th"],["2026-11-06T02:16:12.986Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: IT Semed (itsemed@semed.co.th)","itsemed@semed.co.th"],["2026-11-06T02:16:12.678Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: Purchase SEMed","itsemed@semed.co.th"],["2026-11-06T02:16:12.373Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: Acc FN","itsemed@semed.co.th"],["2026-11-06T02:16:12.065Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: SEMED THE NINE (semedfinancial1@gmail.com)","itsemed@semed.co.th"],["2026-11-06T02:16:11.753Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: Semed Navanakhon (semedfinancial3@gmail.com)","itsemed@semed.co.th"],["2026-11-06T02:16:11.445Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: SEMED LADKRABANG (semedfinancial4@gmail.com)","itsemed@semed.co.th"],["2026-11-06T02:16:11.138Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: SEMED ROJANA (semedfinancial5@gmail.com)","itsemed@semed.co.th"],["2026-11-06T02:16:10.832Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: เกรียงศักดิ์ เอี่ยมสะอาด (บีม)","itsemed@semed.co.th"],["2026-11-06T02:16:10.525Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: ภคนันท์ ขลิบทอง","itsemed@semed.co.th"],["2026-11-06T02:16:10.213Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: วราภรณ์ อัศวินนิวัต","itsemed@semed.co.th"],["2026-11-06T02:16:09.906Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: บุษบา ฤกษ์ดี","itsemed@semed.co.th"],["2026-11-06T02:16:09.602Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: ปิยาภรณ์ ชาเหลา","itsemed@semed.co.th"],["2026-11-06T02:16:09.295Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: สนธิ ยิ่งยวด","itsemed@semed.co.th"],["2026-11-06T02:16:08.988Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: คุณัชญ์ ม่วงน้อย","itsemed@semed.co.th"],["2026-11-06T02:16:08.679Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: ลลิตา มาศวรรณา","itsemed@semed.co.th"],["2026-11-06T02:16:08.373Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: อนุวัฒน์ วงค์กระจ่าง","itsemed@semed.co.th"],["2026-11-06T02:16:08.063Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: พรเทพ โฉมจุ้ย","itsemed@semed.co.th"],["2026-11-06T02:16:07.756Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: ภัทรนันท์ เทียมวงค์","itsemed@semed.co.th"],["2026-11-06T02:16:07.316Z","software","update",15,"PEAK Account","เพิ่มที่นั่งที่บันทึกมือ: ชนม์นิภา ชาชำนาญ","itsemed@semed.co.th"],["2026-11-06T02:09:41.717Z","design_request","update",63,"DG-20261106-0001","รับงาน \"บริษัท เท็นมะ (ประเทศไทย) จำกัด\" ยืนยันส่ง 2026-11-06","วุฒินันท์ จีนะเทศ"],["2026-11-06T01:34:20.782Z","employee","create",282,"สมชาย นามะศิริ","เพิ่มพนักงาน \"สมชาย นามะศิริ\"","itsemed@semed.co.th"],["2026-11-06T01:34:20.283Z","employee","create",281,"กชพร ตรงประสิทธิ์","เพิ่มพนักงาน \"กชพร ตรงประสิทธิ์\"","itsemed@semed.co.th"],["2026-11-06T01:34:19.672Z","employee","create",280,"ณิชาพัชร์ สิงห์ทองไชย","เพิ่มพนักงาน \"ณิชาพัชร์ สิงห์ทองไชย\"","itsemed@semed.co.th"],["2026-11-06T01:20:20.029Z","m365_sync","update",null,null,"กด sync Microsoft 365 เอง — อัปเดต 120 คน","รัชชานนท์ เสือสิงห์"],["2026-11-06T01:16:56.386Z","signup_key","update",2,"PVN7","ยกเลิก key สมัครผู้ใช้","รัชชานนท์ เสือสิงห์"],["2026-11-06T00:46:51.526Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T17:06:54.943Z","signup_key","create",2,"PVN7","ออก key สมัครผู้ใช้ อายุ 1 วัน · test","รัชชานนท์ เสือสิงห์"],["2026-11-05T17:04:20.574Z","login_fail","view",null,"124.122.x.x","เข้าสู่ระบบไม่สำเร็จ","รัชชานนท์ เสือสิงห์"],["2026-11-05T13:53:28.206Z","login_fail","view",null,"183.88.x.x","เข้าสู่ระบบไม่สำเร็จ","รัชชานนท์ เสือสิงห์"],["2026-11-05T12:09:11.441Z","user","update",null,"admin@semed.co.th","เปลี่ยนรหัสผ่านตนเอง","รัชชานนท์ เสือสิงห์"],["2026-11-05T11:14:44.891Z","track_lookup","view",null,"223.24.x.x","",null],["2026-11-05T09:17:45.754Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T06:45:41.382Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T06:44:10.176Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T06:40:21.670Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T06:01:48.759Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T06:00:13.215Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T04:43:09.106Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T03:53:48.958Z","repair_request","update",180,"RQ-20261105-0001","เปลี่ยนสถานะ กำลังตรวจสอบ → ปิดแล้ว","รัชชานนท์ เสือสิงห์"],["2026-11-05T03:46:51.082Z","track_lookup","view",null,"223.24.x.x","",null],["2026-11-05T03:37:39.231Z","repair_request","update",180,"RQ-20261105-0001","ประเมินโอกาสลาม ยังไม่ประเมิน → สูง","รัชชานนท์ เสือสิงห์"],["2026-11-05T03:36:57.764Z","repair_request","update",180,"RQ-20261105-0001","เปลี่ยนสถานะ ใหม่ → กำลังตรวจสอบ","รัชชานนท์ เสือสิงห์"],["2026-11-05T03:36:57.302Z","repair_request","update",180,"RQ-20261105-0001","มอบหมายให้ admin@semed.co.th","รัชชานนท์ เสือสิงห์"],["2026-11-05T02:51:28.554Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-05T02:50:15.817Z","ticket_upload","create",null,"171.103.x.x","อัปโหลดรูปแนบ ticket",null],["2026-11-05T01:15:36.934Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-04T07:59:38.581Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-04T07:59:18.296Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-04T07:27:11.978Z","design_request","update",62,"DG-20261104-0001","ส่งงาน \"โปสเตอร์วัคซีนไข้หวัดใหญ่ บริษัท เอนิต้า จำกัด\"","วุฒินันท์ จีนะเทศ"],["2026-11-04T07:04:11.712Z","design_request","update",62,"DG-20261104-0001","เปลี่ยนสถานะ \"โปสเตอร์วัคซีนไข้หวัดใหญ่ บริษัท เอนิต้า จำกัด\" เป็น review","วุฒินันท์ จีนะเทศ"],["2026-11-04T07:01:31.972Z","design_request","update",62,"DG-20261104-0001","เปลี่ยนสถานะ \"โปสเตอร์วัคซีนไข้หวัดใหญ่ บริษัท เอนิต้า จำกัด\" เป็น in_progress","วุฒินันท์ จีนะเทศ"],["2026-11-04T07:01:29.986Z","design_request","update",62,"DG-20261104-0001","รับงาน \"โปสเตอร์วัคซีนไข้หวัดใหญ่ บริษัท เอนิต้า จำกัด\" ยืนยันส่ง 2026-11-05","วุฒินันท์ จีนะเทศ"],["2026-11-04T07:00:23.507Z","design_upload","create",null,"183.88.x.x","อัปโหลดรูปแนบงานกราฟิก",null],["2026-11-04T04:26:29.958Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-04T03:57:32.246Z","track_lookup","view",null,"171.103.x.x","",null],["2026-11-04T01:54:10.334Z","user","update",3,"wuttinan.chinathet@semed.co.th","เปลี่ยนรูปผู้ใช้งาน","วุฒินันท์ จีนะเทศ"]];
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),dl:I('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),cal:I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>'),down:I('<path d="m6 9 6 6 6-6"/>')};
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const th=iso=>{const d=new Date(Date.parse(iso)+7*36e5);return{day:d.toISOString().slice(0,10),hm:d.toISOString().slice(11,16)}};
+const thDay=s=>{const[y,m,d]=s.split("-").map(Number);return d+" "+MON[m-1]+" "+(y+543)};
+
+/* คำแปลจากแหล่งจริงในโค้ด: kpi/definitions.ts (inputs ของ M4) · design/status.ts · loans (CONDITION) */
+const KPI_IN={handled:"จัดการได้",detected:"มัลแวร์ที่ตรวจพบ"};
+const DESIGN={new:"รอรับงาน",accepted:"รับงานแล้ว",in_progress:"กำลังทำ",waiting_info:"หยุดรอข้อมูล",review:"รอผู้ขอตรวจ",delivered:"ส่งงานแล้ว",cancelled:"ยกเลิก"};
+const COND={good:"สมบูรณ์",minor_flaw:"มีตำหนิเล็กน้อย",damaged:"ชำรุด"};
+const ENT={kpi:"KPI",design_request:"งานกราฟิก",login_fail:"",procurement_request:"คำขอเบิก/จัดซื้อ",signage_media:"สื่อจอประชาสัมพันธ์",budget_line:"รายการงบ",wifi_network:"WiFi",loan:"ยืม-คืน",employee:"พนักงาน",m365_sync:"เชื่อม Microsoft 365",user:"ผู้ใช้งาน",signup_key:"Key สมัครผู้ใช้",software:"ซอฟต์แวร์",track_lookup:"ค้นหาสถานะคำขอ",asset:"อุปกรณ์",repair_request:"คำร้องแจ้งซ่อม",campus_prop:"ผังอาคาร",employee_skill_level:"ระดับทักษะพนักงาน",idea_support:"เสียงสนับสนุนไอเดีย",sim:"ซิม",department:"แผนก",repair:"งานซ่อม",rack:"ตู้ Rack",ticket_upload:"ไฟล์แนบใบซ่อม",access_request:"คำขอสิทธิ์ระบบ",floorplan:"ผังชั้น",request_stream:"ประเภทคำร้อง"};
+const entLabel=e=>ENT[e]??e;
+const ACT={create:["เพิ่ม","ok"],update:["แก้ไข","info"],delete:["ลบ","bad"],view:["เปิดดูความลับ","warn"],login:["เข้าสู่ระบบไม่สำเร็จ","bad"],lock:["ล็อกงวด","warn"],look:["ค้นหาจากหน้าสาธารณะ",""]};
+
+const ROWS=RAW.map((r,i)=>({id:i,at:r[0],e:r[1],a:r[2],eid:r[3],ref:r[4],s:r[5]||"",by:r[6]}));
+const kindOf=x=>x.e==="login_fail"?"login":x.a;
+const fixedTag=x=>x.e==="login_fail"?"login":x.e==="track_lookup"?"look":(x.e==="kpi"&&/^ล็อกงวด/.test(x.s))?"lock":x.a;
+
+/* ข้อความหลังแก้ — ลงโค้ดจริงแก้ที่ต้นทาง (logAudit) ด้วย ส่วนนี้แปลแถวเก่าที่บันทึกไปแล้ว */
+function fixText(x){
+  let s=esc(x.s);
+  if(x.e==="kpi"){s=s.replace(/ช่อง (\w+):/,(m,k)=>"ช่อง <q>"+(KPI_IN[k]??k)+"</q>:").replace(/(งวด )(\d{4})-(\d{1,2})/g,(m,p,y,mo)=>p+MON[mo-1]+" "+(+y+543))}
+  if(x.e==="design_request"){s=s.replace(/เป็น (\w+)$/,(m,k)=>"เป็น <q>"+(DESIGN[k]??k)+"</q>").replace(/ยืนยันส่ง (\d{4}-\d{2}-\d{2})/,(m,d)=>"ยืนยันส่ง "+thDay(d))}
+  if(x.e==="loan")s=s.replace(/สภาพ (good|minor_flaw|damaged)/,(m,k)=>"สภาพ"+COND[k]);
+  if(x.e==="login_fail")s="ล็อกอินผิดจาก IP <code>"+esc(x.ref)+"</code>";
+  if(x.e==="track_lookup")s="มีคนค้นสถานะคำขอ จาก IP <code>"+esc(x.ref)+"</code>";
+  const showRef=x.ref&&!["kpi","login_fail","track_lookup"].includes(x.e)&&!x.s.includes(x.ref);
+  return (entLabel(x.e)?'<span class="ent">'+entLabel(x.e)+' · </span>':"")+s+(showRef?' <code>'+esc(x.ref)+'</code>':"");
+}
+function rawText(x){return (x.e!=="login_fail"?'<b style="font-weight:500">'+entLabel(x.e)+'</b> · ':"")+(esc(x.s)||"-")+(x.ref?' <code>'+esc(x.ref)+'</code>':"")}
+const whoOf=(x,fix)=>x.by?[esc(x.by),""]:x.e==="track_lookup"&&fix?["ผู้ใช้หน้าสาธารณะ","sys"]:x.e==="login_fail"?["ไม่ทราบผู้ใช้","sys"]:["ระบบ","sys"];
+
+/* รวมแถว: ติดกัน · คนเดียว · entity+action เดียว · ข้อความเหมือนกัน หรือขึ้นต้นเหมือนกันก่อน ":" · ห่างกันไม่เกิน 10 นาที · ตั้งแต่ 3 แถว */
+const verbOf=x=>{const i=x.s.indexOf(": ");return i>0?x.s.slice(0,i):x.s};
+function grouped(list){
+  const out=[];
+  for(const x of list){
+    const g=out[out.length-1],k=x.e+"|"+x.a+"|"+x.by+"|"+verbOf(x)+"|"+(x.eid&&x.s.includes(": ")?x.eid:"");
+    if(g&&g.k===k&&Date.parse(g.items[g.items.length-1].at)-Date.parse(x.at)<=6e5&&th(g.items[0].at).day===th(x.at).day)g.items.push(x);
+    else out.push({k,items:[x]});
+  }
+  return out.flatMap(g=>g.items.length>=3?[g]:g.items.map(x=>({k:g.k,items:[x]})));
+}
+function itemLabel(x){
+  const i=x.s.indexOf(": ");if(i>0)return esc(x.s.slice(i+2));
+  if(x.ref)return esc(x.ref);
+  return '<span class="old">'+entLabel(x.e)+' #'+x.eid+' — บันทึกเก่า ไม่มีชื่อ</span>';
+}
+
+const COUNTS3={all:2931,create:302,update:2287,delete:179,view:93,login:70};
+const WIN=[["today","วันนี้"],["7d","7 วัน"],["30d","30 วัน"],["3m","3 เดือน"],["6m","6 เดือน"],["1y","1 ปี"],["2y","2 ปี"],["custom","กำหนดช่วง"]];
+const TODAY="2026-11-06";
+const S={fix:true,win:"3m",act:"all",q:"",page:0,open:new Set()};
+const PER=30;
+
+function inWin(x){const d=th(x.at).day;if(S.win==="today")return d===TODAY;if(S.win==="7d")return d>="2026-10-31";return true}
+function base(){const q=S.q.trim().toLowerCase();return ROWS.filter(x=>inWin(x)&&(!q||(x.s+" "+(x.ref??"")+" "+(x.by??"")+" "+entLabel(x.e)).toLowerCase().includes(q)))}
+function counts(){if(S.win==="3m"&&!S.q)return COUNTS3;const b=base(),c={all:b.length,create:0,update:0,delete:0,view:0,login:0};b.forEach(x=>c[kindOf(x)]++);return c}
+
+function render(focusSel){
+  const c=counts(),list=base().filter(x=>S.act==="all"||kindOf(x)===S.act);
+  const units=S.fix?grouped(list):list.map(x=>({k:"r"+x.id,items:[x]}));
+  const pages=Math.max(1,Math.ceil(units.length/PER));if(S.page>=pages)S.page=pages-1;
+  const show=units.slice(S.page*PER,S.page*PER+PER);
+  const perDay={};list.forEach(x=>{const d=th(x.at).day;perDay[d]=(perDay[d]||0)+1});
+  const chips=[["all","ทั้งหมด"],["create","เพิ่ม"],["update","แก้ไข"],["delete","ลบ"],["view","เปิดดูความลับ"],["login","เข้าสู่ระบบไม่สำเร็จ"]]
+    .map(([k,l])=>'<button type="button" class="nxdm-chip" data-act="'+k+'" aria-pressed="'+(S.act===k)+'"><b'+(k==="delete"||k==="login"?' style="color:var(--nx-crit)"':'')+'>'+c[k].toLocaleString("th-TH")+'</b>'+l+'</button>').join("");
+  const seg='<div class="nx-seg" role="group" aria-label="ช่วงเวลา">'+WIN.map(([k,l])=>'<button type="button" data-win="'+k+'" aria-pressed="'+(S.win===k)+'">'+l+'</button>').join("")+'</div>';
+  const range=S.win==="custom"?'<div class="nxlg-range"><button type="button" class="nxdm-in" style="display:inline-flex;align-items:center;gap:8px">'+IC.cal+'1 ต.ค. 2569</button><span class="nxdm-note">ถึง</span><button type="button" class="nxdm-in" style="display:inline-flex;align-items:center;gap:8px">'+IC.cal+'6 พ.ย. 2569</button></div>':"";
+  let lastDay="";
+  const rows=show.map(u=>{
+    const x=u.items[0],n=u.items.length,d=th(x.at).day,head=d!==lastDay;lastDay=d;
+    const tk=S.fix?fixedTag(x):kindOf(x),[tl,tone]=ACT[tk];
+    const [w,wc]=whoOf(x,S.fix);
+    let txt;
+    if(n>1){const same=u.items.every(y=>y.s===x.s);
+      txt='<span class="ent">'+entLabel(x.e)+' · </span>'+esc(verbOf(x))+' <span class="n">'+n+' รายการ</span>'+(x.ref&&!same?' <code>'+esc(x.ref)+'</code>':"");
+    } else txt=S.fix?fixText(x):rawText(x);
+    const open=S.open.has(u.k+x.id);
+    const t0=th(u.items[n-1].at).hm,t1=th(x.at).hm,span=n>1&&t0!==t1?t0+"–"+t1:t1;
+    return (head?'<h3 class="nxac-day"><span>'+(d===TODAY?"วันนี้ · ":d==="2026-11-05"?"เมื่อวาน · ":"")+thDay(d)+'</span><span>'+(perDay[d]||0).toLocaleString("th-TH")+' รายการ</span></h3>':"")+
+      '<div class="nxlg-row"><time datetime="'+x.at+'" title="'+thDay(d)+' '+span+' น.">'+th(x.at).hm+'</time><span class="nxlg-who'+(wc?" "+wc:"")+'" title="'+w+'">'+w+'</span><span class="nxdm-tag'+(tone?" "+tone:"")+'"><i></i>'+tl+'</span>'+
+      '<p class="nxlg-txt">'+txt+(n>1?'<br><button type="button" class="nxlg-more" data-open="'+u.k+x.id+'" aria-expanded="'+open+'">'+IC.right+(open?'ซ่อนรายการ':'ดูทั้ง '+n+' รายการ')+' <span class="nxdm-note" style="font-size:13px">· '+span+' น.</span></button>':"")+'</p>'+
+      (n>1&&open?'<ul class="nxlg-list">'+u.items.map(y=>'<li>'+itemLabel(y)+'</li>').join("")+'</ul>'+(u.items.some(y=>!y.s.includes(": ")&&!y.ref)?'<p class="nxlg-hint">หลังแก้ การลบถาวรจะบันทึกชื่อของที่ลบด้วย — บันทึกที่เกิดไปแล้วแสดงได้แค่รหัส</p>':""):"")+
+      '</div>';
+  }).join("");
+  const from=units.length?S.page*PER+1:0,to=Math.min(units.length,S.page*PER+PER);
+  $("page").innerHTML=
+    '<div class="nxrp-title"><div><h1>บันทึกการใช้งาน</h1><p>ใครทำอะไร เมื่อไร · '+(S.win==="today"?"วันนี้":S.win==="custom"?"1 ต.ค.–6 พ.ย. 2569":"ย้อนหลัง "+WIN.find(w=>w[0]===S.win)[1])+'</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="nxr-btn">'+IC.dl+'ส่งออก CSV</button><a class="nxr-btn" href="#">'+IC.left+'ตั้งค่า</a></div></div>'+
+    '<div class="nxlg-stack">'+
+    '<div class="nxdm-sum" role="group" aria-label="กรองตามการกระทำ">'+chips+'</div>'+
+    '<div class="nxlg-when">'+seg+range+'</div>'+
+    '<div class="nxdm-tools"><label class="nxr-search">'+IC.search+'<input type="search" id="q" value="'+esc(S.q)+'" placeholder="ค้นหารายละเอียด เลขอ้างอิง หรือชื่อผู้ใช้" aria-label="ค้นหาบันทึก"></label>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;min-width:0;width:min(100%,440px)"><button type="button" class="nxdm-in nxlg-pick" aria-label="กรองตามประเภท">ทุกประเภท'+IC.down+'</button><button type="button" class="nxdm-in nxlg-pick" aria-label="กรองตามผู้ใช้">ทุกคน'+IC.down+'</button></div></div>'+
+    '<section class="nx-card nx-still nxdm-card">'+(units.length?rows+
+      '<div class="nxdm-pager"><span>'+from+'–'+to+' จาก '+units.length+' แถว'+(S.fix&&units.length<list.length?' (รวมจาก '+list.length+' รายการ)':'')+' ในตัวอย่างนี้</span><div><button type="button" class="nxr-btn" id="prev" '+(S.page===0?"disabled":"")+'>'+IC.left+'ก่อนหน้า</button><button type="button" class="nxr-btn" id="next" '+(S.page>=pages-1?"disabled":"")+'>ถัดไป'+IC.right+'</button></div></div>'
+      :'<div class="nxdm-empty"><b>ไม่พบบันทึกตามตัวกรอง</b>ลองคำอื่น ขยายช่วงเวลา หรือกด “ทั้งหมด”</div>')+'</section>'+
+    '<p class="nxdm-note">คำค้นค้นทั้งช่วงเวลาที่เลือก (ค้นที่ฐานข้อมูล ไม่ใช่เฉพาะแถวที่โหลดมา) · เลขอ้างอิงของอุปกรณ์กดไปหน้าอุปกรณ์ได้ · ตัวกรองอยู่ในที่อยู่ของหน้า ส่งลิงก์ต่อได้ · หน้านี้ดูได้เฉพาะผู้ดูแลระบบ</p>'+
+    '</div>';
+  if(focusSel){const el=document.querySelector(focusSel);if(el){el.focus();if(el.type==="search")el.setSelectionRange(el.value.length,el.value.length)}}
+}
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;S.page=0;render("#q")}});
+$("page").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.act){S.act=S.act===d.act&&d.act!=="all"?"all":d.act;S.page=0;render('[data-act="'+S.act+'"]')}
+  else if(d.win){S.win=d.win;S.page=0;render('[data-win="'+d.win+'"]')}
+  else if(d.open){S.open.has(d.open)?S.open.delete(d.open):S.open.add(d.open);render('[data-open="'+d.open+'"]')}
+  else if(b.id==="prev"){S.page--;render("#prev")}else if(b.id==="next"){S.page++;render("#next")}
+});
+const setFix=f=>{S.fix=f;S.page=0;$("x-fix").setAttribute("aria-pressed",f);$("x-raw").setAttribute("aria-pressed",!f);render()};
+$("x-fix").onclick=()=>setFix(true);$("x-raw").onclick=()=>setFix(false);
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

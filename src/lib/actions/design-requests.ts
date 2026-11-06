@@ -8,6 +8,8 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { thDateKey } from "@/lib/business-hours";
 import { scheduleRefresh } from "@/lib/realtime/broadcast";
+import { DESIGN_STATUS_META } from "@/lib/design/status";
+import { isoDateLabelTh } from "@/lib/logs-display.pure";
 import { assessGenericStatusChange, assessStartPause, findOverlappingPause, isTerminalDesignStatus, validatePauseWindow } from "./design-requests.pure";
 
 /**
@@ -111,7 +113,7 @@ export async function acceptDesignRequest(
         assignedToEmail: input.assignedToEmail?.trim() || req.assignedToEmail || op.email,
       },
     });
-    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `รับงาน "${req.title}" ยืนยันส่ง ${input.committedDueDate}`, byEmail: op.email });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `รับงาน "${req.title}" ยืนยันส่ง ${isoDateLabelTh(input.committedDueDate)}`, byEmail: op.email });
     revalidateDesign(id);
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -144,7 +146,7 @@ export async function updateDesignRequestStatus(id: number, status: DesignReques
       where: { id },
       data: { status, ...(closedAt !== null ? { closedAt } : {}) },
     });
-    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `เปลี่ยนสถานะ "${req.title}" เป็น ${status}`, byEmail: op.email });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `เปลี่ยนสถานะ "${req.title}" เป็น “${DESIGN_STATUS_META[status].label}”`, byEmail: op.email });
     revalidateDesign(id);
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

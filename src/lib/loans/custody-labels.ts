@@ -29,3 +29,6 @@ export const CUSTODY_LABELS = {
 } as const;
 
 export type LoanCustodyPhase = keyof typeof CUSTODY_LABELS;
+
+/** สภาพเครื่องตอนส่งมอบ/รับคืน (LoanConditionGrade) — ใช้ในข้อความ audit log และหน้า /logs */
+export const LOAN_CONDITION_LABEL = { good: "สมบูรณ์", minor_flaw: "มีตำหนิเล็กน้อย", damaged: "ชำรุด" } as const;

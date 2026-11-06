@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { isPeriodInFuture, type KpiCadence } from "@/lib/kpi/definitions";
+import { periodLabelTh } from "@/lib/logs-display.pure";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -45,7 +46,7 @@ export async function saveKpiEntry(input: {
   try {
     const metric = await prisma.kpiMetric.findUnique({
       where: { id: input.metricId },
-      select: { name: true, cadence: true, deletedAt: true, autoSourceKey: true },
+      select: { name: true, cadence: true, deletedAt: true, autoSourceKey: true, inputs: { select: { key: true, label: true } } },
     });
     if (!metric || metric.deletedAt) return { success: false, error: "ไม่พบ KPI นี้" };
     // KPI ที่คำนวณอัตโนมัติ ห้ามกรอกมือทับ — computePeriod จะเมินค่าที่กรอกไว้อยู่ดี (ชนะโดยสูตร
@@ -91,7 +92,7 @@ export async function saveKpiEntry(input: {
         entityId: input.metricId,
         entityRef: `${input.periodYear}-${input.periodMonth}`,
         action: "update",
-        summary: `กรอกผล ${metric.name} งวด ${input.periodYear}-${input.periodMonth} · ช่อง ${input.inputKey}: ${oldText} → ${newText}`,
+        summary: `กรอกผล ${metric.name} งวด ${periodLabelTh(input.periodYear, input.periodMonth)} · ช่อง “${metric.inputs.find((i) => i.key === input.inputKey)?.label ?? input.inputKey}”: ${oldText} → ${newText}`,
         byEmail: op.email,
       });
     }
@@ -216,7 +217,7 @@ export async function lockKpiPeriod(input: {
       entityId: input.metricId,
       entityRef: `${input.periodYear}-${input.periodMonth}`,
       action: "update",
-      summary: `ล็อกงวด ${input.periodYear}-${input.periodMonth} · ค่าที่รายงาน ${input.snapshot.value ?? "—"}`,
+      summary: `ล็อกงวด ${periodLabelTh(input.periodYear, input.periodMonth)} · ค่าที่รายงาน ${input.snapshot.value ?? "—"}`,
       byEmail: op.email,
     });
     revalidatePath("/kpi");
@@ -252,7 +253,7 @@ export async function unlockKpiPeriod(input: {
       entityId: input.metricId,
       entityRef: `${input.periodYear}-${input.periodMonth}`,
       action: "update",
-      summary: `ปลดล็อกงวด ${input.periodYear}-${input.periodMonth} · เหตุผล: ${reason}`,
+      summary: `ปลดล็อกงวด ${periodLabelTh(input.periodYear, input.periodMonth)} · เหตุผล: ${reason}`,
       byEmail: op.email,
     });
     revalidatePath("/kpi");
