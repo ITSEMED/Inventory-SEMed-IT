@@ -57,7 +57,7 @@
 .nxlp .nxlp-steps { list-style: none; display: grid; gap: 4px; }
 .nxlp-steps li { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 2px 10px; border-radius: 12px; font-size: 14px; color: var(--nx-soft); animation: nxlp-step 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
 .nxlp-steps li::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgb(var(--nx-w) / 0.4); box-sizing: border-box; animation: nxlp-stepdot 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
-.nxlp-steps code { display: none; margin-left: auto; font-family: var(--nx-mono); font-size: 12px; color: rgb(var(--acc)); white-space: nowrap; }
+.nxlp-steps code { display: none; margin-left: auto; font-family: var(--nx-mono); font-size: 12.5px; color: rgb(var(--acc)); white-space: nowrap; }
 /* แสงเลื่อนลงทีละข้อ = ลำดับของรอบตรวจ (ไม่ได้บอกว่าข้อไหนตรวจแล้ว จึงไม่มีเครื่องหมายถูก) */
 @keyframes nxlp-step { 0%, 22% { background: rgb(var(--sig) / 0.1); color: var(--nx-text); } 28%, 100% { background: transparent; color: var(--nx-soft); } }
 @keyframes nxlp-stepdot { 0%, 22% { border-color: rgb(var(--sig)); box-shadow: 0 0 10px rgb(var(--sig) / 0.7); } 28%, 100% { border-color: rgb(var(--nx-w) / 0.4); box-shadow: none; } }

@@ -1044,7 +1044,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
       <DialogContent className="block max-w-[460px] rounded-[20px] border border-violet/30 p-[26px]" aria-describedby={undefined}>
         <DialogTitle className="m-0 mb-1.5 text-lg font-bold">รวมโปรไฟล์ซ้ำ</DialogTitle>
         <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
-          รวม <b className="text-violet">{from.name}</b>{from.code ? <span className="font-mono text-[11px] font-semibold text-violet/80"> ({from.code})</span> : null} — ถือครอง <b className="text-foreground">{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b className="text-destructive">ลบโปรไฟล์นี้ถาวร</b>
+          รวม <b className="text-violet">{from.name}</b>{from.code ? <span className="font-mono text-[12.5px] font-semibold text-violet/80"> ({from.code})</span> : null} — ถือครอง <b className="text-foreground">{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b className="text-destructive">ลบโปรไฟล์นี้ถาวร</b>
         </p>
 
         <label className={LBL}>เลือกโปรไฟล์ปลายทาง (คนที่จะเก็บไว้)</label>
@@ -1061,7 +1061,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
                 <div className="relative h-[38px] w-[38px] shrink-0 overflow-hidden rounded-[10px] bg-muted"><Photo photo={p.photoUrl} name={p.name} fit="cover" sizes="38px" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-foreground">{p.name}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">{[p.code, p.dept || p.email].filter(Boolean).join(" · ") || "—"} · ถือครอง {p.deviceCount}</p>
                 </div>
                 {sel && <Ic d="M20 6 9 17l-5-5" className="text-violet" w={18} sw={2.2} />}
               </button>
@@ -1206,7 +1206,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
               </div>
             </>
           )}
-          {kind === "employee" && <p className="m-0 text-[11px] text-muted-foreground">แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
+          {kind === "employee" && <p className="m-0 text-[12.5px] text-muted-foreground">แผนก: ปล่อยว่างได้ ไปเพิ่ม/แก้ไขภายหลังในหน้า ตั้งค่า → แผนก</p>}
         </div>
         <div className="mt-[22px] flex gap-2.5">
           <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>

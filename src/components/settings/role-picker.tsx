@@ -79,7 +79,7 @@ export function UserRolesDialog({ userId, userName, current, open, onOpenChange 
 /** ปุ่มแสดงบทบาทปัจจุบัน (กดเพื่อแก้) — ใช้ในหัวโปรไฟล์ผู้ใช้ */
 export function RolesButton({ names, onClick }: { names: string[]; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-[9px] py-0.5 text-[10.5px] font-semibold text-primary hover:bg-primary/15" aria-label="แก้ไขบทบาท">
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-[9px] py-0.5 text-[12.5px] font-semibold text-primary hover:bg-primary/15" aria-label="แก้ไขบทบาท">
       <ShieldCheck className="h-3 w-3" aria-hidden="true" /> {names.length ? names.join(" + ") : "ยังไม่มีบทบาท"}
     </button>
   );

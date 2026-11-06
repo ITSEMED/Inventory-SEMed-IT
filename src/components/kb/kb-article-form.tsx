@@ -250,7 +250,11 @@ export function KbArticleForm({
   function removePendingFile(index: number) {
     setPendingFiles((prev) => prev.filter((_, i) => i !== index));
   }
-  function removeAttachment(id: number) {
+  // ถามก่อนแล้วค่อยเริ่ม transition (confirm ใน startTransition ค้าง — React 19 เลื่อน setState ที่เปิดกล่อง)
+  async function removeAttachment(id: number) {
+    const name = attachments.find((a) => a.id === id)?.fileName ?? "ไฟล์นี้";
+    const ok = await confirm({ title: "ลบไฟล์แนบ?", description: `${name} จะถูกลบออกจากบทความทันที กู้คืนไม่ได้`, confirmLabel: "ลบไฟล์", tone: "destructive" });
+    if (!ok) return;
     start(async () => {
       const r = await removeKbAttachment(id);
       if (r.ok) { toast.success("ลบไฟล์แล้ว"); setAttachments((prev) => prev.filter((a) => a.id !== id)); } else toast.error(r.error ?? "ผิดพลาด");

@@ -128,7 +128,7 @@ export function VendorFormFields({
                 type="button"
                 disabled={logo.busy}
                 onClick={logo.onRemove}
-                className="min-h-6 rounded px-1 text-[11px] text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 disabled:opacity-60"
+                className="min-h-11 rounded px-2 text-[12.5px] text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 disabled:opacity-60"
               >
                 ลบโลโก้
               </button>

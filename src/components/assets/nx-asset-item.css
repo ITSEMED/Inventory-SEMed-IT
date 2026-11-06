@@ -69,7 +69,7 @@
 .nxai-ev i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--nx-surface); border: 1.5px solid var(--t, var(--nx-soft)); }
 .nxai-ev i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t, var(--nx-soft)); }
 .nxai-ev span { font-size: 13px; color: var(--nx-soft); white-space: nowrap; text-align: center; line-height: 1.35; }
-.nxai-ev span small { display: block; font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); }
+.nxai-ev span small { display: block; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
 .nxai-ev.crit { --t: var(--nx-crit); } .nxai-ev.now { --t: var(--nx-text); } .nxai-ev.first { translate: 0 0; justify-items: start; } .nxai-ev.first span { text-align: left; } .nxai-ev.last { translate: -100% 0; justify-items: end; } .nxai-ev.last span { text-align: right; }
 /* ป้ายแถวบน (lane 1) — จุดที่ชิดกับจุดอื่นย้ายป้ายขึ้นเหนือเส้น (asset-item-nx.pure.ts lifeline) แกนสูงขึ้นเฉพาะเมื่อมีแถวบน */
 .nxai-axis.two { height: 112px; }
@@ -94,7 +94,7 @@
 .nasx .nxai-tab { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 22px; border: 1px solid transparent; background: none; color: var(--nx-soft); font: inherit; font-size: 15px; cursor: pointer; white-space: nowrap; flex: none; }
 .nasx .nxai-tab:hover { color: var(--nx-text); }
 .nasx .nxai-tab[aria-selected="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
-.nxai-tab i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); }
+.nxai-tab i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
 
 /* โครงสองคอลัมน์ */
 .nxai-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--s3); align-items: start; }
