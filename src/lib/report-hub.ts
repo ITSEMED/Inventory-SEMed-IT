@@ -11,7 +11,7 @@ export type ReportLink = {
   icon:
     | "BarChart3" | "Building2" | "Coins" | "FileBarChart" | "ClipboardCheck" | "PackagePlus"
     | "ShieldCheck" | "Timer" | "TrendingDown" | "Store" | "HeartPulse" | "Radar" | "Boxes"
-    | "CalendarRange" | "KeyRound" | "Target" | "GanttChartSquare" | "Wallet" | "Lightbulb";
+    | "CalendarRange" | "KeyRound" | "Target" | "GanttChartSquare" | "Wallet" | "Lightbulb" | "Smile";
 };
 
 export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[] }[] = [
@@ -40,6 +40,7 @@ export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[]
       { href: "/reports/mttr", label: "เวลาซ่อมเฉลี่ย (MTTR)", desc: "ซ่อมเสร็จเร็วแค่ไหน แยกตามประเภท/ร้าน", icon: "Timer" },
       { href: "/reports/maintenance", label: "Predictive Maintenance", desc: "เครื่องที่มีแนวโน้มจะเสีย จากสถิติซ่อมย้อนหลัง", icon: "TrendingDown" },
       { href: "/reports/vendors", label: "คะแนนร้านซ่อม (Vendor Scorecard)", desc: "เทียบร้านซ่อมด้วยเวลา ค่าใช้จ่าย และงานซ่อมซ้ำ", icon: "Store" },
+      { href: "/reports/satisfaction", label: "ความพึงพอใจผู้แจ้ง", desc: "อัตราตอบกลับ คะแนนเฉลี่ย ความเห็น และใบคะแนนต่ำ แยกตามช่องรับงาน", icon: "Smile" },
       { href: "/reports/pm", label: "ผลตรวจ PM ประจำปี", desc: "สรุปผลบำรุงรักษาเชิงป้องกันตามปีงบ", icon: "ClipboardCheck" },
     ],
   },

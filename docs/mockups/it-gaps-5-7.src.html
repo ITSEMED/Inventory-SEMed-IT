@@ -1,0 +1,440 @@
+<title>ฟังก์ชันที่ขาด ข้อ 5–7 — แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* mockup 3 งานในหน้าเดียว (วางเรียงลงมา ให้ตัววัดของ mockup-build ตรวจครบทุกส่วน)
+   5 รับพนักงานใหม่ (nxon-) — คู่ของหน้าต่างลาออก (docs/mockups/employee-offboarding.html) · ข้อมูลจริง: ใบ FM-IT-01-0-0012 (ชื่อ ตำแหน่ง แผนก ระบบที่ขอ), แม่แบบงานเตรียมบัญชี 4 ข้อ, เครื่องสำรองในคลัง (รหัส/ยี่ห้อ/จำนวน) อ่านจากฐานข้อมูล 2569-11-06 · วันเริ่มงาน = สมมติ
+   6 บันทึกผลซ้อมกู้คืน (ต่อในการ์ด "ความมั่นใจว่ากู้ได้จริง" ของ /settings/backup, nxdm-) · ข้อมูลจริง: ผลตรวจไฟล์ล่าสุด 4 พ.ย. 2569, ยังไม่ได้ตั้งกำหนดซ้อม, ยังไม่มีบันทึกการซ้อม · แถวประวัติในตัวอย่าง = สมมติ
+   7 ความพึงพอใจผู้แจ้ง /reports/satisfaction (nxsat-) · ข้อมูลจริงทั้งหมด: คะแนน 7 ใบ, ใบที่ปิด ต.ค.–พ.ย. 24 ใบ แยกช่อง/เดือน, ความเห็น 3 ข้อ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto 18px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 72ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl a, .mk-ctl button { min-height: 44px; }
+.mk-part { max-width: 1200px; margin: 0 auto 48px; display: grid; gap: 14px; }
+.mk-part > header { display: grid; gap: 4px; padding: 0 4px; }
+.mk-part > header h2 { margin: 0; font-size: 20px; font-weight: 400; color: var(--page-fg); }
+.mk-part > header p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 80ch; }
+.mk-fake { font-size: 13px; color: var(--nx-warn); }
+.nasx .mk-ctl .nxr-btn, .nasx .nxr-btn { min-height: 44px; padding-inline: 16px; font-size: 13.5px; text-decoration: none; }
+.nasx .nxr-btn.dng { color: var(--nx-crit); }
+.mk-stage { position: relative; border-radius: 26px; overflow: hidden; background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+code { font-family: var(--nx-mono); font-size: 13px; }
+
+/* ───────────── 5 · รับพนักงานใหม่ (nxon-) ───────────── */
+.nxon-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; padding: 24px; align-items: start; }
+@container nxr (max-width: 860px) { .nxon-grid { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
+.nxon-dlg { display: grid; gap: 20px; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-2); min-width: 0; }
+@container nxr (max-width: 560px) { .nxon-dlg { padding: 18px; } }
+.nxon-hd { display: grid; gap: 6px; }
+.nxon-hd small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxon-hd h3 { margin: 0; font-weight: 400; font-size: 24px; letter-spacing: -0.01em; text-wrap: balance; }
+.nxon-fld { display: grid; gap: 8px; }
+.nxon-fld label { font-size: 14px; font-weight: 500; }
+.nxon-fld input { min-height: 44px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); padding: 0 14px; font: inherit; font-size: 15px; width: min(240px, 100%); box-sizing: border-box; }
+.nxon-fld small { font-size: 13px; color: var(--nx-muted); line-height: 1.55; }
+.nxon-sec { display: grid; gap: 10px; }
+.nxon-sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.nxon-sh h4 { margin: 0; font-size: 15px; font-weight: 500; }
+.nxon-sh h4 span { font-weight: 400; color: var(--nx-muted); margin-left: 6px; }
+.nxon-note { font-size: 13px; color: var(--nx-muted); line-height: 1.6; margin: 0; }
+.nxon-list { display: grid; border-radius: 18px; border: 1px solid var(--nx-line); overflow: hidden; }
+.nxon-it { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 60px; padding: 6px 14px 6px 6px; border-top: 1px solid var(--nx-line); }
+.nxon-it:first-child { border-top: 0; }
+.nxon-it input[type=checkbox] { width: 20px; height: 20px; margin: 0 auto; accent-color: var(--nx-ok); cursor: pointer; }
+.nxon-it .t { display: grid; gap: 2px; min-width: 0; }
+.nxon-it .t b { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxon-it .t span { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxon-it .ic { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto; border-radius: 50%; background: rgb(var(--nx-w) / 0.08); font-size: 13px; color: var(--nx-soft); }
+.nxon-it select { min-height: 44px; max-width: 100%; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); padding: 0 10px; font: inherit; font-size: 13.5px; }
+.nxon-it.pick { grid-template-columns: 44px minmax(0, 1fr); }
+.nxon-it.pick .t { gap: 6px; }
+.nxon-st { font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.nxon-st.ok { color: var(--nx-ok); border-color: color-mix(in srgb, var(--nx-ok) 45%, transparent); }
+.nxon-st.wait { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
+.nxon-st.auto { color: var(--nx-soft); border-color: var(--nx-line-hi); }
+.nxon-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--nx-line); }
+.nxon-sum { font-size: 13.5px; color: var(--nx-soft); line-height: 1.6; min-width: 0; flex: 1 1 240px; }
+.nxon-sum b { color: var(--nx-text); font-weight: 500; }
+.nxon-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.nxon-card { display: grid; gap: 14px; align-content: start; padding: 22px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); min-width: 0; }
+.nxon-card > h3 { margin: 0; font-size: 14px; font-weight: 400; color: var(--nx-muted); }
+.nxon-who { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.nxon-who i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgb(var(--nx-w) / 0.08); font-style: normal; font-size: 18px; }
+.nxon-who div { display: grid; gap: 2px; min-width: 0; }
+.nxon-who b { font-weight: 500; font-size: 16px; }
+.nxon-who span { font-size: 13px; color: var(--nx-muted); }
+.nxon-who em { font-style: normal; font-family: var(--nx-mono); font-size: 22px; font-weight: 300; }
+.nxon-bar { height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxon-bar i { display: block; height: 100%; width: var(--p); background: var(--nx-ok); border-radius: inherit; }
+.nxon-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.nxon-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxon-steps li > span:first-child { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-size: 13px; }
+.nxon-steps li.done > span:first-child { background: var(--nx-ok); border-color: var(--nx-ok); color: var(--nx-inv-text); }
+.nxon-steps li .t { display: grid; gap: 1px; min-width: 0; }
+.nxon-steps li .t small { font-size: 13px; color: var(--nx-muted); }
+.nxon-steps li.done .t b { font-weight: 400; color: var(--nx-soft); }
+.nxon-steps li .t b { font-weight: 500; }
+.nxon-alert { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nx-warn) 40%, transparent); background: color-mix(in srgb, var(--nx-warn) 7%, transparent); min-height: 44px; }
+.nxon-alert i { width: 9px; height: 9px; border-radius: 50%; background: var(--nx-warn); box-shadow: 0 0 10px var(--nx-warn); }
+.nxon-alert .t { display: grid; gap: 2px; min-width: 0; }
+.nxon-alert b { font-weight: 500; font-size: 14.5px; }
+.nxon-alert span { font-size: 13px; color: var(--nx-soft); }
+.nxon-alert em { font-style: normal; font-size: 22px; font-weight: 300; font-family: var(--nx-mono); }
+
+/* ───────────── 6 · ซ้อมกู้คืน (ต่อจาก nxdm-) ───────────── */
+.nxdm { display: grid; gap: 16px; padding: 24px; }
+@container nxr (max-width: 560px) { .nxdm { padding: 12px; } }
+.nxdm .nxdm-card { padding: 4px 22px; }
+@container nxr (max-width: 560px) { .nxdm .nxdm-card { padding: 4px 16px; } .nxdm-row { grid-template-columns: minmax(0, 1fr); } }
+.nxdm-main small { font-size: 13px; color: var(--nx-muted); line-height: 1.55; }
+.nxdm-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-tag { font-size: 13px; padding: 1px 9px; border-radius: 8px; font-weight: 500; background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--c); }
+.nxdr-hist { display: grid; gap: 0; padding: 4px 0 14px; border-top: 1px solid var(--nx-line); }
+.nxdr-hist h3 { margin: 12px 0 6px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxdr-run { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px dashed var(--nx-line); font-size: 14px; }
+.nxdr-run:first-of-type { border-top: 0; }
+.nxdr-run .d { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nxdr-run .t { display: grid; gap: 2px; min-width: 0; }
+.nxdr-run .t small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+@container nxr (max-width: 560px) { .nxdr-run { grid-template-columns: minmax(0, 1fr) auto; } .nxdr-run .d { grid-column: 1 / -1; } }
+.nxdr-empty { margin: 0; padding: 14px 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; }
+.nxdr-dlg { display: grid; gap: 18px; width: min(640px, 100%); margin: 0 auto; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-2); box-sizing: border-box; }
+@container nxr (max-width: 560px) { .nxdr-dlg { padding: 18px; } }
+.nxdr-dlg h3 { margin: 0; font-size: 22px; font-weight: 400; }
+.nxdr-dlg > p { margin: -10px 0 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.nxdr-f { display: grid; gap: 7px; min-width: 0; }
+.nxdr-f > label, .nxdr-f > span { font-size: 14px; font-weight: 500; }
+.nxdr-f input:not([type=radio]):not([type=checkbox]), .nxdr-f select, .nxdr-f textarea { min-height: 44px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); padding: 0 14px; font: inherit; font-size: 14.5px; box-sizing: border-box; width: 100%; min-width: 0; }
+.nxdr-f textarea { padding: 10px 14px; min-height: 76px; resize: vertical; }
+.nxdr-f small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxdr-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@container nxr (max-width: 560px) { .nxdr-2 { grid-template-columns: minmax(0, 1fr); } }
+.nxdr-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxdr-seg label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 14px; cursor: pointer; }
+.nxdr-seg label:has(input:checked) { background: rgb(var(--nx-w) / 0.1); border-color: var(--nx-text); }
+.nxdr-seg input { accent-color: var(--nx-text); width: 18px; height: 18px; margin: 0; }
+.nxdr-chk { display: grid; gap: 0; border-radius: 16px; border: 1px solid var(--nx-line); overflow: hidden; }
+.nxdr-chk label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 48px; padding: 4px 14px; border-top: 1px solid var(--nx-line); font-size: 14px; cursor: pointer; }
+.nxdr-chk label:first-child { border-top: 0; }
+.nxdr-chk input { width: 18px; height: 18px; accent-color: var(--nx-ok); }
+.nxdr-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--nx-line); }
+.nxdr-foot p { margin: 0; font-size: 13.5px; color: var(--nx-soft); flex: 1 1 240px; line-height: 1.55; }
+.nxdr-foot div { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ───────────── 7 · ความพึงพอใจ (nxsat-) ───────────── */
+.nxsat { display: grid; gap: 18px; padding: 24px; }
+@container nxr (max-width: 560px) { .nxsat { padding: 12px; } }
+.nxsat-top { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
+.nxsat-top h3 { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.01em; }
+.nxsat-top .nx-seg button { min-height: 44px; }
+.nxsat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@container nxr (max-width: 900px) { .nxsat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nxsat-tile { display: grid; gap: 6px; align-content: start; text-align: left; padding: 18px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); color: inherit; font: inherit; cursor: pointer; min-width: 0; min-height: 44px; }
+.nxsat-tile[aria-pressed=true] { border-color: var(--nx-text); }
+.nxsat-tile small { font-size: 13px; color: var(--nx-muted); }
+.nxsat-tile b { font-family: var(--nx-mono); font-weight: 300; font-size: 32px; line-height: 1.1; }
+.nxsat-tile b sub { font-size: 15px; vertical-align: baseline; color: var(--nx-muted); margin-left: 4px; font-family: inherit; }
+.nxsat-tile span { font-size: 13px; color: var(--nx-soft); line-height: 1.5; }
+.nxsat-tile.warn b { color: var(--nx-warn); }
+.nxsat-2 { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@container nxr (max-width: 860px) { .nxsat-2 { grid-template-columns: minmax(0, 1fr); } }
+.nxsat-card { display: grid; gap: 12px; align-content: start; padding: 22px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); min-width: 0; }
+@container nxr (max-width: 560px) { .nxsat-card { padding: 16px; } }
+.nxsat-card > h4 { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxsat-card > h4 small { font-weight: 400; font-size: 13px; }
+.nxsat-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxsat-tbl th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 6px 8px 8px 0; }
+.nxsat-tbl td { padding: 10px 8px 10px 0; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxsat-tbl td.n, .nxsat-tbl th.n { text-align: right; font-family: var(--nx-mono); font-size: 13.5px; white-space: nowrap; }
+.nxsat-tbl td.dim { color: var(--nx-muted); }
+.nxsat-rate { display: grid; grid-template-columns: minmax(40px, 1fr) 44px; gap: 8px; align-items: center; }
+.nxsat-rate i { height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; display: block; }
+.nxsat-rate i::after { content: ""; display: block; height: 100%; width: var(--p); background: var(--nx-info); border-radius: inherit; }
+.nxsat-rate em { font-style: normal; font-family: var(--nx-mono); font-size: 13.5px; text-align: right; }
+.nxsat-scroll { overflow-x: auto; }
+.nxsat-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; min-height: 190px; }
+.nxsat-mo { display: grid; gap: 6px; justify-items: center; font-size: 13px; color: var(--nx-soft); }
+.nxsat-mo .cols { display: flex; align-items: flex-end; gap: 6px; height: 130px; }
+.nxsat-mo .cols i { width: 22px; border-radius: 6px 6px 2px 2px; height: calc(var(--h) * 7px); min-height: 2px; display: block; }
+.nxsat-mo .cols i.c { background: rgb(var(--nx-w) / 0.18); }
+.nxsat-mo .cols i.r { background: var(--nx-info); }
+.nxsat-mo b { font-weight: 500; color: var(--nx-text); }
+.nxsat-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-soft); margin: 0; }
+.nxsat-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: var(--c); vertical-align: -1px; }
+.nxsat-dist { display: grid; gap: 6px; }
+.nxsat-dist div { display: grid; grid-template-columns: 54px minmax(0, 1fr) 30px; gap: 10px; align-items: center; font-size: 13.5px; }
+.nxsat-dist i { height: 8px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); display: block; overflow: hidden; }
+.nxsat-dist i::after { content: ""; display: block; height: 100%; width: var(--p); background: var(--nx-ok); }
+.nxsat-dist em { font-style: normal; font-family: var(--nx-mono); text-align: right; }
+.nxsat-cm { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.nxsat-cm li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxsat-cm li:first-child { border-top: 0; padding-top: 0; }
+.nxsat-cm q { font-size: 15px; line-height: 1.55; }
+.nxsat-cm small { font-size: 13px; color: var(--nx-muted); }
+.nxsat-empty { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; }
+.nxsat-hint { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 16px 18px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nx-info) 40%, transparent); background: color-mix(in srgb, var(--nx-info) 6%, transparent); }
+@container nxr (max-width: 560px) { .nxsat-hint { grid-template-columns: minmax(0, 1fr); } }
+.nxsat-hint b { font-weight: 500; font-size: 14.5px; }
+.nxsat-hint p { margin: 2px 0 0; font-size: 13.5px; color: var(--nx-soft); line-height: 1.55; }
+</style>
+
+<div class="mk-bar nasx">
+  <p><b>ฟังก์ชันที่ขาด ข้อ 5–7 · แบบ A</b> — ข้อมูลจริงจากระบบ 6 พ.ย. 2569 ยกเว้นจุดที่ติดป้าย <span class="mk-fake">สมมติ</span> · เลื่อนลงดูทีละข้อ</p>
+  <div class="mk-ctl">
+    <a class="nxr-btn" href="#f5">5 · รับพนักงานใหม่</a>
+    <a class="nxr-btn" href="#f6">6 · ซ้อมกู้คืน</a>
+    <a class="nxr-btn" href="#f7">7 · ความพึงพอใจ</a>
+    <button type="button" class="nxr-btn" id="theme">สลับโหมดสี</button>
+  </div>
+</div>
+
+<!-- ═════════════ 5 ═════════════ -->
+<section class="mk-part" id="f5">
+  <header>
+    <h2>5 · รับพนักงานใหม่</h2>
+    <p>คู่กับหน้าต่างลาออกที่ใช้อยู่ · เปิดได้ 2 ทาง: ปุ่ม "รับพนักงานใหม่" ใน ตั้งค่า › พนักงาน หรือปุ่ม "ตั้งเป็นพนักงานใหม่" ในใบ FM-IT-01 ที่ยังไม่ผูกพนักงาน (6 ใบล่าสุดยังไม่ผูกเลยสักใบ) · เช็กลิสต์ติ๊กเองจากข้อมูลจริง ไม่มีใครต้องมาติ๊กซ้ำ</p>
+  </header>
+  <div class="nasx nxr mk-stage">
+    <div class="nxon-grid">
+      <div class="nxon-dlg" role="dialog" aria-labelledby="on-t">
+        <div class="nxon-hd">
+          <small>จากใบขอสิทธิ์ FM-IT-01-0-0012 · เจ้าหน้าที่ส่งเสริมสุขภาพ · ส่งเสริมสุขภาพ</small>
+          <h3 id="on-t">รับจรินทร์ธรเข้าทำงาน</h3>
+        </div>
+        <div class="nxon-fld">
+          <label for="on-date">วันเริ่มงาน</label>
+          <input id="on-date" type="text" value="16 พ.ย. 2569" inputmode="none">
+          <small>สร้างทะเบียนพนักงานพร้อมวันเริ่มงานทันที <span class="mk-fake">(วันที่สมมติ)</span> · ระบบเตือนถ้าอีก 3 วันจะเริ่มงานแต่ยังเตรียมไม่ครบ</small>
+        </div>
+
+        <section class="nxon-sec" aria-labelledby="on-a">
+          <div class="nxon-sh"><h4 id="on-a">บัญชีและสิทธิ์<span>ตามใบ FM-IT-01</span></h4></div>
+          <div class="nxon-list">
+            <div class="nxon-it"><span class="ic" aria-hidden="true">01</span><span class="t"><b>ใบขอสิทธิ์ FM-IT-01-0-0012</b><span>อีเมล Microsoft 365, HIS · รออนุมัติ</span></span><span class="nxon-st wait">รออนุมัติ</span></div>
+            <div class="nxon-it"><span class="ic" aria-hidden="true">@</span><span class="t"><b>สร้างอีเมล Microsoft 365</b><span>ทำในใบขอสิทธิ์หลังอนุมัติ · เขียนอีเมลลงทะเบียนให้เอง</span></span><span class="nxon-st auto">ตามใบ</span></div>
+            <div class="nxon-it"><span class="ic" aria-hidden="true">M</span><span class="t"><b>ตั้งค่าแพ็กเกจ Microsoft 365</b><span>Basic / Standard · IT เลือกตอนทำ</span></span><span class="nxon-st auto">ตามใบ</span></div>
+            <div class="nxon-it"><span class="ic" aria-hidden="true">Z</span><span class="t"><b>ลงลายนิ้วมือเครื่องสแกน ZKTeco</b><span>งานเตรียมบัญชีในใบ</span></span><span class="nxon-st auto">ตามใบ</span></div>
+            <div class="nxon-it"><span class="ic" aria-hidden="true">N</span><span class="t"><b>เปิดสิทธิ์ Synology NAS</b><span>งานเตรียมบัญชีในใบ</span></span><span class="nxon-st auto">ตามใบ</span></div>
+          </div>
+        </section>
+
+        <section class="nxon-sec" aria-labelledby="on-b">
+          <div class="nxon-sh"><h4 id="on-b">อุปกรณ์ที่จะจ่าย<span>จองจากเครื่องสำรองในคลัง</span></h4></div>
+          <p class="nxon-note">ชิ้นที่เลือกถูกจองไว้ (คนอื่นจ่ายซ้ำไม่ได้) แล้วจ่ายให้จริงตอนกด "ส่งมอบแล้ว" ในวันเริ่มงาน ไม่ผูกกับคนที่ยังไม่มาทำงาน</p>
+          <div class="nxon-list">
+            <label class="nxon-it pick"><input type="checkbox" checked><span class="t"><b>เครื่องคอมพิวเตอร์ <span>· สำรอง 19 เครื่อง</span></b>
+              <select aria-label="เลือกเครื่องคอมพิวเตอร์สำรอง"><option>NB-12-02 · Lenovo E14 Gen 3 · 11201002</option><option>PC-12-03 · HP · 11201003</option><option>PC-12-04 · HP · 11201004</option></select></span></label>
+            <label class="nxon-it pick"><input type="checkbox" checked><span class="t"><b>จอมอนิเตอร์ <span>· สำรอง 38 จอ</span></b>
+              <select aria-label="เลือกจอมอนิเตอร์สำรอง"><option>Samsung LF24T450FQEXXT · 11002004</option><option>MSI MAG 275PF X24 · 11202002</option></select></span></label>
+            <label class="nxon-it pick"><input type="checkbox"><span class="t"><b>คีย์บอร์ด / เมาส์ <span>· สำรอง 9 ชิ้น</span></b>
+              <select aria-label="เลือกคีย์บอร์ดหรือเมาส์สำรอง" disabled><option>ไม่จ่าย</option></select></span></label>
+            <label class="nxon-it pick"><input type="checkbox"><span class="t"><b>เครื่องสำรองไฟ <span>· สำรอง 11 เครื่อง</span></b>
+              <select aria-label="เลือกเครื่องสำรองไฟ" disabled><option>ไม่จ่าย</option></select></span></label>
+          </div>
+        </section>
+
+        <div class="nxon-foot">
+          <div class="nxon-sum">สร้างทะเบียน <b>จรินทร์ธร</b> · ผูกใบ FM-IT-01-0-0012 · จอง <b>2 ชิ้น</b></div>
+          <div class="nxon-btns">
+            <button type="button" class="nxr-btn">ยกเลิก</button>
+            <button type="button" class="nxr-btn pri">เริ่มเตรียมรับ</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid;gap:20px;min-width:0">
+        <section class="nxon-card" aria-labelledby="on-c">
+          <h3 id="on-c">หลังกด — ตั้งค่า › พนักงาน (แถบบนสุด)</h3>
+          <div class="nxon-who"><i aria-hidden="true">จ</i><div><b>จรินทร์ธร</b><span>เริ่มงาน 16 พ.ย. · อีก 10 วัน</span></div><em>2/6</em></div>
+          <div class="nxon-bar" role="img" aria-label="เตรียมแล้ว 2 จาก 6 ขั้น"><i style="--p:33%"></i></div>
+          <ol class="nxon-steps">
+            <li class="done"><span aria-hidden="true">✓</span><span class="t"><b>สร้างทะเบียนพนักงาน</b></span><span></span></li>
+            <li class="done"><span aria-hidden="true">✓</span><span class="t"><b>จองอุปกรณ์ 2 ชิ้น</b><small>NB-12-02 · Samsung LF24T450FQEXXT</small></span><span></span></li>
+            <li><span aria-hidden="true"></span><span class="t"><b>ใบขอสิทธิ์อนุมัติครบ</b><small>รออนุมัติขั้นที่ 1</small></span><button type="button" class="nxr-btn">เปิดใบ</button></li>
+            <li><span aria-hidden="true"></span><span class="t"><b>มีอีเมล Microsoft 365</b><small>ติ๊กเองเมื่อทะเบียนมีอีเมล</small></span><span></span></li>
+            <li><span aria-hidden="true"></span><span class="t"><b>งานเตรียมบัญชีครบ</b><small>ZKTeco · NAS · แพ็กเกจ M365</small></span><span></span></li>
+            <li><span aria-hidden="true"></span><span class="t"><b>ส่งมอบอุปกรณ์</b><small>กดในวันเริ่มงาน = จ่ายจริง + ลงประวัติเครื่อง</small></span><button type="button" class="nxr-btn">ส่งมอบแล้ว</button></li>
+          </ol>
+        </section>
+        <section class="nxon-card" aria-labelledby="on-d">
+          <h3 id="on-d">ศูนย์แจ้งเตือน (หมวดใหม่)</h3>
+          <div class="nxon-alert"><i aria-hidden="true"></i><span class="t"><b>ใกล้วันเริ่มงานแต่ยังเตรียมไม่ครบ</b><span>ขึ้นเมื่อเหลือ 3 วัน · หายเองเมื่อครบ 6 ขั้น</span></span><em>0</em></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ 6 ═════════════ -->
+<section class="mk-part" id="f6">
+  <header>
+    <h2>6 · บันทึกผลซ้อมกู้คืน</h2>
+    <p>ต่อในการ์ด "ความมั่นใจว่ากู้ได้จริง" ของหน้าสำรองข้อมูลเดิม · ตอนนี้มีแค่ตรวจไฟล์อัตโนมัติ (ผ่าน 4 พ.ย.) กับช่องตั้งวันซ้อม (ยังไม่เคยตั้ง) แต่ไม่มีที่จดว่าซ้อมแล้วได้ผลอย่างไร — ผู้ตรวจ ISO ขอดูหลักฐานส่วนนี้</p>
+  </header>
+  <div class="nasx nxr mk-stage">
+    <div class="nxdm">
+      <div class="nxdm-sec">
+        <h2><span>ความมั่นใจว่ากู้ได้จริง</span></h2>
+        <section class="nx-card nx-still nxdm-card">
+          <div class="nxdm-row">
+            <div class="nxdm-main">
+              <b>ตรวจไฟล์สำรองล่าสุด <span class="mk-tag" style="--c:var(--nx-ok)">ผ่าน</span></b>
+              <small>ครบทุกตาราง จำนวนแถวตรงกับฐานข้อมูล ไม่มีการอ้างอิงขาด · ไฟล์ backup-2026-11-04T11-05-32-784Z.json · ตรวจเมื่อ 4 พ.ย. 2569 18:05 · ตรวจอัตโนมัติทุกวันพุธ</small>
+            </div>
+            <div class="nxdm-acts"><button type="button" class="nxr-btn">ตรวจตอนนี้</button></div>
+          </div>
+          <div class="nxdm-row">
+            <div class="nxdm-main">
+              <b>ซ้อมกู้คืนจริง <span class="mk-tag" style="--c:var(--nx-warn)">ยังไม่เคยซ้อม</span></b>
+              <small>ซ้อมทุก 3 เดือน · บันทึกผลแล้วระบบตั้งรอบถัดไปให้เอง และเตือนในศูนย์แจ้งเตือนก่อนครบ 14 วัน (แทนช่อง "ตั้งกำหนด" แบบพิมพ์เองเดิม)</small>
+            </div>
+            <div class="nxdm-acts"><button type="button" class="nxr-btn">บันทึกผลซ้อม</button></div>
+          </div>
+          <div class="nxdr-hist">
+            <h3>ประวัติการซ้อม</h3>
+            <p class="nxdr-empty">ยังไม่มีบันทึก — กด "บันทึกผลซ้อม" หลังลองกู้ไฟล์สำรองลงฐานข้อมูลทดสอบ</p>
+            <h3>ตัวอย่างหลังบันทึก <span class="mk-fake">(สมมติ)</span></h3>
+            <div class="nxdr-run"><span class="d">20 พ.ย. 2569</span><span class="t"><b>กู้ลงฐานข้อมูลทดสอบ · 38 นาที</b><small>ไฟล์ 19 พ.ย. · ตรวจ 4 ข้อ ผ่านครบ · โดย ratchanon · รอบถัดไป 20 ก.พ. 2570</small></span><span class="mk-tag" style="--c:var(--nx-ok)">ผ่าน</span></div>
+            <div class="nxdr-run"><span class="d">20 ส.ค. 2569</span><span class="t"><b>กู้ลงเครื่องตัวเอง · 1 ชม. 10 นาที</b><small>รูปอุปกรณ์ 12 รูปเปิดไม่ได้ (ลิงก์หมดอายุ) · แก้แล้วในรอบถัดไป</small></span><span class="mk-tag" style="--c:var(--nx-warn)">ผ่านบางส่วน</span></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="nxdr-dlg" role="dialog" aria-labelledby="dr-t">
+        <h3 id="dr-t">บันทึกผลซ้อมกู้คืน</h3>
+        <p>หน้าต่างที่เปิดจากปุ่ม "บันทึกผลซ้อม" · บันทึกอย่างเดียว ไม่ได้กู้คืนข้อมูลจริงในระบบ</p>
+        <div class="nxdr-2">
+          <div class="nxdr-f"><label for="dr-d">วันที่ซ้อม</label><input id="dr-d" value="6 พ.ย. 2569"></div>
+          <div class="nxdr-f"><label for="dr-m">ใช้เวลากู้ (นาที)</label><input id="dr-m" inputmode="numeric" placeholder="เช่น 40"><small>ใช้เป็นตัวเลขเวลากู้คืนจริง (RTO)</small></div>
+        </div>
+        <div class="nxdr-f"><label for="dr-f">ไฟล์ที่ใช้กู้</label>
+          <select id="dr-f"><option>4 พ.ย. 2569 18:05 · backup-2026-11-04T11-05-32-784Z.json (ล่าสุด)</option></select></div>
+        <div class="nxdr-f"><span id="dr-w">กู้ไปที่</span>
+          <div class="nxdr-seg" role="radiogroup" aria-labelledby="dr-w">
+            <label><input type="radio" name="w" checked> ฐานข้อมูลทดสอบ</label>
+            <label><input type="radio" name="w"> เครื่องตัวเอง</label>
+            <label><input type="radio" name="w"> อื่น ๆ</label>
+          </div></div>
+        <div class="nxdr-f"><span id="dr-c">ตรวจอะไรแล้วบ้าง</span>
+          <div class="nxdr-chk" role="group" aria-labelledby="dr-c">
+            <label><input type="checkbox" checked> จำนวนแถวตารางหลักตรงกับไฟล์</label>
+            <label><input type="checkbox" checked> เปิดดูอุปกรณ์สุ่ม 5 รายการ ข้อมูลครบ</label>
+            <label><input type="checkbox"> รูปอุปกรณ์เปิดได้</label>
+            <label><input type="checkbox"> ล็อกอินเข้าระบบที่กู้ได้</label>
+          </div></div>
+        <div class="nxdr-f"><span id="dr-r">ผล</span>
+          <div class="nxdr-seg" role="radiogroup" aria-labelledby="dr-r">
+            <label><input type="radio" name="r" checked> ผ่าน</label>
+            <label><input type="radio" name="r"> ผ่านบางส่วน</label>
+            <label><input type="radio" name="r"> ไม่ผ่าน</label>
+          </div></div>
+        <div class="nxdr-f"><label for="dr-n">หมายเหตุ</label><textarea id="dr-n" placeholder="ปัญหาที่เจอ สิ่งที่ต้องแก้ก่อนรอบหน้า"></textarea><small>ผลไม่ผ่านหรือผ่านบางส่วนต้องกรอกหมายเหตุ</small></div>
+        <div class="nxdr-foot">
+          <p>รอบถัดไป <b>6 ก.พ. 2570</b> · ลงบันทึกการใช้งาน</p>
+          <div><button type="button" class="nxr-btn">ยกเลิก</button><button type="button" class="nxr-btn pri">บันทึก</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ 7 ═════════════ -->
+<section class="mk-part" id="f7">
+  <header>
+    <h2>7 · ความพึงพอใจผู้แจ้ง</h2>
+    <p>หน้าใหม่ในหมวดรายงาน (/reports/satisfaction) · ตัวเลขทุกตัวเป็นของจริง: ใบที่ปิด 1 ต.ค.–6 พ.ย. 24 ใบ ได้คะแนน 7 ใบ · เพราะคะแนนยังน้อย หน้านี้จึงเอา "อัตราตอบกลับ" ขึ้นก่อนคะแนนเฉลี่ย · หน้า /performance มีดาวรายคนอยู่แล้ว หน้านี้ดูภาพรวมทีม แยกช่อง และติดตามใบคะแนนต่ำ (ใช้สูตรนับชุดเดียวกัน)</p>
+  </header>
+  <div class="nasx nxr mk-stage">
+    <div class="nxsat">
+      <div class="nxsat-top">
+        <h3>ความพึงพอใจผู้แจ้ง</h3>
+        <div class="nx-seg" role="group" aria-label="ช่วงเวลา">
+          <button type="button" aria-pressed="false">30 วัน</button>
+          <button type="button" aria-pressed="true">ตั้งแต่ ต.ค.</button>
+          <button type="button" aria-pressed="false">ทั้งปี</button>
+        </div>
+      </div>
+
+      <div class="nxsat-tiles">
+        <button type="button" class="nxsat-tile" aria-pressed="true"><small>อัตราตอบกลับ</small><b>29<sub>%</sub></b><span>ให้คะแนน 7 จาก 24 ใบที่ปิด</span></button>
+        <button type="button" class="nxsat-tile" aria-pressed="false"><small>คะแนนเฉลี่ย</small><b>5.00<sub>/ 5</sub></b><span>จาก 7 คะแนน · ยังน้อยเกินสรุป</span></button>
+        <button type="button" class="nxsat-tile" aria-pressed="false"><small>คะแนนต่ำ (1–3 ดาว)</small><b>0<sub>ใบ</sub></b><span>ต้องติดตามทุกใบ</span></button>
+        <button type="button" class="nxsat-tile warn" aria-pressed="false"><small>ปิดแล้วยังไม่ได้คะแนน</small><b>17<sub>ใบ</sub></b><span>กดดูรายการ</span></button>
+      </div>
+
+      <div class="nxsat-hint">
+        <div><b>คนให้คะแนนน้อย ไม่ใช่คะแนนต่ำ</b><p>HIS ได้คะแนน 1 จาก 7 ใบ · IT 3 จาก 11 ใบ — ทุกใบที่ปิดในหน้าคำร้องมีปุ่ม "QR ให้คะแนน" อยู่แล้ว ถ้ายื่นให้ผู้แจ้งตอนปิดงานทุกครั้ง อัตรานี้ควรขึ้น</p></div>
+        <button type="button" class="nxr-btn">ดู 17 ใบที่ยังไม่ได้คะแนน</button>
+      </div>
+
+      <div class="nxsat-2">
+        <section class="nxsat-card" aria-labelledby="sat-s">
+          <h4 id="sat-s">แยกตามช่องรับงาน <small>ตั้งแต่ 1 ต.ค. 2569</small></h4>
+          <div class="nxsat-scroll">
+          <table class="nxsat-tbl">
+            <thead><tr><th>ช่อง</th><th class="n">ปิด</th><th class="n">ให้คะแนน</th><th style="min-width:110px">อัตราตอบกลับ</th><th class="n">เฉลี่ย</th></tr></thead>
+            <tbody>
+              <tr><td>IT ทั่วไป</td><td class="n">11</td><td class="n">3</td><td><span class="nxsat-rate"><i style="--p:27%"></i><em>27%</em></span></td><td class="n">5.00</td></tr>
+              <tr><td>HIS</td><td class="n">7</td><td class="n">1</td><td><span class="nxsat-rate"><i style="--p:14%"></i><em>14%</em></span></td><td class="n">5.00</td></tr>
+              <tr><td>CRM</td><td class="n">6</td><td class="n">3</td><td><span class="nxsat-rate"><i style="--p:50%"></i><em>50%</em></span></td><td class="n">5.00</td></tr>
+              <tr><td>รปภ / แม่บ้าน / ยานพาหนะ</td><td class="n">0</td><td class="n dim">–</td><td class="dim">ยังไม่มีใบปิด</td><td class="n dim">–</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="nxsat-card" aria-labelledby="sat-m">
+          <h4 id="sat-m">รายเดือน <small>ใบที่ปิด เทียบใบที่ได้คะแนน</small></h4>
+          <div class="nxsat-months" role="img" aria-label="ก.ย. ปิด 12 ใบ ได้คะแนน 0 · ต.ค. ปิด 17 ได้คะแนน 3 · พ.ย. (ถึงวันที่ 6) ปิด 7 ได้คะแนน 4">
+            <div class="nxsat-mo"><span class="cols"><i class="c" style="--h:12" aria-hidden="true"></i><i class="r" style="--h:0" aria-hidden="true"></i></span><b>0 / 12</b><span>ก.ย.</span></div>
+            <div class="nxsat-mo"><span class="cols"><i class="c" style="--h:17" aria-hidden="true"></i><i class="r" style="--h:3" aria-hidden="true"></i></span><b>3 / 17</b><span>ต.ค.</span></div>
+            <div class="nxsat-mo"><span class="cols"><i class="c" style="--h:7" aria-hidden="true"></i><i class="r" style="--h:4" aria-hidden="true"></i></span><b>4 / 7</b><span>พ.ย. (ถึง 6)</span></div>
+          </div>
+          <p class="nxsat-legend"><span style="--c: rgb(var(--nx-w) / 0.18)">ใบที่ปิด</span><span style="--c: var(--nx-info)">ได้คะแนน</span></p>
+        </section>
+      </div>
+
+      <div class="nxsat-2">
+        <section class="nxsat-card" aria-labelledby="sat-c">
+          <h4 id="sat-c">ความเห็นจากผู้แจ้ง <small>3 ข้อความ</small></h4>
+          <ul class="nxsat-cm">
+            <li><q>IT SEMed พ่อทุกสถาบัน</q><small>★★★★★ · CRM · 3 พ.ย. 2569 · 2 ใบ (ข้อความเดียวกัน)</small></li>
+            <li><q>ช่วยแก้ไขปัญหาได้รวดเร็วมากค่ะ ขอบคุณนะคะ</q><small>★★★★★ · IT ทั่วไป · 27 ต.ค. 2569</small></li>
+          </ul>
+        </section>
+        <section class="nxsat-card" aria-labelledby="sat-d">
+          <h4 id="sat-d">การกระจายคะแนน</h4>
+          <div class="nxsat-dist">
+            <div><span>5 ดาว</span><i style="--p:100%"></i><em>7</em></div>
+            <div><span>4 ดาว</span><i style="--p:0%"></i><em>0</em></div>
+            <div><span>3 ดาว</span><i style="--p:0%"></i><em>0</em></div>
+            <div><span>2 ดาว</span><i style="--p:0%"></i><em>0</em></div>
+            <div><span>1 ดาว</span><i style="--p:0%"></i><em>0</em></div>
+          </div>
+          <h4 style="margin-top:8px">คะแนนต่ำที่ต้องติดตาม</h4>
+          <p class="nxsat-empty">ยังไม่มี — ใบที่ได้ 1–3 ดาวจะขึ้นที่นี่พร้อมปุ่ม "บันทึกการติดตาม" และเข้าศูนย์แจ้งเตือน</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const R = document.documentElement;
+document.getElementById("theme").onclick = () => R.classList.toggle("dark");
+const dt = R.getAttribute("data-theme"); if (dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) R.classList.add("dark");
+document.querySelectorAll(".nxon-it.pick input[type=checkbox]").forEach((c) => c.addEventListener("change", () => {
+  const s = c.closest("label").querySelector("select"); s.disabled = !c.checked;
+  const n = document.querySelectorAll(".nxon-it.pick input:checked").length;
+  document.querySelector(".nxon-sum").innerHTML = `สร้างทะเบียน <b>จรินทร์ธร</b> · ผูกใบ FM-IT-01-0-0012 · จอง <b>${n} ชิ้น</b>`;
+}));
+document.querySelectorAll(".nxsat-tile").forEach((b) => b.onclick = () => document.querySelectorAll(".nxsat-tile").forEach((x) => x.setAttribute("aria-pressed", String(x === b))));
+document.querySelectorAll(".nxsat-top .nx-seg button").forEach((b) => b.onclick = () => b.parentNode.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))));
+</script>

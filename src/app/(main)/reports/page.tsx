@@ -3,7 +3,7 @@ import { ReportPage } from "@/components/reports/nx-report-page";
 import {
   BarChart3, Building2, Coins, FileBarChart, ClipboardCheck, PackagePlus, ShieldCheck,
   Timer, TrendingDown, Store, HeartPulse, Radar, Boxes, CalendarRange, KeyRound, Target,
-  GanttChartSquare, Wallet, Lightbulb,
+  GanttChartSquare, Wallet, Lightbulb, Smile,
 } from "lucide-react";
 import { REPORT_SECTIONS } from "@/lib/report-hub";
 
@@ -12,7 +12,7 @@ import { REPORT_SECTIONS } from "@/lib/report-hub";
 const ICONS = {
   BarChart3, Building2, Coins, FileBarChart, ClipboardCheck, PackagePlus, ShieldCheck,
   Timer, TrendingDown, Store, HeartPulse, Radar, Boxes, CalendarRange, KeyRound, Target,
-  GanttChartSquare, Wallet, Lightbulb,
+  GanttChartSquare, Wallet, Lightbulb, Smile,
 } as const;
 
 /**

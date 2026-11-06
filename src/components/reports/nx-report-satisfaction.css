@@ -1,0 +1,77 @@
+/* /reports/satisfaction — ความพึงพอใจผู้แจ้ง · ตัวย่อ nxsat- · แบบที่ผู้ใช้เลือก: docs/mockups/it-gaps-5-7.html ส่วนที่ 7
+   รากคือ DataPage (.nxrt.nxsat) ซึ่งเป็น container ของหน้า — จุดตัดคิดจากความกว้างของกรอบเนื้อหา */
+.nxsat { container-type: inline-size; container-name: nxsat; }
+.nasx .nxsat .nx-seg a { display: inline-flex; align-items: center; padding: 0 16px; min-height: 44px; border-radius: 999px; font-size: 13.5px; color: var(--nx-soft); text-decoration: none; transition: background .2s, color .2s; }
+.nasx .nxsat .nx-seg a[aria-current="true"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nasx .nxsat .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+
+.nxsat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@container nxsat (max-width: 900px) { .nxsat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nxsat-tile { display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); color: inherit; text-decoration: none; min-width: 0; min-height: 44px; }
+a.nxsat-tile:hover { border-color: var(--nx-line-hi); }
+.nxsat-tile[aria-current="true"] { border-color: var(--nx-text); }
+.nxsat-tile small { font-size: 13px; color: var(--nx-muted); }
+.nxsat-tile b { font-family: var(--nx-mono); font-weight: 300; font-size: 32px; line-height: 1.1; overflow-wrap: anywhere; }
+.nxsat-tile b sub { font-size: 15px; vertical-align: baseline; color: var(--nx-muted); margin-left: 4px; }
+.nxsat-tile span { font-size: 13px; color: var(--nx-soft); line-height: 1.5; }
+.nxsat-tile.warn b { color: var(--nx-warn); }
+
+.nxsat-hint { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 16px 18px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nx-info) 40%, transparent); background: color-mix(in srgb, var(--nx-info) 6%, transparent); }
+@container nxsat (max-width: 560px) { .nxsat-hint { grid-template-columns: minmax(0, 1fr); } }
+.nxsat-hint b { font-weight: 500; font-size: 14.5px; }
+.nxsat-hint p { margin: 2px 0 0; font-size: 13.5px; color: var(--nx-soft); line-height: 1.55; }
+
+.nxsat-2 { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@container nxsat (max-width: 860px) { .nxsat-2 { grid-template-columns: minmax(0, 1fr); } }
+.nxsat-card { display: grid; gap: 12px; align-content: start; padding: 22px; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); min-width: 0; }
+@container nxsat (max-width: 560px) { .nxsat-card { padding: 16px; } }
+.nxsat-card > h2 { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxsat-card > h2 small { font-weight: 400; font-size: 13px; }
+.nxsat-empty { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; }
+
+.nxsat-scroll { overflow-x: auto; }
+.nxsat-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxsat-tbl th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 6px 8px 8px 0; white-space: nowrap; }
+.nxsat-tbl td { padding: 10px 8px 10px 0; border-top: 1px solid var(--nx-line); vertical-align: middle; }
+.nxsat-tbl .n { text-align: right; font-family: var(--nx-mono); font-size: 13.5px; white-space: nowrap; }
+.nxsat-rate { display: grid; grid-template-columns: minmax(48px, 1fr) 44px; gap: 8px; align-items: center; min-width: 110px; }
+.nxsat-rate i { height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; display: block; }
+.nxsat-rate i::after { content: ""; display: block; height: 100%; width: var(--p); background: var(--nx-info); border-radius: inherit; }
+.nxsat-rate em { font-style: normal; font-family: var(--nx-mono); font-size: 13.5px; text-align: right; }
+
+.nxsat-months { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; align-items: end; }
+.nxsat-mo { display: grid; gap: 6px; justify-items: center; font-size: 13px; color: var(--nx-soft); text-align: center; }
+.nxsat-mo .cols { display: flex; align-items: flex-end; gap: 4px; height: 130px; }
+.nxsat-mo .cols i { width: 18px; border-radius: 6px 6px 2px 2px; min-height: 2px; display: block; }
+.nxsat-mo .cols i.c { background: rgb(var(--nx-w) / 0.18); }
+.nxsat-mo .cols i.r { background: var(--nx-info); }
+.nxsat-mo b { font-weight: 500; color: var(--nx-text); font-family: var(--nx-mono); font-size: 13px; }
+.nxsat-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-soft); margin: 0; }
+.nxsat-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.nxsat-legend .c::before { background: rgb(var(--nx-w) / 0.18); }
+.nxsat-legend .r::before { background: var(--nx-info); }
+
+.nxsat-dist { display: grid; gap: 6px; }
+.nxsat-dist div { display: grid; grid-template-columns: 54px minmax(0, 1fr) 30px; gap: 10px; align-items: center; font-size: 13.5px; }
+.nxsat-dist i { height: 8px; border-radius: 99px; background: rgb(var(--nx-w) / 0.08); display: block; overflow: hidden; }
+.nxsat-dist i::after { content: ""; display: block; height: 100%; width: var(--p); background: var(--nx-ok); }
+.nxsat-dist em { font-style: normal; font-family: var(--nx-mono); text-align: right; }
+
+.nxsat-cm { display: grid; margin: 0; padding: 0; list-style: none; }
+.nxsat-cm li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxsat-cm li:first-child { border-top: 0; padding-top: 0; }
+.nxsat-cm q { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.nxsat-cm small { font-size: 13px; color: var(--nx-muted); }
+.nxsat-cm small a { color: inherit; }
+
+.nxsat-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.nxsat-list li { border-top: 1px solid var(--nx-line); }
+.nxsat-list li:first-child { border-top: 0; }
+.nxsat-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; min-height: 56px; padding: 8px 0; color: inherit; text-decoration: none; }
+.nxsat-list a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.nxsat-list .t { display: grid; gap: 2px; min-width: 0; }
+.nxsat-list .t b { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsat-list .t small { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxsat-list .st { font-size: 14px; color: var(--nx-warn); white-space: nowrap; }
+.nxsat-list .st.none { font-size: 13px; color: var(--nx-muted); }
+.nxsat-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 6px; font-size: 13.5px; color: var(--nx-soft); }
