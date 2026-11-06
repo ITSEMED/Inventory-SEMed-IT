@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, ChevronRight, Copy, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import { NumStepper, OwnTag, ResetButton, SaveBar, Switch, clampInt } from "@/components/settings/nx-config-parts";
@@ -535,7 +536,7 @@ function HolidaysTab({ holidays, workdays, thisYear, todayIso }: { holidays: Hol
             if (edit?.id === h.id) {
               return (
                 <div key={h.id} className="nxsdc-hol ed">
-                  <input className="nxdm-in" type="date" value={edit.date} aria-label={`วันที่ของ ${h.name}`} onChange={(e) => setEdit({ ...edit, date: e.target.value, error: "" })} />
+                  <DatePicker className="nxdm-in" clearable={false} value={edit.date} aria-label={`วันที่ของ ${h.name}`} onChange={(v) => setEdit({ ...edit, date: v, error: "" })} />
                   <input className="nxdm-in" value={edit.name} maxLength={120} aria-label={`ชื่อวันหยุดของวันที่ ${thDate(h.date)}`} onChange={(e) => setEdit({ ...edit, name: e.target.value, error: "" })}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveEdit(); } }} />
                   <div className="nxdm-acts">
@@ -559,7 +560,7 @@ function HolidaysTab({ holidays, workdays, thisYear, todayIso }: { holidays: Hol
             );
           })}
           <div className="nxsdc-add" style={{ borderTop: "1px solid var(--nx-line)" }}>
-            <label className="nxdm-fld">วันที่<input className="nxdm-in" type="date" value={newDate} onChange={(e) => { setNewDate(e.target.value); setAddError(""); }} /></label>
+            <div className="nxdm-fld"><span aria-hidden="true">วันที่</span><DatePicker className="nxdm-in" aria-label="วันที่ของวันหยุดใหม่" title="วันที่" value={newDate} onChange={(v) => { setNewDate(v); setAddError(""); }} /></div>
             <label className="nxdm-fld">
               ชื่อวันหยุด
               <input className="nxdm-in" value={newName} maxLength={120} placeholder="เช่น วันสงกรานต์ (ชดเชย)" onChange={(e) => { setNewName(e.target.value); setAddError(""); }}

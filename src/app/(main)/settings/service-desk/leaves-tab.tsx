@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Tag } from "@/components/settings/nx-data-parts";
+import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   type BusinessHoursDto, type LeavePart, DESIGN_LEAVE_KEY,
   businessMinutesBetween, expandServiceLeaves, makeBusinessHours, minutesPerDay, nextBusinessStart, withStreamLeave,
@@ -206,30 +208,32 @@ export function LeavesTab({ leaves, streams, openByStream, lockedMonths, busines
 
           <div className="nxsdc-lvadd">
             {form.id && <p className="nxsdc-lvfx" style={{ margin: 0 }}>กำลังแก้รายการ <b>{leaveRangeText(leaves.find((l) => l.id === form.id)?.startDate ?? form.startDate, leaves.find((l) => l.id === form.id)?.endDate ?? form.endDate)}</b></p>}
-            <label className="nxdm-fld">ช่องรับงาน
-              <select className="nxdm-in" value={form.channel} onChange={(e) => set({ channel: e.target.value })}>
+            {/* Select/DatePicker กลาง ไม่ใช่ <select>/<input type="date"> ดิบ — ป๊อปอัปของเบราว์เซอร์ไม่เข้าธีม nx
+                ส่วนของกลางถูกแต่งไว้แล้วใน nx-theme.css (body:has(.nasx) …) · คลาส nxdm-in ทำปุ่มให้เหมือนช่องอื่นในฟอร์ม */}
+            <div className="nxdm-fld"><span aria-hidden="true">ช่องรับงาน</span>
+              <Select className="nxdm-in" aria-label="ช่องรับงาน" value={form.channel} onChange={(e) => set({ channel: e.target.value })}>
                 {choices.map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
                 <option value={DESIGN_LEAVE_KEY}>{DESIGN_LEAVE_NAME} (วันส่งที่ยืนยัน · KPI G1)</option>
-              </select>
-            </label>
-            <label className="nxdm-fld">ตั้งแต่วันที่
-              <input className="nxdm-in" type="date" value={form.startDate} onChange={(e) => set({ startDate: e.target.value, endDate: !form.endDate || form.endDate < e.target.value ? e.target.value : form.endDate })} />
-            </label>
-            <label className="nxdm-fld">ถึงวันที่
-              <input className="nxdm-in" type="date" value={form.endDate} min={form.startDate || undefined} onChange={(e) => set({ endDate: e.target.value })} />
-            </label>
-            <label className="nxdm-fld">ช่วงเวลา
-              <select className="nxdm-in" value={single ? form.part : "full"} disabled={!single} onChange={(e) => set({ part: e.target.value as LeavePart })}>
+              </Select>
+            </div>
+            <div className="nxdm-fld"><span aria-hidden="true">ตั้งแต่วันที่</span>
+              <DatePicker className="nxdm-in" aria-label="ตั้งแต่วันที่" title="ตั้งแต่วันที่" clearable={false} value={form.startDate} onChange={(v) => set({ startDate: v, endDate: !form.endDate || form.endDate < v ? v : form.endDate })} />
+            </div>
+            <div className="nxdm-fld"><span aria-hidden="true">ถึงวันที่</span>
+              <DatePicker className="nxdm-in" aria-label="ถึงวันที่" title="ถึงวันที่" clearable={false} value={form.endDate} min={form.startDate || undefined} onChange={(v) => set({ endDate: v })} />
+            </div>
+            <div className="nxdm-fld"><span aria-hidden="true">ช่วงเวลา</span>
+              <Select className="nxdm-in" aria-label="ช่วงเวลา" value={single ? form.part : "full"} disabled={!single} onChange={(e) => set({ part: e.target.value as LeavePart })}>
                 <option value="full">ทั้งวัน</option>
                 <option value="am">ครึ่งเช้า</option>
                 <option value="pm">ครึ่งบ่าย</option>
-              </select>
-            </label>
-            <label className="nxdm-fld">เหตุผล
-              <select className="nxdm-in" value={form.reason} onChange={(e) => set({ reason: e.target.value as LeaveReason })}>
+              </Select>
+            </div>
+            <div className="nxdm-fld"><span aria-hidden="true">เหตุผล</span>
+              <Select className="nxdm-in" aria-label="เหตุผล" value={form.reason} onChange={(e) => set({ reason: e.target.value as LeaveReason })}>
                 {LEAVE_REASONS.map((r) => <option key={r} value={r}>{LEAVE_REASON_LABELS[r]}</option>)}
-              </select>
-            </label>
+              </Select>
+            </div>
             <label className="nxdm-fld wide">หมายเหตุ (ไม่บังคับ)
               <input className="nxdm-in" value={form.note} maxLength={200} placeholder="เช่น งานด่วนโทร 08x-xxx-xxxx" onChange={(e) => set({ note: e.target.value })} />
             </label>
