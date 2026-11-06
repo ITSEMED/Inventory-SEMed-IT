@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Plus, ExternalLink, RefreshCw } from "lucide-react";
+import { Plus, ExternalLink, RefreshCw, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -20,7 +20,7 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import {
-  PROC_STATUS_TH, PROC_CLOSED, PROC_DROPPABLE, procColumnOf, validateItems, procFilterCounts, matchesProcFilter, outstandingSummary,
+  PROC_STATUS_TH, PROC_CLOSED, PROC_DROPPABLE, procColumnOf, validateItems, procFilterCounts, matchesProcFilter, procFilterTab, outstandingSummary,
   type ProcColumnKey, type ProcViewFilter,
 } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
@@ -81,7 +81,9 @@ export function ProcurementInbox({
   const [search, setSearch] = useState("");
   // ตัวกรองเดียวใช้ร่วมกันทั้งการ์ดสรุป แท็บในโหมดรายการ และบอร์ด — สลับโหมดแล้วตัวกรองไม่หาย
   // และตัวเลขทุกที่มาจาก procFilterCounts ชุดเดียว (เดิมหัวหน้านับตามสถานะใบ แท็บนับตามคอลัมน์ ไม่ตรงกัน)
-  const [filter, setFilter] = useState<ProcViewFilter>("all");
+  // เปิดหน้ามาอยู่แท็บ "ต้องทำ" — ใบที่ปิดแล้วไม่ปนกับงานค้าง (แบบ B ที่ผู้ใช้เลือก 2569-11-06)
+  const [filter, setFilter] = useState<ProcViewFilter>("open");
+  const tab = procFilterTab(filter);
   const q = search.toLowerCase().trim();
   const searchedRows = useMemo(() => optimisticRows.filter((r) =>
     !q || [r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))
@@ -99,8 +101,12 @@ export function ProcurementInbox({
     const o = outstandingSummary(r.items);
     return { qty: acc.qty + o.qty, ready: acc.ready + o.ready };
   }, { qty: 0, ready: 0 }), [searchedRows]);
+  // บอร์ดแยกคอลัมน์ตามสถานะเองอยู่แล้ว — แท็บ ต้องทำ/ปิดแล้ว ไม่ตัดคอลัมน์ทิ้ง กรองเฉพาะขั้น/ทางลัดที่เลือก
+  const boardRows = useMemo(
+    () => (filter === "open" || filter === "closed" ? searchedRows.filter((r) => prio === "all" || r.priority === prio) : rows),
+    [filter, searchedRows, prio, rows],
+  );
   const onHandById = useMemo(() => new Map(stockPick.map((s) => [s.id, s.onHand ?? 0])), [stockPick]);
-  const openCount = searchedRows.filter((r) => !PROC_CLOSED.includes(r.status)).length;
   function refresh() {
     setRefreshing(true);
     router.refresh();
@@ -226,13 +232,27 @@ export function ProcurementInbox({
     });
   };
 
-  const cell = (key: ProcViewFilter, label: string, color: string, value: number, sub: string, hot = false) => (
-    <button type="button" aria-pressed={filter === key} className={hot ? "hot" : undefined} style={{ "--c": color } as CSSProperties}
-      onClick={() => setFilter(filter === key ? "all" : key)}
-      aria-label={`${label} ${value} ใบ — ${filter === key ? "กดเพื่อล้างตัวกรอง" : "กดเพื่อกรอง"}`}>
+  // กดขั้นที่เลือกอยู่ซ้ำ = กลับไปทั้งแท็บ (ไม่หลุดไปแท็บอื่น)
+  const tabBase: ProcViewFilter = tab === "closed" ? "closed" : tab === "all" ? "all" : "open";
+  const step = (key: ProcViewFilter, label: string, color: string, value: number, sub: string, hot = false) => (
+    <button type="button" aria-pressed={filter === key} className={cn("st", hot && "hot")} style={{ "--c": color } as CSSProperties}
+      onClick={() => setFilter(filter === key ? tabBase : key)}
+      aria-label={`${label} ${value} ใบ — ${filter === key ? "กดเพื่อดูทั้งแท็บ" : "กดเพื่อกรอง"}`}>
       <span className="l">{label}</span><span className="v">{value.toLocaleString()}<small>ใบ</small></span><span className="s">{sub}</span>
     </button>
   );
+  const tabBtn = (key: "open" | "closed" | "all", label: string, value: number, sub?: string) => (
+    <button type="button" className="t" aria-pressed={tab === key} onClick={() => setFilter(key)}>
+      <span>{label}</span><b>{value.toLocaleString()}</b>{sub && <small>{sub}</small>}
+    </button>
+  );
+  const arrow = <span className="ar" aria-hidden="true"><ChevronRight /></span>;
+  const FILTER_TH: Partial<Record<ProcViewFilter, string>> = {
+    requested: "รอพิจารณา", verified: "ตรวจของชำรุด", awaiting: "รอของเข้า", pending: "ต้องจ่ายของ",
+    overdue: "เลยวันที่ต้องการ", issued: "จ่ายแล้ว", rejected: "ไม่อนุมัติ / ยกเลิก",
+  };
+  const extra = [FILTER_TH[filter], prio !== "all" && PRIORITY_TH[prio], q && `ค้นหา “${search.trim()}”`].filter(Boolean) as string[];
+  const clearExtra = () => { setFilter(tabBase); setPrio("all"); setSearch(""); };
 
   return (
     <div className="nxsk nxpq">
@@ -248,22 +268,57 @@ export function ProcurementInbox({
           </div>
         </header>
 
-        {/* แถบคิว — ตัวเลขทุกช่องมาจาก procFilterCounts ชุดเดียวกับบอร์ด กดช่องที่เลือกอยู่ซ้ำ = ล้างตัวกรอง */}
-        <div className="nx-card nxpq-strip nx-still" role="group" aria-label="กรองคำขอตามคิว">
-          {cell("all", "ทั้งหมด", "var(--nx-soft)", counts.all, `ยังไม่ปิด ${openCount} ใบ`)}
-          {cell("requested", "รอพิจารณา", "var(--nx-info)", counts.requested, "ยังไม่ได้ตัดสิน จ่าย / ไม่อนุมัติ")}
-          {cell("verified", "ตรวจของชำรุด", "var(--nx-warn)", counts.verified, "กำลังตรวจของเก่าก่อนจ่าย")}
-          {cell("awaiting", "รอของเข้า", "var(--nxr-violet, #b9a2ff)", counts.awaiting, "ของหมด รอรับเข้าคลัง")}
-          {cell("pending", "ค้างจ่าย", "var(--nx-ok)", counts.pending, `${pendingQty.qty.toLocaleString()} ชิ้น · พร้อมจ่าย ${pendingQty.ready.toLocaleString()}`)}
-          {cell("overdue", "เลยวันที่ต้องการ", "var(--nx-crit)", counts.overdue, counts.overdue > 0 ? "ยังไม่ปิด ต้องรีบตาม" : "ไม่มีใบที่เลยกำหนด", counts.overdue > 0)}
+        {/* แบบ B "แท็บงาน + เส้นทางขั้นตอน" (docs/mockups/procurement-queue-nx-b.src.html) — ตัวเลขทุกช่องมาจาก procFilterCounts ชุดเดียวกับบอร์ด */}
+        <div className="nxpq-tabs" role="group" aria-label="กลุ่มคำขอ">
+          {tabBtn("open", "ต้องทำ", counts.open)}
+          {tabBtn("closed", "ปิดแล้ว", counts.closed, allClosed ? "ทั้งหมด" : "30 วันล่าสุด")}
+          {tabBtn("all", "ทั้งหมด", counts.all)}
+        </div>
+        <div className="nx-card nxpq-lane nx-still">
+          {tab === "open" && (<>
+            <div className="flow" role="group" aria-label="ขั้นตอนของใบที่ยังไม่ปิด">
+              <p className="cap">ขั้นตอน — กดเพื่อดูเฉพาะขั้น</p>
+              <div className="row">
+                {step("requested", "1 · รอพิจารณา", "var(--nx-info)", counts.requested, "ยังไม่ได้ตัดสิน")}{arrow}
+                {step("verified", "2 · ตรวจของชำรุด", "var(--nx-warn)", counts.verified, "ตรวจของเก่าก่อนจ่าย")}{arrow}
+                {step("awaiting", "3 · รอของเข้า", "var(--nxr-violet, #b9a2ff)", counts.awaiting, "ของหมด รอรับเข้าคลัง")}
+              </div>
+            </div>
+            <div className="att" role="group" aria-label="ต้องรีบดู">
+              <p className="cap">ต้องรีบดู</p>
+              <div className="row">
+                {step("pending", "ต้องจ่ายของ", "var(--nx-ok)", counts.pending, `${pendingQty.qty.toLocaleString()} ชิ้น · พร้อมจ่าย ${pendingQty.ready.toLocaleString()}`)}
+                {step("overdue", "เลยวันที่ต้องการ", "var(--nx-crit)", counts.overdue, counts.overdue > 0 ? "ยังไม่ปิด ต้องรีบตาม" : "ไม่มีใบที่เลยกำหนด", counts.overdue > 0)}
+              </div>
+            </div>
+          </>)}
+          {tab === "closed" && (<>
+            <div className="flow" role="group" aria-label="ผลของใบที่ปิดแล้ว">
+              <p className="cap">ผลลัพธ์</p>
+              <div className="row">
+                {step("issued", "จ่ายแล้ว", "var(--nx-ok)", counts.issued, "ส่งมอบครบ")}
+                {step("rejected", "ไม่อนุมัติ / ยกเลิก", "var(--nx-muted)", counts.rejected, "ไม่มีการจ่าย")}
+              </div>
+            </div>
+            <div className="att">
+              <p className="cap">หมายเหตุ</p>
+              <p className="tx">{allClosed
+                ? <>แสดงใบที่ปิดแล้วทั้งหมด · <Link href="/procurement">แสดงเฉพาะ 30 วันล่าสุด</Link></>
+                : <>แสดงใบที่ปิดใน 30 วันล่าสุด · <Link href="/procurement?closed=all">ดูทั้งหมด</Link></>}</p>
+            </div>
+          </>)}
+          {tab === "all" && (
+            <div className="flow">
+              <p className="cap">ภาพรวม</p>
+              <p className="tx">ยังไม่ปิด <b>{counts.open.toLocaleString()}</b> ใบ · ปิดแล้ว <b>{counts.closed.toLocaleString()}</b> ใบ — ใบที่ปิดแล้วเรียงไว้ท้ายตาราง</p>
+            </div>
+          )}
         </div>
 
         <div className="nxpq-tools">
           <div className="grow">
             <input type="search" className="nxsk-in" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่ ผู้ขอ แผนก อุปกรณ์" aria-label="ค้นหาคำขอ" />
           </div>
-          <button type="button" className="nxpq-chip" aria-pressed={filter === "issued"} onClick={() => setFilter(filter === "issued" ? "all" : "issued")}>จ่ายแล้ว <b>{counts.issued}</b></button>
-          <button type="button" className="nxpq-chip" aria-pressed={filter === "rejected"} onClick={() => setFilter(filter === "rejected" ? "all" : "rejected")}>ไม่อนุมัติ / ยกเลิก <b>{counts.rejected}</b></button>
           <div className="nx-seg" role="group" aria-label="ความเร่งด่วน">
             {(["all", "high", "medium", "low"] as const).map((p) => (
               <button key={p} type="button" aria-pressed={prio === p} onClick={() => setPrio(p)}>{p === "all" ? "ทุกความเร่ง" : PRIORITY_TH[p]}</button>
@@ -284,11 +339,24 @@ export function ProcurementInbox({
           </div>
         </div>
 
+        {/* บอกว่ากรองอะไรเพิ่มจากแท็บอยู่ — กันเห็นรายการว่างแล้วไม่รู้ว่าเพราะอะไร */}
+        {extra.length > 0 && (
+          <div className="nxpq-bar" role="status" aria-atomic="true">
+            <p className="nxpq-now"><span>กรองเพิ่ม</span> {extra.map((t, i) => <span key={t}>{i > 0 && " + "}<b>{t}</b></span>)} · <b>{(view === "board" ? boardRows : rows).length.toLocaleString()}</b> ใบ</p>
+            <button type="button" className="nxpq-chip clear" onClick={clearExtra}>ล้างตัวกรอง</button>
+          </div>
+        )}
+
         {view === "board" ? (
-          <ProcurementNxBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} />
+          <ProcurementNxBoard rows={boardRows} busyIds={busyIds} onDropCard={onDropCard} />
         ) : (
           <ProcurementNxList rows={rows} allRows={searchedRows} sort={sort} onHandById={onHandById} unreadIds={unread}
-            hasFilter={filter !== "all" || prio !== "all" || q !== ""} onOpen={(row) => open({ type: "ticket", id: row.id })} />
+            hasFilter={filter !== "all" || prio !== "all" || q !== ""}
+            emptyText={extra.length > 0 ? { title: "ไม่มีคำขอที่ตรงตัวกรอง", hint: "กด “ล้างตัวกรอง” เพื่อดูทั้งแท็บ" }
+              : tab === "open" ? { title: "ไม่มีงานค้าง", hint: "คำขอทุกใบปิดแล้ว — ดูได้ที่แท็บ “ปิดแล้ว”" }
+              : tab === "closed" ? { title: "ยังไม่มีใบที่ปิด", hint: allClosed ? "ยังไม่เคยมีใบที่ปิดแล้ว" : "ใน 30 วันล่าสุด — กด “ดูทั้งหมด” ในกล่องหมายเหตุเพื่อดูใบเก่า" }
+              : undefined}
+            onOpen={(row) => open({ type: "ticket", id: row.id })} />
         )}
 
         {/* ใบที่ปิดเกิน 30 วันไม่โหลดมาโดยปริยาย (หน้าเบา) — ลิงก์นี้คือทางเดียวที่หาใบเก่าเจอจากหน้านี้ */}

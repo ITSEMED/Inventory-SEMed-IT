@@ -4,7 +4,7 @@ import {
   itemStatusAfterIssue,
   rollupRequestStatus, procColumnOf, procFilterCounts, suggestIssueMode, nextLineNo, validateItems, issuedProgress,
   issuedQtyProgress, isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary, outstandingAcrossRequests,
-  lineIssueState, issuableNowQty, prepList, procItemActionBlockReason,
+  lineIssueState, issuableNowQty, prepList, procItemActionBlockReason, procFilterTab, matchesProcFilter,
 } from "./procurement";
 
 const it = (status: "pending" | "awaiting_stock" | "issued" | "cancelled" | "rejected") => ({ status });
@@ -207,6 +207,25 @@ test("procFilterCounts: นับจากกติกาเดียวกั�
   assert.equal(c.verified, 0);
   assert.equal(c.overdue, 1);
   assert.equal(c.pending, 2);
+  assert.equal(c.open, 2);
+  assert.equal(c.closed, 1);
+});
+
+test("procFilterTab + แท็บ ต้องทำ/ปิดแล้ว: ใบที่ปิดแล้วไม่โผล่ในแท็บต้องทำ", () => {
+  assert.equal(procFilterTab("open"), "open");
+  assert.equal(procFilterTab("requested"), "open");
+  assert.equal(procFilterTab("pending"), "open");
+  assert.equal(procFilterTab("overdue"), "open");
+  assert.equal(procFilterTab("closed"), "closed");
+  assert.equal(procFilterTab("issued"), "closed");
+  assert.equal(procFilterTab("rejected"), "closed");
+  assert.equal(procFilterTab("all"), "all");
+  const done = { status: "cancelled" as const, items: [ci("cancelled")] };
+  const live = { status: "requested" as const, items: [ci("pending")] };
+  assert.equal(matchesProcFilter(done, "open"), false);
+  assert.equal(matchesProcFilter(done, "closed"), true);
+  assert.equal(matchesProcFilter(live, "open"), true);
+  assert.equal(matchesProcFilter(live, "closed"), false);
 });
 
 const line = (status: "pending" | "awaiting_stock" | "issued" | "cancelled" | "rejected", quantity: number, issuedQty: number, stockItemId: number | null = null, itemDescription = "x") =>

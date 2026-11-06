@@ -311,7 +311,14 @@ export function outstandingAcrossRequests(
 // ─── ตัวกรองมุมมอง (การ์ดสรุป · แท็บรายการ · บอร์ด ใช้ชุดเดียวกัน) ───────────────
 // ห้ามนับซ้ำเองที่อื่น — เดิมตัวนับหัวหน้า/แท็บ/แถบค้างจ่ายคิดคนละสูตร ตัวเลขเลยไม่ตรงกันข้ามโหมด
 
-export type ProcViewFilter = "all" | "pending" | "overdue" | ProcColumnKey;
+/** "open"/"closed" = แท็บ ต้องทำ / ปิดแล้ว ของหน้ารายการ (ใบยังไม่ปิด / ปิดแล้วตาม PROC_CLOSED) */
+export type ProcViewFilter = "all" | "open" | "closed" | "pending" | "overdue" | ProcColumnKey;
+
+/** แท็บที่ตัวกรองนี้อยู่ — ขั้นของงานค้าง + ทางลัดอยู่ใต้ "ต้องทำ", ผลลัพธ์อยู่ใต้ "ปิดแล้ว" */
+export function procFilterTab(f: ProcViewFilter): "open" | "closed" | "all" {
+  if (f === "all") return "all";
+  return f === "closed" || f === "issued" || f === "rejected" ? "closed" : "open";
+}
 
 type FilterRow = {
   status: ProcurementStatus;
@@ -328,16 +335,19 @@ export function isPastNeeded(r: { status: ProcurementStatus; neededByDate?: stri
 
 export function matchesProcFilter(r: FilterRow, f: ProcViewFilter, now: Date = new Date()): boolean {
   if (f === "all") return true;
+  if (f === "open") return !PROC_CLOSED.includes(r.status);
+  if (f === "closed") return PROC_CLOSED.includes(r.status);
   if (f === "pending") return !PROC_CLOSED.includes(r.status) && outstandingSummary(r.items).qty > 0;
   if (f === "overdue") return isPastNeeded(r, now);
   return procColumnOf(r.status, r.items) === f;
 }
 
 export function procFilterCounts(rows: FilterRow[], now: Date = new Date()): Record<ProcViewFilter, number> {
-  const c = { all: rows.length, pending: 0, overdue: 0 } as Record<ProcViewFilter, number>;
+  const c = { all: rows.length, open: 0, closed: 0, pending: 0, overdue: 0 } as Record<ProcViewFilter, number>;
   for (const col of PROC_COLUMNS) c[col.key] = 0;
   for (const r of rows) {
     c[procColumnOf(r.status, r.items)]++;
+    c[PROC_CLOSED.includes(r.status) ? "closed" : "open"]++;
     if (matchesProcFilter(r, "pending", now)) c.pending++;
     if (isPastNeeded(r, now)) c.overdue++;
   }

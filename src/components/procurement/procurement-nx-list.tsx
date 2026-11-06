@@ -32,7 +32,7 @@ const PRIORITY_ORDER: Record<RequestPriority, number> = { high: 0, medium: 1, lo
 const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE }) : "");
 const dueSoon = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 3 * 86400000;
 
-export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, hasFilter, onOpen }: {
+export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, hasFilter, emptyText, onOpen }: {
   /** หลังค้นหา กรองแท็บ และกรองความเร่งแล้ว */
   rows: ProcRow[];
   /** หลังค้นหาอย่างเดียว — ใช้กับแผงของที่ต้องเตรียม (ไม่ขึ้นกับแท็บ) */
@@ -42,6 +42,8 @@ export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, 
   onHandById: ReadonlyMap<number, number>;
   unreadIds: ReadonlySet<number>;
   hasFilter: boolean;
+  /** ข้อความตอนว่างแทนค่าเริ่มต้น (เช่น แท็บ "ต้องทำ" ที่ไม่มีงานค้าง) */
+  emptyText?: { title: string; hint: string };
   /** เปิดหน้าต่าง "จ่าย / จัดการ" ของใบ */
   onOpen: (row: ProcRow) => void;
 }) {
@@ -147,8 +149,8 @@ export function ProcurementNxList({ rows, allRows, sort, onHandById, unreadIds, 
           {sorted.length === 0 ? (
             <div style={{ padding: "0 18px 18px" }}>
               <div className="nxsk-empty">
-                <b>ไม่มีคำขอในหมวดนี้</b>
-                {hasFilter ? "ลองล้างคำค้นหรือกดช่อง “ทั้งหมด”" : "กด “สร้างคำขอ” หรือส่งลิงก์ฟอร์มให้พนักงาน"}
+                <b>{emptyText?.title ?? "ไม่มีคำขอในหมวดนี้"}</b>
+                {emptyText?.hint ?? (hasFilter ? "ลองล้างคำค้นหรือกดช่อง “ทั้งหมด”" : "กด “สร้างคำขอ” หรือส่งลิงก์ฟอร์มให้พนักงาน")}
               </div>
             </div>
           ) : shown.map((r) => {
