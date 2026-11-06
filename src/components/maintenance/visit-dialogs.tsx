@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "@/components/ui/time-picker";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -127,13 +128,13 @@ export function RoundDialog({ visitId, round, roundNo, defaultDate, preset, titl
               </Field>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Field id="f-scheduledTime" label="เวลานัด" error={errors.scheduledTime}>
-                  <Input type="time" value={d.scheduledTime} onChange={(e) => set("scheduledTime", e.target.value)} />
+                  <TimePicker value={d.scheduledTime} onChange={(nv: string) => set("scheduledTime", nv)} />
                 </Field>
                 <Field id="f-startTime" label="เข้าจริง" error={errors.startTime}>
-                  <Input type="time" value={d.startTime} onChange={(e) => set("startTime", e.target.value)} />
+                  <TimePicker value={d.startTime} onChange={(nv: string) => set("startTime", nv)} />
                 </Field>
                 <Field id="f-endTime" label="ออก" error={errors.endTime}>
-                  <Input type="time" value={d.endTime} onChange={(e) => set("endTime", e.target.value)} />
+                  <TimePicker value={d.endTime} onChange={(nv: string) => set("endTime", nv)} />
                 </Field>
               </div>
               <Field id="f-technicianName" label="ชื่อช่างที่มารอบนี้" hint="เว้นได้ถ้ายังไม่รู้">

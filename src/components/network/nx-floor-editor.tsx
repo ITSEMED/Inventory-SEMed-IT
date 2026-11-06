@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -311,9 +312,9 @@ export function NxFloorEditor({ buildings, initialSiteId, initialFloorId, onClos
             <div className="nxfp-box">
               <div className="nxfp-form nxfp-formtop">
                 <label>อาคาร
-                  <select value={b.siteId} onChange={(e) => { const nb = buildings.find((x) => x.siteId === Number(e.target.value)); setSiteId(Number(e.target.value)); pickFloor(nb?.floors[0]?.id ?? null); }}>
+                  <Select aria-label="อาคาร" value={b.siteId} onChange={(e) => { const nb = buildings.find((x) => x.siteId === Number(e.target.value)); setSiteId(Number(e.target.value)); pickFloor(nb?.floors[0]?.id ?? null); }}>
                     {buildings.map((x) => <option key={x.siteId} value={x.siteId}>{x.name}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </div>
               <div className="nxfp-bh2"><span>{b.floors.length} ชั้น</span><button className="nx-chip" disabled={pending} onClick={() => run(() => createFloor(b.siteId), "เพิ่มชั้นแล้ว")}>+ เพิ่มชั้น</button></div>
@@ -334,10 +335,10 @@ export function NxFloorEditor({ buildings, initialSiteId, initialFloorId, onClos
                   </div>
                   {b.floors.length > 1 && !locked && (
                     <label>คัดลอกผังจากชั้นอื่น
-                      <select value="" onChange={(e) => { if (e.target.value) void copyFrom(Number(e.target.value)); }}>
+                      <Select aria-label="คัดลอกผังจากชั้นอื่น" value="" onChange={(e) => { if (e.target.value) void copyFrom(Number(e.target.value)); }}>
                         <option value="">เลือกชั้นต้นแบบ…</option>
                         {b.floors.filter((x) => x.id !== floor.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                      </select>
+                      </Select>
                     </label>
                   )}
                 </div>
@@ -377,9 +378,9 @@ export function NxFloorEditor({ buildings, initialSiteId, initialFloorId, onClos
                 {MODES.map((m) => <button key={m.v} aria-pressed={mode === m.v} onClick={() => { setMode(m.v); setSelWall(-1); }}>{m.l}</button>)}
               </div>
               {mode === "door" && (
-                <select aria-label="ชนิดประตูหรือหน้าต่างที่จะวาง" value={openType} onChange={(e) => setOpenType(e.target.value)}>
+                <Select aria-label="ชนิดประตูหรือหน้าต่างที่จะวาง" value={openType} onChange={(e) => setOpenType(e.target.value)}>
                   {OPENING_CATALOG.map((o) => <option key={o.type} value={o.type}>{o.label}</option>)}
-                </select>
+                </Select>
               )}
               <button className="nx-chip" disabled={!hist.undo.length} onClick={undo}>เลิกทำ</button>
               <button className="nx-chip" disabled={!hist.redo.length} onClick={redo}>ทำซ้ำ</button>
@@ -517,8 +518,8 @@ function RoomForm({ r, W, H, change, tweak, commitLive, onDuplicate, onDelete }:
           <input value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== r.label && change({ label })} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
         </label>
         <div className="two">
-          <label>ชนิด<select value={r.kind} onChange={(e) => change({ kind: e.target.value })}>{ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}</select></label>
-          <label>ประเภทการใช้งาน<select value={r.usage} onChange={(e) => change({ usage: e.target.value })}>{ROOM_USAGES.map((u) => <option key={u.v} value={u.v}>{u.l}</option>)}</select></label>
+          <label>ชนิด<Select aria-label="ชนิด" value={r.kind} onChange={(e) => change({ kind: e.target.value })}>{ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}</Select></label>
+          <label>ประเภทการใช้งาน<Select aria-label="ประเภทการใช้งาน" value={r.usage} onChange={(e) => change({ usage: e.target.value })}>{ROOM_USAGES.map((u) => <option key={u.v} value={u.v}>{u.l}</option>)}</Select></label>
         </div>
         <div className="two">
           <Num label="กว้าง (ม.)" value={r.w} min={MIN_ROOM} max={W - r.x} onCommit={(w) => change({ w })} />
@@ -527,11 +528,11 @@ function RoomForm({ r, W, H, change, tweak, commitLive, onDuplicate, onDelete }:
           <Num label="ห่างขอบบน (ม.)" value={r.y} min={0} max={H - r.h} onCommit={(y) => change({ y })} />
         </div>
         <div className="two">
-          <label>สีเน้น<select value={r.accent} onChange={(e) => change({ accent: e.target.value })}>{ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}</select></label>
+          <label>สีเน้น<Select aria-label="สีเน้น" value={r.accent} onChange={(e) => change({ accent: e.target.value })}>{ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}</Select></label>
           <label>ตัดมุม (ห้องตัวแอล)
-            <select value={r.cut?.c ?? ""} onChange={(e) => change({ cut: e.target.value ? { c: e.target.value as Corner, cw: r.cut?.cw ?? 0.4, ch: r.cut?.ch ?? 0.4 } : null })}>
+            <Select aria-label="ตัดมุม (ห้องตัวแอล)" value={r.cut?.c ?? ""} onChange={(e) => change({ cut: e.target.value ? { c: e.target.value as Corner, cw: r.cut?.cw ?? 0.4, ch: r.cut?.ch ?? 0.4 } : null })}>
               <option value="">ไม่ตัด</option>{CORNERS.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
         {r.cut && (
@@ -547,10 +548,10 @@ function RoomForm({ r, W, H, change, tweak, commitLive, onDuplicate, onDelete }:
         {r.openings.length === 0 && <p className="nx-note">ยังไม่ได้ตั้ง — ฉาก 3 มิติใช้ประตูกลางผนังด้านที่หันเข้าทางเดินให้อัตโนมัติ</p>}
         {r.openings.map((o, i) => (
           <div key={i} className="nxfe-op">
-            <select aria-label={`ชนิดของช่องเปิดที่ ${i + 1}`} value={o.type} onChange={(e) => setOpen(i, { type: e.target.value, width: OPENING_BY_TYPE[e.target.value].w })}>{OPENING_CATALOG.map((d) => <option key={d.type} value={d.type}>{d.label}</option>)}</select>
+            <Select aria-label={`ชนิดของช่องเปิดที่ ${i + 1}`} value={o.type} onChange={(e) => setOpen(i, { type: e.target.value, width: OPENING_BY_TYPE[e.target.value].w })}>{OPENING_CATALOG.map((d) => <option key={d.type} value={d.type}>{d.label}</option>)}</Select>
             <button className="nx-chip crit" aria-label={`ลบช่องเปิดที่ ${i + 1}`} onClick={() => change({ openings: r.openings.filter((_, k) => k !== i) })}>ลบ</button>
             <div className="two">
-              <label>ผนัง<select value={o.side} onChange={(e) => setOpen(i, { side: e.target.value as Side })}>{SIDES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</select></label>
+              <label>ผนัง<Select aria-label="ผนัง" value={o.side} onChange={(e) => setOpen(i, { side: e.target.value as Side })}>{SIDES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select></label>
               <Num label="กว้าง (ม.)" value={o.width} min={OPENING_MIN_W} max={OPENING_MAX_W} onCommit={(width) => setOpen(i, { width })} />
             </div>
             <label>ตำแหน่งตามแนวผนัง<input type="range" className="nxfe-range" min={0} max={100} value={Math.round(o.pos * 100)} onChange={(e) => setOpen(i, { pos: Number(e.target.value) / 100 }, true)} {...slide} /></label>
@@ -572,7 +573,7 @@ function BuildingSettings({ b, pending, dirty, onSave }: { b: BuildingDTO; pendi
     <div className="nxfp-box">
       <div className="nxfp-bh2"><span>รูปทรงอาคาร</span></div>
       <div className="nxfp-form">
-        <label>โมเดลตึก<select value={shape} onChange={(e) => setShape(e.target.value)}>{SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>
+        <label>โมเดลตึก<Select aria-label="โมเดลตึก" value={shape} onChange={(e) => setShape(e.target.value)}>{SHAPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</Select></label>
         <div className="two">
           <label>กว้าง (ม.)<input type="number" min={1} value={w} onChange={(e) => setW(e.target.value)} /></label>
           <label>ลึก (ม.)<input type="number" min={1} value={h} onChange={(e) => setH(e.target.value)} /></label>

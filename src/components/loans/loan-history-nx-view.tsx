@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -200,10 +201,10 @@ export function LoanHistoryNxView({ rows, today, capped }: {
             <DatePicker className="nxln-in" aria-label="คืนตั้งแต่วันที่" value={from} onChange={(nv: string) => { setFrom(nv); setPage(1); }} max={to || undefined} quick="from" />
             <span className="nxln-lbl">ถึง</span>
             <DatePicker className="nxln-in" aria-label="คืนถึงวันที่" value={to} onChange={(nv: string) => { setTo(nv); setPage(1); }} min={from || undefined} quick="to" />
-            <select className="nxln-in" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const p = SORT_PRESETS.find((x) => x.value === e.target.value); if (p) { setSort(p.sort); setPage(1); } }} aria-label="เรียงตาม">
+            <Select className="nxln-in" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const p = SORT_PRESETS.find((x) => x.value === e.target.value); if (p) { setSort(p.sort); setPage(1); } }} aria-label="เรียงตาม">
               {!SORT_PRESETS.some((p) => p.value === `${sort.key}:${sort.dir}`) && <option value={`${sort.key}:${sort.dir}`}>เรียง: ตามหัวคอลัมน์</option>}
               {SORT_PRESETS.map((p) => <option key={p.value} value={p.value}>เรียง: {p.label}</option>)}
-            </select>
+            </Select>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="nxln-btn sm" aria-label="เลือกคอลัมน์ที่แสดง"><Columns3 aria-hidden="true" />คอลัมน์{hidden.length ? ` (ซ่อน ${hidden.length})` : ""}</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -74,11 +75,11 @@ export function AgentDevicesNxView({ devices, currentAgentVersion, canWrite }: {
             className="nxag-in nxag-search" type="search" placeholder="ค้นหาชื่อเครื่อง / IP / Windows" aria-label="ค้นหาเครื่อง"
             value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }}
           />
-          <select className="nxag-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => { setSort(e.target.value as DeviceSortKey); setPage(0); }}>
+          <Select className="nxag-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => { setSort(e.target.value as DeviceSortKey); setPage(0); }}>
             <option value="issue">เรียง: ข้อที่ต้องจัดการมากสุด</option>
             <option value="silent">เรียง: เงียบนานสุด</option>
             <option value="name">เรียง: ชื่อเครื่อง</option>
-          </select>
+          </Select>
           <span className="sp" />
           <button type="button" className="nxag-btn" onClick={exportCsv} disabled={rows.length === 0}>ส่งออก CSV</button>
           {canWrite && <RequestFullScanAllButton nx />}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -286,10 +287,10 @@ function OverviewTools({ year, years, pdfSpec, canAdmin }: { year: number; years
   return (
     <div className="nxkpi-tools">
       {/* ปีเป็นปีปฏิทิน (ม.ค.–ธ.ค. ตามฟอร์ม FM-MR-16-1) เก็บใน URL ให้แชร์ลิงก์และกดย้อนกลับได้ */}
-      <select className="nxkpi-sel" aria-label="ปีของใบ KPI" value={String(year)} disabled={pending}
+      <Select className="nxkpi-sel" aria-label="ปีของใบ KPI" value={String(year)} disabled={pending}
         onChange={(e) => { const y = e.target.value; startTransition(() => router.push(`/kpi?year=${y}`)); }}>
         {years.map((y) => <option key={y} value={y}>พ.ศ. {y + 543}</option>)}
-      </select>
+      </Select>
       <Link className="nxr-btn" href={`/kpi/present?year=${year}`}><Presentation aria-hidden="true" />นำเสนอ</Link>
       <button type="button" className="nxr-btn" disabled={busy} onClick={exportPdf}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "ส่งออก PDF ภาพรวม"}</button>
       <DropdownMenu>

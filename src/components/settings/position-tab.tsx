@@ -102,10 +102,10 @@ export function PositionTab({ positions, members }: { positions: PositionRow[]; 
           <Search aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="ค้นหาตำแหน่งงาน" aria-label="ค้นหาตำแหน่งงาน" />
         </label>
-        <select className="nxset-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as "name" | "usage")}>
+        <Select className="nxset-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as "name" | "usage")}>
           <option value="name">เรียง: ชื่อตำแหน่ง</option>
           <option value="usage">เรียง: คนใช้มากสุด</option>
-        </select>
+        </Select>
       </div>
       <p className="nxset-note">กดชื่อตำแหน่งเพื่อดูว่าใครอยู่ในตำแหน่งนี้ · ฟอร์มพนักงานและผู้ใช้เลือกตำแหน่งได้เฉพาะรายการในหน้านี้ · ตำแหน่งที่สะกดต่างกันให้ใช้ “รวม”</p>
 

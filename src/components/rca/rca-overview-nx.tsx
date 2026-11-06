@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -113,9 +114,9 @@ export function RcaOverviewNx({ overview, owners, meEmail, fmea, fmeaCaps, canCr
     <div className="nxrc-pager">
       <p>แสดง <b>{from + 1}–{from + shown}</b> จาก <b>{total}</b> รายการ</p>
       <div className="nxrc-pager-r">
-        <select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); }}>
+        <Select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); }}>
           {PAGE_SIZES.map((s) => <option key={s} value={s}>{`หน้าละ ${s} รายการ`}</option>)}
-        </select>
+        </Select>
         <button type="button" className="nxr-btn" disabled={pageNo <= 1} onClick={() => { setPageNo(pageNo - 1); toList(); }}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
         <span className="pg" aria-live="polite">หน้า {pageNo} จาก {Math.ceil(total / pageSize)}</span>
         <button type="button" className="nxr-btn" disabled={pageNo >= Math.ceil(total / pageSize)} onClick={() => { setPageNo(pageNo + 1); toList(); }}>ถัดไป<ChevronRight aria-hidden="true" /></button>

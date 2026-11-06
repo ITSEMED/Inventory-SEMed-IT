@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -547,9 +548,9 @@ export function NxIdeaPresent({ fy, years, rows, started, presenter, dateText, q
                 <button type="button" aria-pressed={aud === "staff"} onClick={() => switchAud("staff")}><Users aria-hidden="true" />พนักงาน</button>
                 <button type="button" aria-pressed={aud === "exec"} onClick={() => switchAud("exec")}><BarChart3 aria-hidden="true" />ผู้บริหาร</button>
               </div>
-              <select className="nxib-sel" aria-label="ปีงบประมาณ" value={fy} onChange={(e) => router.push(`/reports/ideas/present?fy=${e.target.value}`)}>
+              <Select className="nxib-sel" aria-label="ปีงบประมาณ" value={fy} onChange={(e) => router.push(`/reports/ideas/present?fy=${e.target.value}`)}>
                 {years.map((y) => <option key={y} value={y}>ปีงบ {y}</option>)}
-              </select>
+              </Select>
               <div className="nxib-tools">
                 <button type="button" className="nxr-btn" aria-pressed={panel?.k === "table"} onClick={() => setPanel((p) => (p?.k === "table" ? null : { k: "table" }))}><Table2 aria-hidden="true" /><span className="lbl">ตาราง</span></button>
                 <button type="button" className="nxr-btn ico opt" aria-label={isDark ? "เปลี่ยนเป็นโหมดสว่าง" : "เปลี่ยนเป็นโหมดมืด"} title="โหมดสว่างเหมาะกับห้องที่โปรเจกเตอร์สู้แสงไม่ได้" onClick={() => setTheme(isDark ? "light" : "dark")}>{isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</button>

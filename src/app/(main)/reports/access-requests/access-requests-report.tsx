@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -448,9 +449,9 @@ export function AccessRequestsReport({ rows, departments, preparedBy }: Props) {
         </p>
         <div className="nxar-acts">
           <label>ตัวอักษรใน PDF
-            <select className="nxar-in" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF">
+            <Select className="nxar-in" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF">
               {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`${c.label} ${c.pt}pt`}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="chk"><input type="checkbox" checked={inkSaver} onChange={(e) => setInkSaver(e.target.checked)} /> ประหยัดหมึก</label>
           <button type="button" className="nxar-btn" onClick={exportCsv}>CSV</button>
@@ -461,20 +462,20 @@ export function AccessRequestsReport({ rows, departments, preparedBy }: Props) {
 
       <div className="nxar-flt nxar-top nx-still" role="group" aria-label="ตัวกรอง">
         <label>แผนก
-          <select className="nxar-in" value={deptFilter} onChange={(e) => pickDept(e.target.value)}>
+          <Select aria-label="แผนก" className="nxar-in" value={deptFilter} onChange={(e) => pickDept(e.target.value)}>
             <option value="all">ทุกแผนก</option>
             {departments.map((d) => <option key={d.id} value={String(d.id)}>{d.name}</option>)}
             <option value="none">ไม่ระบุแผนก</option>
-          </select>
+          </Select>
         </label>
         <label>ผู้ขอ
-          <select className="nxar-in" value={personFilter} onChange={(e) => pickPerson(e.target.value)}>
+          <Select aria-label="ผู้ขอ" className="nxar-in" value={personFilter} onChange={(e) => pickPerson(e.target.value)}>
             <option value="all">ทุกคน ({personCounts.length} คน)</option>
             {personCounts.map((p) => <option key={p.person} value={p.person}>{p.person} ({p.count} ใบ)</option>)}
-          </select>
+          </Select>
         </label>
-        <label>ตั้งแต่ <DatePicker className="nxar-in" value={dateFrom} onChange={(nv: string) => pickFrom(nv)} max={dateTo || undefined} quick="from" /></label>
-        <label>ถึง <DatePicker className="nxar-in" value={dateTo} onChange={(nv: string) => pickTo(nv)} min={dateFrom || undefined} quick="to" /></label>
+        <label>ตั้งแต่ <DatePicker aria-label="ตั้งแต่" className="nxar-in" value={dateFrom} onChange={(nv: string) => pickFrom(nv)} max={dateTo || undefined} quick="from" /></label>
+        <label>ถึง <DatePicker aria-label="ถึง" className="nxar-in" value={dateTo} onChange={(nv: string) => pickTo(nv)} min={dateFrom || undefined} quick="to" /></label>
         {personFilter !== "all" && (
           <a className="nxar-btn" href={printAllHref({ fullName: personFilter, employeeId: selectedPersonEmployeeId })} target="_blank" rel="noopener noreferrer">ปริ้นทุกใบของ {personFilter}</a>
         )}
@@ -635,10 +636,10 @@ export function AccessRequestsReport({ rows, departments, preparedBy }: Props) {
               <p className="nx-note">รวมทุกใบของพนักงานทุกคน{bulkYear !== "all" ? ` เฉพาะปี พ.ศ. ${Number(bulkYear) + 543}` : ""} ตามประเภทเป็น PDF เดียว — ไม่ขึ้นกับตัวกรองของหน้านี้</p>
               <div className="nxar-bulk">
                 <label>ปีที่ยื่น
-                  <select className="nxar-in" value={bulkYear} onChange={(e) => setBulkYear(e.target.value)} aria-label="ปีที่ยื่น สำหรับปริ้นรวม">
+                  <Select className="nxar-in" value={bulkYear} onChange={(e) => setBulkYear(e.target.value)} aria-label="ปีที่ยื่น สำหรับปริ้นรวม">
                     <option value="all">ทุกปี</option>
                     {bulkYearOptions.map((y) => <option key={y} value={String(y)}>พ.ศ. {y + 543}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <div>
                   {KIND_ORDER.map((k) => (

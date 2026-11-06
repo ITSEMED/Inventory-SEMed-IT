@@ -1,5 +1,6 @@
 "use client";
 
+import { DateTimePicker } from "@/components/ui/time-picker";
 import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import { viewerImages } from "@/lib/image-viewer.pure";
 import { useState, type CSSProperties, type ReactNode } from "react";
@@ -370,10 +371,10 @@ function EditPauseForm({ pause, pending, onSubmit, onCancel }: {
         <DialogDescription>ใช้เมื่อบันทึกเวลาผิด ช่วงเวลาต้องไม่ทับกับช่วงหยุดอื่นของงานเดียวกัน</DialogDescription>
       </DialogHeader>
       <Field label="เริ่มหยุด" required error={errors.startedAt}>
-        <Input type="datetime-local" value={startedAt} onChange={(e) => setStartedAt(e.target.value)} />
+        <DateTimePicker value={startedAt} onChange={(nv: string) => setStartedAt(nv)} quick="past" />
       </Field>
       <Field label="ทำงานต่อ">
-        <Input type="datetime-local" value={endedAt} onChange={(e) => setEndedAt(e.target.value)} />
+        <DateTimePicker value={endedAt} onChange={(nv: string) => setEndedAt(nv)} quick="past" />
       </Field>
       <Field label="รายละเอียดของช่วงหยุด" required error={errors.note} hint="ข้อความนี้แทนของเดิม ถ้าแก้เวลาให้เติมเหตุผลที่แก้ไว้ท้ายข้อความ">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} />

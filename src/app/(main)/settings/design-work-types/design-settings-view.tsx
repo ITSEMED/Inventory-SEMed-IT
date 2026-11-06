@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -133,11 +134,11 @@ export function DesignSettingsView({ workTypes, candidates, assignee }: {
                   </small>
                 </div>
                 <div className="nxcfg-ctl">
-                  <select className="nxdm-in" style={{ width: "auto", maxWidth: "100%" }} aria-label="ผู้รับเรื่องเริ่มต้น" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }}>
+                  <Select className="nxdm-in" style={{ width: "auto", maxWidth: "100%" }} aria-label="ผู้รับเรื่องเริ่มต้น" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }}>
                     <option value="">ไม่มอบหมายอัตโนมัติ</option>
                     {savedIsGone && <option value={savedEmail}>{savedEmail} (ใช้ไม่ได้แล้ว)</option>}
                     {candidates.map((c) => <option key={c.email} value={c.email}>{c.fullName}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
             </section>

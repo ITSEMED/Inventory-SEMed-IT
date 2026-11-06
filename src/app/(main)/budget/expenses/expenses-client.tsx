@@ -143,10 +143,10 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
           <div className="nxbg-tools">
             <div className="nxbe-find">
               <input className="nxbg-in" type="search" placeholder="ค้นหาเลขที่ รายการ หรือผู้ขาย" aria-label="ค้นหาใบเบิกจ่าย" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
-              <select className="nxbg-in" aria-label="กรองตามหมวด" value={catFilter} onChange={(e) => { setCatFilter(e.target.value === "all" ? "all" : Number(e.target.value)); setPage(0); }}>
+              <Select className="nxbg-in" aria-label="กรองตามหมวด" value={catFilter} onChange={(e) => { setCatFilter(e.target.value === "all" ? "all" : Number(e.target.value)); setPage(0); }}>
                 <option value="all">ทุกหมวด</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.nameTh}</option>)}
-              </select>
+              </Select>
             </div>
             <button type="button" className="nxbg-btn solid" onClick={() => setEdit("new")}><Plus aria-hidden /> บันทึกเบิกจ่าย</button>
           </div>
@@ -158,12 +158,12 @@ export function ExpensesClient({ year, categories, vendors, projects, rows: init
               {sortHead("net", "สุทธิ", true)}<span className="x">ช่องทาง</span><span>สถานะ</span><span />
             </div>
             {/* จอแคบหัวตารางถูกซ่อน (แถวเป็นบัตร) — เรียงผ่านตัวเลือกนี้แทน */}
-            <select className="nxbg-in nxbe-sortsel" aria-label="เรียงตาม" value={sort.key} onChange={(e) => { const key = e.target.value as SortKey; setSort({ key, dir: DEFAULT_DIR[key] }); setPage(0); }}>
+            <Select className="nxbg-in nxbe-sortsel" aria-label="เรียงตาม" value={sort.key} onChange={(e) => { const key = e.target.value as SortKey; setSort({ key, dir: DEFAULT_DIR[key] }); setPage(0); }}>
               <option value="date">เรียง: วันที่ล่าสุดก่อน</option>
               <option value="net">เรียง: ยอดสุทธิมากก่อน</option>
               <option value="docNo">เรียง: เลขที่เอกสาร</option>
               <option value="title">เรียง: ชื่อรายการ</option>
-            </select>
+            </Select>
             {pageRows.length === 0 ? (
               <p className="nxbg-empty">{rows.length ? "ไม่มีใบที่ตรงกับตัวกรอง" : "ยังไม่มีรายการเบิกจ่าย — กด “บันทึกเบิกจ่าย”"}</p>
             ) : pageRows.map((r) => (

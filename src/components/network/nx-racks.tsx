@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -109,10 +110,10 @@ export function NxRacks({ racks, sites }: { racks: RackView[]; sites: SiteOption
         <div className="nxrk-head">
           <h2>ตู้ Rack <span>{shown.length} ตู้ · {shown.reduce((n, r) => n + r.devices.length, 0)} อุปกรณ์</span></h2>
           <div className="nxrk-tools">
-            <select className="nxrk-in" value={site} onChange={(e) => { setSite(e.target.value); setPage(1); }} aria-label="กรองตามสาขา">
+            <Select className="nxrk-in" value={site} onChange={(e) => { setSite(e.target.value); setPage(1); }} aria-label="กรองตามสาขา">
               <option value="">ทุกสาขา</option>
               {rackSites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            </Select>
             <button type="button" className="nxrk-btn" onClick={() => setCreating(true)}>+ เพิ่มตู้ Rack</button>
           </div>
         </div>

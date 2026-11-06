@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -92,9 +93,9 @@ export function StockCountListNx({ categories, allCategories, sessions }: {
                 <button type="button" aria-pressed={status === "closed"} onClick={() => setStatus("closed")}>ปิดแล้ว {sessions.length - openCount}</button>
               </div>
               <input type="search" className="nxsk-in" placeholder="ค้นหาหมวด ผู้เปิดรอบ" aria-label="ค้นหารอบนับ" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <select className="nxct-sortsel" aria-label="เรียงตาม" value={`${sortKey}:${dir}`} onChange={(e) => { const [k, d] = e.target.value.split(":"); setSortKey(k as SortKey); setDir(d === "1" ? 1 : -1); }}>
+              <Select className="nxct-sortsel" aria-label="เรียงตาม" value={`${sortKey}:${dir}`} onChange={(e) => { const [k, d] = e.target.value.split(":"); setSortKey(k as SortKey); setDir(d === "1" ? 1 : -1); }}>
                 {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
           {rows.length === 0 ? (

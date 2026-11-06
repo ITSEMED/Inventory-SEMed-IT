@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -259,20 +260,20 @@ function FloorDetail({ b, f, view, departments, canAssign }: { b: BuildingView; 
                 <h3>กำหนดห้องให้ทั้งแผนก</h3>
                 <div className="nxrm-fd">
                   <label htmlFor="nxrm-dept">แผนก</label>
-                  <select className="nxrm-in" id="nxrm-dept" value={dept} aria-invalid={errors.dept ? true : undefined} aria-describedby={errors.dept ? "nxrm-dept-err" : undefined}
+                  <Select className="nxrm-in" id="nxrm-dept" value={dept} aria-invalid={errors.dept ? true : undefined} aria-describedby={errors.dept ? "nxrm-dept-err" : undefined}
                     onChange={(e) => { setDept(e.target.value); setErrors((p) => ({ ...p, dept: undefined })); }}>
                     <option value="">เลือกแผนก</option>
                     {deptOptions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
+                  </Select>
                   {errors.dept && <span className="nxrm-err" id="nxrm-dept-err" role="alert">{errors.dept}</span>}
                 </div>
                 <div className="nxrm-fd">
                   <label htmlFor="nxrm-room">ห้องปลายทาง</label>
-                  <select className="nxrm-in" id="nxrm-room" value={room} aria-invalid={errors.room ? true : undefined} aria-describedby={errors.room ? "nxrm-room-err" : undefined}
+                  <Select className="nxrm-in" id="nxrm-room" value={room} aria-invalid={errors.room ? true : undefined} aria-describedby={errors.room ? "nxrm-room-err" : undefined}
                     onChange={(e) => { setRoom(e.target.value); setErrors((p) => ({ ...p, room: undefined })); }}>
                     <option value="">เลือกห้องของชั้น {f.floorNo}</option>
                     {f.rooms.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                  </select>
+                  </Select>
                   {errors.room && <span className="nxrm-err" id="nxrm-room-err" role="alert">{errors.room}</span>}
                 </div>
                 <label className="nxrm-ck">

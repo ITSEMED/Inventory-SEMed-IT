@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Minus, Plus, X } from "lucide-react";
 import { NxStockItemPicker, type PickItem } from "@/components/procurement/stock-item-picker";
 import { blankItemRow, type ProcItemDraft } from "@/app/(main)/procurement/item-rows-editor";
@@ -51,9 +52,9 @@ export function RequestItemRows({ value, onChange, stockItems, maxRows = 10 }: {
               </div>
               <div className="nxsf-f">
                 <label className="nxsf-lb" htmlFor={`${row.key}-kind`}>ประเภท</label>
-                <select id={`${row.key}-kind`} className="nxsf-in" value={row.requestKind} onChange={(e) => patch(i, { requestKind: e.target.value as ProcItemDraft["requestKind"] })}>
+                <Select id={`${row.key}-kind`} className="nxsf-in" value={row.requestKind} onChange={(e) => patch(i, { requestKind: e.target.value as ProcItemDraft["requestKind"] })}>
                   {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-                </select>
+                </Select>
               </div>
             </div>
           </div>

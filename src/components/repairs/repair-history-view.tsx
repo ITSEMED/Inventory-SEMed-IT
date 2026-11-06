@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -151,8 +152,8 @@ export function RepairHistoryView({ rows, nowYm, nowMs, capped }: {
         </div>
         {f.range === "custom" && f.month == null && (
           <div className="nxh-custom nx-still">
-            <label>เปิดใบตั้งแต่วันที่<DatePicker value={f.from} onChange={(nv: string) => patch({ from: nv })} max={f.to || undefined} quick="from" /></label>
-            <label>ถึงวันที่<DatePicker value={f.to} onChange={(nv: string) => patch({ to: nv })} min={f.from || undefined} quick="to" /></label>
+            <label>เปิดใบตั้งแต่วันที่<DatePicker aria-label="เปิดใบตั้งแต่วันที่" value={f.from} onChange={(nv: string) => patch({ from: nv })} max={f.to || undefined} quick="from" /></label>
+            <label>ถึงวันที่<DatePicker aria-label="ถึงวันที่" value={f.to} onChange={(nv: string) => patch({ to: nv })} min={f.from || undefined} quick="to" /></label>
           </div>
         )}
 
@@ -263,11 +264,11 @@ export function RepairHistoryView({ rows, nowYm, nowMs, capped }: {
                 {GROUPS.map(([g, label]) => <button key={g} type="button" aria-pressed={groupBy === g} onClick={() => pickGroup(g)}>{label}</button>)}
               </div>
               <label>เรียงกลุ่ม
-                <select className="nxl-sel" value={order} onChange={(e) => setOrder(e.target.value as HistoryGroupOrder)}>
+                <Select aria-label="เรียงกลุ่ม" className="nxl-sel" value={order} onChange={(e) => setOrder(e.target.value as HistoryGroupOrder)}>
                   <option value="recent">งานล่าสุดก่อน</option>
                   <option value="cost">ค่าใช้จ่ายมากสุดก่อน</option>
                   <option value="count">จำนวนงานมากสุดก่อน</option>
-                </select>
+                </Select>
               </label>
             </div>
 

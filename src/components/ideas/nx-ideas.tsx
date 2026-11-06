@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type MouseEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -224,18 +225,18 @@ export function NxIdeas({ ideas }: { ideas: IdeaView[] }) {
                 onChange={(e) => { setQ(e.target.value); setParams({ q: e.target.value.trim(), page: "" }); }} />
             </label>
             <div className="nxid-lrow">
-              <select className="nxid-sel" aria-label="เรียงตาม" value={sortKey} onChange={(e) => setParams({ sort: e.target.value === "pri" ? "" : e.target.value, page: "" })}>
+              <Select className="nxid-sel" aria-label="เรียงตาม" value={sortKey} onChange={(e) => setParams({ sort: e.target.value === "pri" ? "" : e.target.value, page: "" })}>
                 {(Object.keys(IDEA_SORTS) as IdeaSortKey[]).map((k) => <option key={k} value={k}>เรียง: {IDEA_SORTS[k]}</option>)}
-              </select>
-              <select className="nxid-sel" aria-label="ระบบ" value={tagF} onChange={(e) => setParams({ tag: e.target.value, page: "" })}>
+              </Select>
+              <Select className="nxid-sel" aria-label="ระบบ" value={tagF} onChange={(e) => setParams({ tag: e.target.value, page: "" })}>
                 <option value="">ทุกระบบ</option>
                 {(Object.keys(IDEA_SYSTEM_TAG_LABEL) as IdeaSystemTag[]).map((k) => <option key={k} value={k}>{IDEA_SYSTEM_TAG_LABEL[k]}</option>)}
-              </select>
-              <select className="nxid-sel" aria-label="การเผยแพร่" value={pubF} onChange={(e) => setParams({ pub: e.target.value, page: "" })}>
+              </Select>
+              <Select className="nxid-sel" aria-label="การเผยแพร่" value={pubF} onChange={(e) => setParams({ pub: e.target.value, page: "" })}>
                 <option value="">เผยแพร่และซ่อน</option>
                 <option value="y">เผยแพร่แล้ว</option>
                 <option value="n">ซ่อนอยู่</option>
-              </select>
+              </Select>
             </div>
           </div>
 

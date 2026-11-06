@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -294,10 +295,10 @@ export function RepairsNxView({
             </div>
             <input className="nxv-in nxv-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขที่ใบ อุปกรณ์ ร้าน อาการ" aria-label="ค้นหาใบงาน" />
             {/* จอแคบแถวเป็นการ์ด หัวคอลัมน์หาย — เรียงผ่านรายการนี้แทน */}
-            <select className="nxv-in nxv-sortsel" aria-label="เรียงตาม" value={sortValueOf(sort)} onChange={(e) => setSort(SORT_OPTIONS.find((o) => o.value === e.target.value)?.sort ?? null)}>
+            <Select className="nxv-in nxv-sortsel" aria-label="เรียงตาม" value={sortValueOf(sort)} onChange={(e) => setSort(SORT_OPTIONS.find((o) => o.value === e.target.value)?.sort ?? null)}>
               {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               {sortValueOf(sort) === "custom" && sort && <option value="custom">เรียง: {SORT_LABEL[sort.key]}</option>}
-            </select>
+            </Select>
             <button type="button" className="nxv-btn" onClick={exportXlsx} disabled={exporting || visible.length === 0}>
               <Download aria-hidden="true" /> {exporting ? "กำลังส่งออก…" : "ส่งออก Excel"}
             </button>

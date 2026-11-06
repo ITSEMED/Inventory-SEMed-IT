@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/ui/select";
 import { pdfCellText } from "@/lib/export/pdf-cell";
 
 import { useCallback, useMemo, useState } from "react";
@@ -49,10 +50,10 @@ function VendorPicker({ vendors, selectedVendorId, period, from, to }: Shared) {
     <div className="nxfn-pick">
       <label className="nxfn-fld wide">
         ร้านค้า
-        <select className="nxdm-in" value={selectedVendorId != null ? String(selectedVendorId) : ""} onChange={(e) => go(e.target.value)} aria-label="เลือกร้านค้า">
+        <Select className="nxdm-in" value={selectedVendorId != null ? String(selectedVendorId) : ""} onChange={(e) => go(e.target.value)} aria-label="เลือกร้านค้า">
           <option value="">— ภาพรวมทุกร้าน —</option>
           {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-        </select>
+        </Select>
       </label>
     </div>
   );

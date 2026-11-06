@@ -270,12 +270,12 @@ export function ProcurementInbox({
             ))}
           </div>
           {view === "list" && (
-            <select className="nxpq-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as ProcSort)}>
+            <Select className="nxpq-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as ProcSort)}>
               <option value="needed">เรียง: วันที่ต้องการ (งานค้างก่อน)</option>
               <option value="recent">เรียง: ล่าสุด</option>
               <option value="who">เรียง: ผู้ขอ ก→ฮ</option>
               <option value="left">เรียง: ค้างมากสุดก่อน</option>
-            </select>
+            </Select>
           )}
           <button type="button" className="nxsk-btn" onClick={refresh} disabled={refreshing} title="โหลดรายการคำขอใหม่"><RefreshCw className={refreshing ? "nxpq-spin" : undefined} aria-hidden="true" />รีเฟรช</button>
           <div className="nx-seg" role="group" aria-label="รูปแบบการแสดงผล">

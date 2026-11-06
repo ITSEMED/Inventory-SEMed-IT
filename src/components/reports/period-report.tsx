@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
 import { NxBars } from "./nx-executive-charts";
 import { CHART_TONE } from "@/lib/chart-colors";
@@ -65,16 +66,16 @@ export function PeriodReport({ events, years }: { events: PeriodEvent[]; years: 
       <div className="nxex-pick">
         <label>
           ปี พ.ศ.
-          <select className="nxrp-sel nxex-sel" aria-label="ปี พ.ศ." value={String(year)} onChange={(e) => setYear(Number(e.target.value))}>
+          <Select className="nxrp-sel nxex-sel" aria-label="ปี พ.ศ." value={String(year)} onChange={(e) => setYear(Number(e.target.value))}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
+          </Select>
         </label>
         <label>
           เดือน
-          <select className="nxrp-sel nxex-sel" aria-label="เดือน" value={String(month)} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))}>
+          <Select className="nxrp-sel nxex-sel" aria-label="เดือน" value={String(month)} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))}>
             <option value="all">ทั้งปี</option>
             {MONTHS.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
 

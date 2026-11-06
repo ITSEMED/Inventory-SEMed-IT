@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Fragment, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -100,10 +101,10 @@ export function ChangeApprovalForm({ systems, employees, itHeadEmployeeId, direc
       : <span className="nxca-line"><i />ยังไม่ผูก LINE — ต้องเข้ามาอนุมัติในระบบ</span>;
   };
   const personSelect = (value: string, onChange: (v: string) => void, empty: string, label: string, id: string) => (
-    <select id={id} className="nxca-sel" value={value} aria-label={label} disabled={pending} onChange={(e) => onChange(e.target.value)}>
+    <Select id={id} className="nxca-sel" value={value} aria-label={label} disabled={pending} onChange={(e) => onChange(e.target.value)}>
       <option value="">{empty}</option>
       {employees.map((e) => <option key={e.id} value={String(e.id)}>{e.name}{e.hasLine ? "" : " · ยังไม่ผูก LINE"}</option>)}
-    </select>
+    </Select>
   );
 
   const active = s.systems.filter((x) => x.isActive);

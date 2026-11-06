@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -181,10 +182,10 @@ function StepsTab({ templates, capabilities, appUsers, employees, departments, o
                       </label>
                       <label className="nxdm-fld">
                         ใครอนุมัติ
-                        <select className="nxdm-in" style={{ width: "100%" }} value={s.approverKind}
+                        <Select aria-label="ใครอนุมัติ" className="nxdm-in" style={{ width: "100%" }} value={s.approverKind}
                           onChange={(e) => update(i, { approverKind: e.target.value as AccessApproverKind, capability: null, appUserId: null, employeeId: null })}>
                           {(Object.keys(APPROVER_KIND_TH) as AccessApproverKind[]).map((k) => <option key={k} value={k}>{APPROVER_KIND_TH[k]}</option>)}
-                        </select>
+                        </Select>
                       </label>
                       {s.approverKind === "department_head" && (
                         <div className="nxdm-fld"><span>&nbsp;</span><p className="nxdm-note" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>ระบบหาหัวหน้าจากแผนกของผู้ขอเอง</p></div>
@@ -192,28 +193,28 @@ function StepsTab({ templates, capabilities, appUsers, employees, departments, o
                       {s.approverKind === "capability" && (
                         <label className="nxdm-fld">
                           สิทธิ์
-                          <select className="nxdm-in" style={{ width: "100%" }} value={s.capability ?? ""} onChange={(e) => update(i, { capability: e.target.value || null })}>
+                          <Select aria-label="สิทธิ์" className="nxdm-in" style={{ width: "100%" }} value={s.capability ?? ""} onChange={(e) => update(i, { capability: e.target.value || null })}>
                             <option value="">— เลือกสิทธิ์ —</option>
                             {capabilities.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-                          </select>
+                          </Select>
                         </label>
                       )}
                       {s.approverKind === "app_user" && (
                         <label className="nxdm-fld">
                           ผู้ใช้งาน
-                          <select className="nxdm-in" style={{ width: "100%" }} value={s.appUserId ?? ""} onChange={(e) => update(i, { appUserId: e.target.value ? Number(e.target.value) : null })}>
+                          <Select aria-label="ผู้ใช้งาน" className="nxdm-in" style={{ width: "100%" }} value={s.appUserId ?? ""} onChange={(e) => update(i, { appUserId: e.target.value ? Number(e.target.value) : null })}>
                             <option value="">— เลือกผู้ใช้งาน —</option>
                             {appUsers.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.email}</option>)}
-                          </select>
+                          </Select>
                         </label>
                       )}
                       {s.approverKind === "employee" && (
                         <label className="nxdm-fld">
                           พนักงาน
-                          <select className="nxdm-in" style={{ width: "100%" }} value={s.employeeId ?? ""} onChange={(e) => update(i, { employeeId: e.target.value ? Number(e.target.value) : null })}>
+                          <Select aria-label="พนักงาน" className="nxdm-in" style={{ width: "100%" }} value={s.employeeId ?? ""} onChange={(e) => update(i, { employeeId: e.target.value ? Number(e.target.value) : null })}>
                             <option value="">— เลือกพนักงาน —</option>
                             {employees.map((e) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-                          </select>
+                          </Select>
                         </label>
                       )}
                       <label className="nxdm-fld">
@@ -458,9 +459,9 @@ function TasksTab({ tasks }: { tasks: AccessProvisionTaskTemplate[] }) {
       <section className="nx-card nx-still nxdm-card">
         <div className="nxdm-issue" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1.4fr) max-content" }}>
           <label className="nxdm-fld">ฟอร์ม
-            <select className="nxdm-in" style={{ width: "100%" }} value={draft.kind} onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as AccessRequestKind }))}>
+            <Select aria-label="ฟอร์ม" className="nxdm-in" style={{ width: "100%" }} value={draft.kind} onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as AccessRequestKind }))}>
               {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="nxdm-fld">รหัส<input className="nxdm-in" value={draft.code} onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))} placeholder="เช่น his_access" /></label>
           <label className="nxdm-fld">ชื่องาน<input className="nxdm-in" value={draft.label} onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))} placeholder="เช่น เปิดสิทธิ์ระบบ HIS" />{error && <p className="nxdm-err" role="alert">{error}</p>}</label>
@@ -513,11 +514,11 @@ function HeadsTab({ departments, employees }: { departments: DepartmentRow[]; em
           <div key={d.id} className="nxdm-row">
             <div className="nxdm-main"><b>{d.name}{!d.headEmployeeId && <Tag tone="warn">ยังไม่มีหัวหน้า</Tag>}</b></div>
             <div className="nxdm-acts">
-              <select className="nxdm-in" aria-label={`หัวหน้าแผนก ${d.name}`} value={d.headEmployeeId ?? ""} disabled={pending}
+              <Select className="nxdm-in" aria-label={`หัวหน้าแผนก ${d.name}`} value={d.headEmployeeId ?? ""} disabled={pending}
                 onChange={(e) => update(d, e.target.value ? Number(e.target.value) : null)}>
                 <option value="">— ยังไม่ตั้ง —</option>
                 {employees.map((e) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
         ))}

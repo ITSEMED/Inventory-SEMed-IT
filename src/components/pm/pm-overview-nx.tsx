@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -405,9 +406,9 @@ export function PmOverviewNx({
               <div className="nxpm-pager">
                 <p>แสดง <b>{closedList.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(closedList.length, page * pageSize)}</b> จาก <b>{closedList.length}</b> งาน</p>
                 <div>
-                  <select className="nxpm-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); }}>
+                  <Select className="nxpm-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); }}>
                     {[10, 25, 50].map((n) => <option key={n} value={n}>{n} ต่อหน้า</option>)}
-                  </select>
+                  </Select>
                   <button type="button" className="nxr-btn" disabled={page <= 1} onClick={() => setPageNo(page - 1)}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
                   <span className="pg">หน้า {page} จาก {pages}</span>
                   <button type="button" className="nxr-btn" disabled={page >= pages} onClick={() => setPageNo(page + 1)}>ถัดไป<ChevronRight aria-hidden="true" /></button>

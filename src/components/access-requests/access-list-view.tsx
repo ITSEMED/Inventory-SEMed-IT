@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -284,9 +285,9 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, canDelete =
             {/* จอแคบตารางกลายเป็นการ์ด หัวคอลัมน์หาย — เรียงผ่านรายการนี้แทน */}
             <label className="nxp-ssel">
               <span className="nx-sr">เรียงตาม</span>
-              <select value={sortValueOf(sort)} onChange={(e) => { setSort(SORT_OPTIONS.find((o) => o.value === e.target.value)?.sort ?? null); reset(); }}>
+              <Select value={sortValueOf(sort)} onChange={(e) => { setSort(SORT_OPTIONS.find((o) => o.value === e.target.value)?.sort ?? null); reset(); }}>
                 {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              </Select>
             </label>
             <div className="nxp-menuw" ref={menuRef}>
               <button type="button" className="nxr-chip nxp-chip" aria-haspopup="true" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>

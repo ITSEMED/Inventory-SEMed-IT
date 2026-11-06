@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -328,11 +329,11 @@ export function PmFormLayoutEditor() {
                   <label>ขนาดตัวอักษร<NumInput value={sel.fontSize} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "fontSize", v)} /></label>
                   <label>
                     จัดแนว
-                    <select className="nxpf-in" value={sel.align} onChange={(e) => { pushHistory(); updateField(selected, { align: e.target.value as PmFieldPlacementInput["align"] }); }}>
+                    <Select aria-label="จัดแนว" className="nxpf-in" value={sel.align} onChange={(e) => { pushHistory(); updateField(selected, { align: e.target.value as PmFieldPlacementInput["align"] }); }}>
                       <option value="left">ซ้าย</option>
                       <option value="center">กลาง</option>
                       <option value="right">ขวา</option>
-                    </select>
+                    </Select>
                   </label>
                 </div>
                 {/* เฉพาะช่องกลุ่ม "row" (checklist) เท่านั้นที่ซ้ำได้ — วางแค่ตำแหน่งรายการที่ 1 แล้วตั้งจำนวนแถว+ระยะห่างตรงนี้

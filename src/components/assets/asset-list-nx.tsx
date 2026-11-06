@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Fragment, useMemo, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type RefObject } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -385,7 +386,7 @@ export function AssetListNx({
               </DropdownMenu>
             )}
             {/* จอแคบแถวเป็นการ์ด หัวคอลัมน์หาย — เรียงผ่านรายการนี้แทน */}
-            <select className="nxas-in nxas-sortsel" aria-label="เรียงตาม" value={`${s.sort}.${s.dir}`}
+            <Select className="nxas-in nxas-sortsel" aria-label="เรียงตาม" value={`${s.sort}.${s.dir}`}
               onChange={(e) => { const [k, d] = e.target.value.split("."); if (isSortKey(k)) update({ sort: k, dir: d === "-1" ? -1 : 1 }); }}>
               {(Object.keys(SORT_LABEL) as BaseSortKey[]).flatMap((k) => [
                 <option key={`${k}.1`} value={`${k}.1`}>เรียง: {k === "name" ? nameHead : SORT_LABEL[k]} น้อย→มาก</option>,
@@ -399,7 +400,7 @@ export function AssetListNx({
                   <option key={`${k}.-1`} value={`${k}.-1`}>เรียง: {e.label} {down}</option>,
                 ];
               })}
-            </select>
+            </Select>
             <div className="nx-seg nxas-view" role="group" aria-label="มุมมอง">
               <button type="button" aria-pressed={s.view === "list"} onClick={() => update({ view: "list" })}>รายการ</button>
               <button type="button" aria-pressed={s.view === "cards"} onClick={() => update({ view: "cards" })}>การ์ด</button>
@@ -410,10 +411,10 @@ export function AssetListNx({
             <div className="nxas-more">
               {moreFilters.map((f) => (
                 <label key={f.key}>{f.label}
-                  <select className="nxas-in" value={s.more[f.key] ?? ""} onChange={(e) => setMore(f.key, e.target.value)}>
+                  <Select className="nxas-in" value={s.more[f.key] ?? ""} onChange={(e) => setMore(f.key, e.target.value)}>
                     <option value="">ทั้งหมด</option>
                     {f.options.map((v) => <option key={v} value={v}>{v === NONE_VALUE ? NONE_LABEL : v}</option>)}
-                  </select>
+                  </Select>
                 </label>
               ))}
             </div>
@@ -434,12 +435,12 @@ export function AssetListNx({
               <span>เลือกไว้ <b>{pickedRows.length}</b> {unit}</span>
               <div>
                 {/* "ใช้งาน" ไม่อยู่ในรายการ — server ปฏิเสธเสมอเพราะเปลี่ยนทีละหลายเครื่องไม่มีผู้เบิกให้ผูก ใช้ปุ่ม "เบิก" ของแถวแทน */}
-                <select className="nxas-in" aria-label="เปลี่ยนสถานะของรายการที่เลือก" value="" disabled={bulkPending} onChange={(e) => bulkStatus(e.target.value)}>
+                <Select className="nxas-in" aria-label="เปลี่ยนสถานะของรายการที่เลือก" value="" disabled={bulkPending} onChange={(e) => bulkStatus(e.target.value)}>
                   <option value="">เปลี่ยนสถานะ…</option>
                   <option value="spare">สำรอง</option>
                   <option value="repair">ส่งซ่อม</option>
                   <option value="retired">ยกเลิก</option>
-                </select>
+                </Select>
                 <button type="button" className="nxas-btn" disabled={bulkPending} onClick={bulkPm}>บันทึกตรวจ PM {fiscalYear}</button>
                 {canRecode && <button type="button" className="nxas-btn" disabled={bulkPending} onClick={() => setBulkRecodeOpen(true)}>เปลี่ยนรหัส</button>}
                 <button type="button" className="nxas-btn" disabled={bulkPending} onClick={() => setPicked(new Set())}>ยกเลิกการเลือก</button>

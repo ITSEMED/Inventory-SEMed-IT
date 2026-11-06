@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -160,10 +161,10 @@ export function NxSignageReport({ data, initial, preparedBy }: {
             {data.sites.length > 1 && (
               <label className="nxsrp-sel">
                 <span>สาขา</span>
-                <select value={data.siteId ?? ""} onChange={(e) => go({ site: e.target.value || null })}>
+                <Select value={data.siteId ?? ""} onChange={(e) => go({ site: e.target.value || null })}>
                   <option value="">ทั้งหมด</option>
                   {data.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                </Select>
               </label>
             )}
           </div>

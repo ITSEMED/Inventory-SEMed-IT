@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { Check, Loader2, Plus, Save, Search, Trash2, Undo2, Upload, X } from "lucide-react";
@@ -269,11 +270,11 @@ function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCo
           <NumInput label="ขนาดตัวอักษร" value={p.fontSize} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "fontSize", v)} />
           <label>
             จัดแนว
-            <select className="nxpf-in" value={p.align} onChange={(e) => { pushHistory(); updateField(key, { align: e.target.value as FieldPlacementInput["align"] }); }}>
+            <Select aria-label="จัดแนว" className="nxpf-in" value={p.align} onChange={(e) => { pushHistory(); updateField(key, { align: e.target.value as FieldPlacementInput["align"] }); }}>
               <option value="left">ซ้าย</option>
               <option value="center">กลาง</option>
               <option value="right">ขวา</option>
-            </select>
+            </Select>
           </label>
         </div>
         <NudgePad hint="สำหรับจอสัมผัส หรือเล็งให้ตรงเส้นประบนกระดาษ" onNudge={(dx, dy) => nudge(key, dx, dy)} />

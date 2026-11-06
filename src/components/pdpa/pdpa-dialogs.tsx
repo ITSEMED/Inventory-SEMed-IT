@@ -1,5 +1,6 @@
 "use client";
 
+import { DateTimePicker } from "@/components/ui/time-picker";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -226,7 +227,7 @@ export function BreachDialog({ departments, onClose, onDone }: { departments: De
       footer={<><Button variant="outline" className="min-h-11" onClick={onClose} disabled={pending}>ยกเลิก</Button><Button className="min-h-11" onClick={save} loading={pending}>บันทึกเหตุ</Button></>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="หัวข้อเหตุ" required error={errors.title} className="sm:col-span-2"><Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="เช่น ส่งอีเมลรายชื่อผู้รับบริการผิดผู้รับ" /></Field>
-        <Field label="วันเวลาที่ทราบเหตุ" required error={errors.discoveredAt}><Input type="datetime-local" value={f.discoveredAt} onChange={(e) => set("discoveredAt", e.target.value)} /></Field>
+        <Field label="วันเวลาที่ทราบเหตุ" required error={errors.discoveredAt}><DateTimePicker value={f.discoveredAt} onChange={(nv: string) => set("discoveredAt", nv)} quick="past" /></Field>
         <Field label="แผนกที่เกี่ยวข้อง"><DeptSelect value={f.departmentId} onChange={(v) => set("departmentId", v)} departments={departments} /></Field>
         <Field label="จำนวนเจ้าของข้อมูลที่ได้รับผลกระทบ (ประมาณ)"><Input inputMode="numeric" value={f.affectedCount} onChange={(e) => set("affectedCount", e.target.value.replace(/\D/g, ""))} /></Field>
         <Field label="ข้อมูลที่รั่วไหล" group className="sm:col-span-2"><Chips value={f.dataCategories} onChange={(v) => set("dataCategories", v)} /></Field>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import "@/styles/nx-theme.css";
 import "@/components/storage/nx-raid-calculator.css";
 import "@/components/storage/nx-backup-calculator.css";
@@ -226,19 +227,19 @@ function GroupRow({ g, hours, onChange, onDelete }: { g: Group; hours: number; o
         </div>
       </div>
       <label className="c-codec" role="cell"><span>codec</span>
-        <select value={g.codec} onChange={(e) => onChange({ codec: e.target.value as CctvCodec })} aria-label={`codec ${g.name}`}>
+        <Select value={g.codec} onChange={(e) => onChange({ codec: e.target.value as CctvCodec })} aria-label={`codec ${g.name}`}>
           {CCTV_CODECS.map((c) => <option key={c}>{c}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="c-res" role="cell"><span>ความละเอียด</span>
-        <select value={g.resolution} onChange={(e) => onChange({ resolution: e.target.value as CctvResolution })} aria-label={`ความละเอียด ${g.name}`}>
+        <Select value={g.resolution} onChange={(e) => onChange({ resolution: e.target.value as CctvResolution })} aria-label={`ความละเอียด ${g.name}`}>
           {CCTV_RESOLUTIONS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="c-fps" role="cell"><span>fps</span>
-        <select value={g.fps} onChange={(e) => onChange({ fps: Number(e.target.value) })} aria-label={`fps ${g.name}`}>
+        <Select value={g.fps} onChange={(e) => onChange({ fps: Number(e.target.value) })} aria-label={`fps ${g.name}`}>
           {CCTV_FPS.map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="c-br nxcc-br" role="cell"><span>bitrate (Kbps)</span>
         <input type="number" inputMode="numeric" min={1} value={g.kbps || ""} className={g.manual ? "man" : undefined} onChange={(e) => onChange({ kbps: Math.max(0, Number(e.target.value) || 0), manual: true })} aria-label={`bitrate ${g.name} Kbps`} />

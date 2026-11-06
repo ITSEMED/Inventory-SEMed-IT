@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -1192,17 +1193,17 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
       <div className="nxfp-lay">
         <div className="nxfp-pick">
           <label>อาคาร
-            <select value={b ?? ""} onChange={(e) => go(e.target.value === "" ? null : Number(e.target.value), null)}>
+            <Select aria-label="อาคาร" value={b ?? ""} onChange={(e) => go(e.target.value === "" ? null : Number(e.target.value), null)}>
               <option value="">ทั้งแคมปัส</option>
               {buildings.map((x, i) => <option key={x.siteId} value={i}>{x.name}{x.floors.length ? "" : " (ยังไม่มีชั้น)"}</option>)}
-            </select>
+            </Select>
           </label>
           {building && (
             <label>ชั้น
-              <select value={f ?? ""} onChange={(e) => go(b, e.target.value === "" ? null : Number(e.target.value))}>
+              <Select aria-label="ชั้น" value={f ?? ""} onChange={(e) => go(b, e.target.value === "" ? null : Number(e.target.value))}>
                 <option value="">ทั้งอาคาร</option>
                 {building.floors.map((x, i) => <option key={x.id} value={i}>{x.name}</option>)}
-              </select>
+              </Select>
             </label>
           )}
         </div>
@@ -1226,9 +1227,9 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 </div>
               )}
               {level === "floor" && (
-                <select aria-label="ความสูงของผนัง" value={walls} onChange={(e) => setWalls(e.target.value as typeof walls)}>
+                <Select aria-label="ความสูงของผนัง" value={walls} onChange={(e) => setWalls(e.target.value as typeof walls)}>
                   <option value="none">พื้นอย่างเดียว</option><option value="half">ผนังครึ่ง</option><option value="full">ผนังเต็ม</option><option value="shell">ทั้งอาคาร</option>
-                </select>
+                </Select>
               )}
               <button className="nxfp-ic txt" aria-pressed={labels} onClick={() => setLabels(!labels)}>ป้ายชื่อ</button>
               {(problemCount > 0 || problemOnly) && (
@@ -1695,7 +1696,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 </dl>
                 {editable && <>
                   <label className="nxfp-lab2 col">ชนิด
-                    <select value={selOpen.type} onChange={(e) => { const t = e.target.value; editOpening((o) => { o.type = t; o.width = OPENING_BY_TYPE[t].w; }); }}>{OPENING_CATALOG.map((c) => <option key={c.type} value={c.type}>{c.label}</option>)}</select>
+                    <Select aria-label="ชนิด" value={selOpen.type} onChange={(e) => { const t = e.target.value; editOpening((o) => { o.type = t; o.width = OPENING_BY_TYPE[t].w; }); }}>{OPENING_CATALOG.map((c) => <option key={c.type} value={c.type}>{c.label}</option>)}</Select>
                   </label>
                   <div className="nxfp-nudge" role="group" aria-label="ความกว้าง">
                     <span>กว้าง {selOpen.width.toFixed(2)} ม.</span>
@@ -1851,10 +1852,10 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                 ))}
                 {checkSeq.length === 0 && <span className="nxfp-ownn">ยังไม่มีจุดตรวจในลำดับ</span>}
                 <div className="nxfp-seqadd">
-                  <select aria-label="เพิ่มจุดตรวจต่อท้ายลำดับ" value="" onChange={(e) => { if (e.target.value) changeSeq([...checkSeq, e.target.value]); }}>
+                  <Select aria-label="เพิ่มจุดตรวจต่อท้ายลำดับ" value="" onChange={(e) => { if (e.target.value) changeSeq([...checkSeq, e.target.value]); }}>
                     <option value="">+ เพิ่มจุดตรวจต่อท้าย</option>
                     {CHECK_STATION_TYPES.filter((t) => !checkSeq.includes(t)).map((t) => <option key={t} value={t}>{PROP_BY_TYPE[t]?.label ?? t}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
             )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -199,14 +200,14 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
         </label>
         {/* จอแคบ: ชื่อตัวเลือกยาว (อีเมลเต็ม) ดันช่องเลือกล้นขอบ — ให้ช่องหดได้ */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, minWidth: 0, maxWidth: "100%" }}>
-          <select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={entity} onChange={(e) => go({ entity: e.target.value })} aria-label="กรองตามประเภท">
+          <Select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={entity} onChange={(e) => go({ entity: e.target.value })} aria-label="กรองตามประเภท">
             <option value="all">ทุกประเภท</option>
             {sortedEntities.map((e) => <option key={e} value={e}>{e.endsWith("*") ? `${entityLabel(e.slice(0, -1))} (ทุกส่วน)` : entityLabel(e)}</option>)}
-          </select>
-          <select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={by} onChange={(e) => go({ by: e.target.value })} aria-label="กรองตามผู้ใช้">
+          </Select>
+          <Select className="nxdm-in" style={{ flex: "1 1 160px", minWidth: 0 }} value={by} onChange={(e) => go({ by: e.target.value })} aria-label="กรองตามผู้ใช้">
             <option value="all">ทุกคน</option>
             {byList.map((o) => <option key={o.email} value={o.email}>{o.name}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -223,9 +224,9 @@ export function LogsView({ logs, todayIso, monthsBack, action, entity, by, entit
         </div>
         <label className="nxdm-note" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           โหลดย้อนหลัง
-          <select className="nxdm-in" value={monthsBack} onChange={(e) => go({ months: Number(e.target.value) })} aria-label="โหลดย้อนหลังกี่เดือน">
+          <Select className="nxdm-in" value={monthsBack} onChange={(e) => go({ months: Number(e.target.value) })} aria-label="โหลดย้อนหลังกี่เดือน">
             {WINDOWS.map((m) => <option key={m} value={m}>{m < 12 ? `${m} เดือน` : `${m / 12} ปี`}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
 

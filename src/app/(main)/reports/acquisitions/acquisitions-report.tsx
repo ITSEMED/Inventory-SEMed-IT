@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -165,23 +166,23 @@ export function AcquisitionsReport({ rows, preparedBy }: { rows: Row[]; prepared
         <div>
           <label className="nxfn-fld">
             ปี
-            <select className="nxdm-in" value={String(year)} onChange={(e) => setYear(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="ปี">
+            <Select className="nxdm-in" value={String(year)} onChange={(e) => setYear(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="ปี">
               <option value="all">ทุกปี</option>
               {years.map((y) => <option key={y} value={y}>ปี {y}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="nxfn-fld">
             เดือน
-            <select className="nxdm-in" value={String(month)} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="เดือน">
+            <Select className="nxdm-in" value={String(month)} onChange={(e) => setMonth(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label="เดือน">
               <option value="all">ทั้งปี</option>
               {TH_MONTHS.slice(1).map((mo, i) => <option key={i + 1} value={i + 1}>{mo}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
         <div className="nxrp-out">
-          <select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
+          <Select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
             {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`ตัวอักษร${c.label} ${c.pt}pt`}</option>)}
-          </select>
+          </Select>
           <div className="nx-seg" role="group" aria-label="โหมดสีของ PDF">
             <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
             <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -228,11 +229,11 @@ export function VendorDetailView({
           {contracts.length > 0 && (
             <>
               <input className="nxvp-q" type="search" placeholder="ค้นหาเลขที่หรือชื่อสัญญา" aria-label="ค้นหาสัญญา" value={kQuery} onChange={(e) => setKQuery(e.target.value)} />
-              <select className="nxvp-sel" aria-label="เรียงสัญญาตาม" value={kSort} onChange={(e) => setKSort(e.target.value as KSort)}>
+              <Select className="nxvp-sel" aria-label="เรียงสัญญาตาม" value={kSort} onChange={(e) => setKSort(e.target.value as KSort)}>
                 <option value="days">เรียง: ใกล้หมดก่อน</option>
                 <option value="value">เรียง: มูลค่ามากก่อน</option>
                 <option value="no">เรียง: เลขที่สัญญา</option>
-              </select>
+              </Select>
             </>
           )}
           {addContract}
@@ -554,9 +555,9 @@ export function VendorDetailView({
             <div><h2>{vendor.name}</h2><span className="nxvd-id">V-{vendor.id}</span></div>
           </div>
           <div className="nxvp-ctl">
-            <select className="nxvp-sel" aria-label="สถานะผู้ให้บริการ" value={status} disabled={pending} onChange={(e) => changeStatus(e.target.value)}>
+            <Select className="nxvp-sel" aria-label="สถานะผู้ให้บริการ" value={status} disabled={pending} onChange={(e) => changeStatus(e.target.value)}>
               {VENDOR_STATUSES.map((s) => <option key={s} value={s}>{VENDOR_STATUS_LABEL[s]}</option>)}
-            </select>
+            </Select>
             <VendorEditDialog vendor={vendor} vendors={allVendorNames}
               trigger={(open) => <button type="button" className="nxvd-btn" onClick={open}>แก้ไขข้อมูลร้าน</button>} />
             <div className="nxvp-rate" role="group" aria-label="คะแนนของเรา">

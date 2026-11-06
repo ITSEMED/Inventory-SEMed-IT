@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -261,9 +262,9 @@ export function DefectsView({ rows, fromMonth, toMonth, periodLabel, rangeLabel,
                 <div className="nxdf-pager">
                   <p>แสดง <b>{page.from}–{page.to}</b> จาก <b>{shown.length}</b> รายการ</p>
                   <div className="nxdf-pager-r">
-                    <select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); setOpenId(null); }}>
+                    <Select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); setOpenId(null); }}>
                       {DEFECT_PAGE_SIZES.map((s) => <option key={s} value={s}>{`หน้าละ ${s} รายการ`}</option>)}
-                    </select>
+                    </Select>
                     <button type="button" className="nxr-btn" disabled={page.page <= 1} onClick={() => turn(page.page - 1)}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
                     <span className="pg" aria-live="polite">หน้า {page.page} จาก {page.pages}</span>
                     <button type="button" className="nxr-btn" disabled={page.page >= page.pages} onClick={() => turn(page.page + 1)}>ถัดไป<ChevronRight aria-hidden="true" /></button>

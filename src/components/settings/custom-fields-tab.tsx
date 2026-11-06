@@ -161,12 +161,12 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
     <div className="nxset-main">
       <div className="nxset-head">
         <div className="nxset-tools">
-          <select className="nxset-sel" aria-label="หมวดอุปกรณ์" value={categoryCode} onChange={(e) => setCategoryCode(e.target.value)}>
+          <Select className="nxset-sel" aria-label="หมวดอุปกรณ์" value={categoryCode} onChange={(e) => setCategoryCode(e.target.value)}>
             <option value="">— เลือกหมวดอุปกรณ์ —</option>
             {categories.map((c) => (
               <option key={c.code} value={c.code}>{c.code} — {c.nameTh}</option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="nxset-acts">
           <button type="button" className="nxr-btn pri" disabled={!categoryCode} onClick={openAdd}><Plus aria-hidden="true" />เพิ่มฟิลด์</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
 import { BarChart3, Table2 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -38,14 +39,14 @@ export function ReportSummary({ rows, groupBy, agg, onGroupByChange, onAggChange
         <h2>การจัดกลุ่มสรุป</h2>
         <div className="nxbd-group">
           <label>จัดกลุ่มตาม
-            <select className="nxdm-in" value={groupBy} onChange={(e) => onGroupByChange(e.target.value as ColumnKey)} aria-label="จัดกลุ่มตาม">
+            <Select className="nxdm-in" value={groupBy} onChange={(e) => onGroupByChange(e.target.value as ColumnKey)} aria-label="จัดกลุ่มตาม">
               {[...GROUP_FIELDS, "ram" as ColumnKey].map((k) => <option key={k} value={k}>{COLUMN_DEFS[k]}</option>)}
-            </select>
+            </Select>
           </label>
           <label>แสดงค่า
-            <select className="nxdm-in" value={agg} onChange={(e) => onAggChange(e.target.value as Agg)} aria-label="ค่าที่แสดง">
+            <Select className="nxdm-in" value={agg} onChange={(e) => onAggChange(e.target.value as Agg)} aria-label="ค่าที่แสดง">
               <option value="count">จำนวน (นับ)</option><option value="sumPrice">มูลค่ารวม (ราคา)</option>
-            </select>
+            </Select>
           </label>
         </div>
         <p className="nxdm-note">คลิกแถวด้านล่างเพื่อดูรายชื่ออุปกรณ์ในกลุ่มนั้น</p>

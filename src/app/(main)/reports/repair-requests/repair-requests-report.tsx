@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -421,38 +422,38 @@ export function RepairRequestsReport({
       <section className="nx-card nx-still nxrt-pad no-print">
         <div className="nxrq-filters">
           <label className="nxdm-fld">แผนก
-            <select className="nxdm-in" aria-label="แผนก" value={deptFilter} onChange={(e) => pickDept(e.target.value)}>
+            <Select className="nxdm-in" aria-label="แผนก" value={deptFilter} onChange={(e) => pickDept(e.target.value)}>
               <option value="all">ทุกแผนก</option>
               {departments.map((d) => (
                 <option key={d.id} value={String(d.id)}>{d.name}</option>
               ))}
               <option value="none">ไม่ระบุแผนก</option>
-            </select>
+            </Select>
           </label>
           <label className="nxdm-fld">ประเภทปัญหา
-            <select className="nxdm-in" aria-label="ประเภทปัญหา" value={typeFilter} onChange={(e) => pickType(e.target.value)}>
+            <Select className="nxdm-in" aria-label="ประเภทปัญหา" value={typeFilter} onChange={(e) => pickType(e.target.value)}>
               <option value="all">ทุกประเภท</option>
               <option value="hardware">Hardware</option>
               <option value="software">Software</option>
               <option value="network">Network</option>
               <option value="other">อื่นๆ</option>
-            </select>
+            </Select>
           </label>
           <label className="nxdm-fld">สถานะ
-            <select className="nxdm-in" aria-label="สถานะ" value={statusFilter} onChange={(e) => pickStatus(e.target.value)}>
+            <Select className="nxdm-in" aria-label="สถานะ" value={statusFilter} onChange={(e) => pickStatus(e.target.value)}>
               <option value="all">ทุกสถานะ</option>
               {STATUS_ORDER.map((k) => (
                 <option key={k} value={k}>{statusLabel(k)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="nxdm-fld">ผู้แจ้ง
-            <select className="nxdm-in" aria-label="ผู้แจ้ง" value={reporterFilter} onChange={(e) => pickReporter(e.target.value)}>
+            <Select className="nxdm-in" aria-label="ผู้แจ้ง" value={reporterFilter} onChange={(e) => pickReporter(e.target.value)}>
               <option value="all">ทุกคน ({reporterCounts.length} คน)</option>
               {reporterCounts.map((r) => (
                 <option key={r.name} value={r.name}>{r.name} ({r.count} ครั้ง)</option>
               ))}
-            </select>
+            </Select>
           </label>
           <div className="nxdm-fld">ตั้งแต่วันที่
             <DatePicker value={dateFrom} onChange={pick(setDateFrom)} placeholder="ตั้งแต่วันที่" />
@@ -464,9 +465,9 @@ export function RepairRequestsReport({
 
         {/* ตัวเลือก PDF (ขนาดตัวอักษร · สี/ประหยัดหมึก) + CSV + Excel + PDF — ตกบรรทัดได้บนจอแคบ */}
         <div className="nxrp-out nxrq-out">
-          <select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
+          <Select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
             {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`ตัวอักษร${c.label} ${c.pt}pt`}</option>)}
-          </select>
+          </Select>
           <div className="nx-seg" role="group" aria-label="โหมดสีของ PDF">
             <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
             <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>

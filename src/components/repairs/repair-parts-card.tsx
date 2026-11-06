@@ -205,7 +205,7 @@ export function RepairPartsCard(
               <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
             <label>วันหมดประกันอะไหล่ (ไม่บังคับ)
-              <DatePicker value={warrantyEnd} onChange={(nv: string) => setWarrantyEnd(nv)} quick="future" />
+              <DatePicker aria-label="วันหมดประกันอะไหล่ (ไม่บังคับ)" value={warrantyEnd} onChange={(nv: string) => setWarrantyEnd(nv)} quick="future" />
             </label>
           </div>
           <div className="nxvt-pp-go">

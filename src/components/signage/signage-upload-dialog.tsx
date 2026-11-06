@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "@/components/ui/time-picker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -849,9 +850,9 @@ export function SignageUploadDialog({
                               </Select>
                             )}
                             <div className="nxsn-time">
-                              <Input type="time" value={r.from} aria-label={`เวลาเริ่มของช่วงที่ ${i + 1}`} onChange={(e) => setRule(i, { from: e.target.value })} />
+                              <TimePicker aria-label={`เวลาเริ่มของช่วงที่ ${i + 1}`} value={r.from} onChange={(nv: string) => setRule(i, { from: nv })} />
                               <span>ถึง</span>
-                              <Input type="time" value={r.to} aria-label={`เวลาจบของช่วงที่ ${i + 1}`} onChange={(e) => setRule(i, { to: e.target.value })} />
+                              <TimePicker aria-label={`เวลาจบของช่วงที่ ${i + 1}`} value={r.to} onChange={(nv: string) => setRule(i, { to: nv })} />
                             </div>
                             {(late || early) && (
                               <span className="nxsn-warnl">

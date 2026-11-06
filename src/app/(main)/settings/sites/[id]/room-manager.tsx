@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -130,10 +131,10 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
           </label>
           {floors.length > 0 && (
             <label className="nxdm-fld" htmlFor="rm-floor">ชั้น
-              <select id="rm-floor" className="nxdm-in" value={floorId} onChange={(e) => setFloorId(e.target.value)}>
+              <Select aria-label="ชั้น" id="rm-floor" className="nxdm-in" value={floorId} onChange={(e) => setFloorId(e.target.value)}>
                 {floors.map((f) => <option key={f.id} value={f.id}>ชั้น {f.floorNo} · {f.name}</option>)}
                 <option value={NEW_FLOOR}>+ เพิ่มชั้นใหม่…</option>
-              </select>
+              </Select>
             </label>
           )}
           {floorId === NEW_FLOOR && floors.length > 0 && (
@@ -146,14 +147,14 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
           {showGraphics && (
             <>
               <label className="nxdm-fld" htmlFor="rm-kind">ชนิด (ผังกราฟิก)
-                <select id="rm-kind" className="nxdm-in" value={kind} onChange={(e) => setKind(e.target.value)}>
+                <Select aria-label="ชนิด (ผังกราฟิก)" id="rm-kind" className="nxdm-in" value={kind} onChange={(e) => setKind(e.target.value)}>
                   {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="nxdm-fld" htmlFor="rm-accent">สี/ป้าย (ผังกราฟิก)
-                <select id="rm-accent" className="nxdm-in" value={accent} onChange={(e) => setAccent(e.target.value)}>
+                <Select aria-label="สี/ป้าย (ผังกราฟิก)" id="rm-accent" className="nxdm-in" value={accent} onChange={(e) => setAccent(e.target.value)}>
                   {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
-                </select>
+                </Select>
               </label>
             </>
           )}
@@ -193,12 +194,12 @@ function RoomRow({ room, pending, showGraphics, onRename, onChange, onDelete }: 
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setLabel(room.label ?? ""); }} />
       {showGraphics && (
         <>
-          <select className="nxdm-in" value={room.kind ?? "room"} aria-label={`ชนิดของห้อง ${roomName}`} onChange={(e) => onChange({ kind: e.target.value })}>
+          <Select className="nxdm-in" value={room.kind ?? "room"} aria-label={`ชนิดของห้อง ${roomName}`} onChange={(e) => onChange({ kind: e.target.value })}>
             {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-          </select>
-          <select className="nxdm-in" value={room.accent ?? ""} aria-label={`สีของห้อง ${roomName}`} onChange={(e) => onChange({ accent: e.target.value })}>
+          </Select>
+          <Select className="nxdm-in" value={room.accent ?? ""} aria-label={`สีของห้อง ${roomName}`} onChange={(e) => onChange({ accent: e.target.value })}>
             {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
-          </select>
+          </Select>
         </>
       )}
       <label className="nxloc-ckl">

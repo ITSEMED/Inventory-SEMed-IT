@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type ImageFx, type ImageLayer, type LayerAnim, type LedLayer, type Ori, type ShapeLayer, type SlideDoc, type SlideLayer, type TextLayer, ENTER_ANIMS, EXIT_ANIMS, MAX_LED_TEXT, fontWeights, IMAGE_ADJUST_KEYS, IMAGE_FX_DEFAULT, MAX_DEPTH, SLIDE_FONTS } from "@/lib/signage/slide-doc.pure";
 import { TEMPLATES } from "@/lib/signage/slide-templates.pure";
@@ -82,16 +83,16 @@ export function MotionPanel({ sel, live, commit }: { sel: SlideLayer | null; liv
     <>
       <section className="nxsle-pp"><div className="pb" style={{ paddingTop: 14 }}>
         <div className="nxsle-f"><span>ตอนเข้า</span>
-          <select className="nxsle-inp" aria-label="ตอนเข้า" value={a.enter} onChange={(e) => { set({ enter: e.target.value as LayerAnim["enter"] }); commit(); }}>
+          <Select className="nxsle-inp" aria-label="ตอนเข้า" value={a.enter} onChange={(e) => { set({ enter: e.target.value as LayerAnim["enter"] }); commit(); }}>
             {ENTER_ANIMS.map((k) => <option key={k} value={k}>{ENTER_LABEL[k]}</option>)}
-          </select>
+          </Select>
         </div>
         <Num label="เริ่มหลัง" unit="วินาที" value={a.delay} min={0} max={10} step={0.1} onLive={(v) => set({ delay: v })} onCommit={commit} />
         <Num label="นาน" unit="วินาที" value={a.dur} min={0.1} max={5} step={0.1} onLive={(v) => set({ dur: v })} onCommit={commit} />
         <div className="nxsle-f"><span>ตอนออก</span>
-          <select className="nxsle-inp" aria-label="ตอนออก" value={a.exit} onChange={(e) => { set({ exit: e.target.value as LayerAnim["exit"] }); commit(); }}>
+          <Select className="nxsle-inp" aria-label="ตอนออก" value={a.exit} onChange={(e) => { set({ exit: e.target.value as LayerAnim["exit"] }); commit(); }}>
             {EXIT_ANIMS.map((k) => <option key={k} value={k}>{EXIT_LABEL[k]}</option>)}
-          </select>
+          </Select>
         </div>
         <p className="nxsle-note">ตอนออกเล่นก่อนสไลด์นี้จบ — สไลด์ &quot;ค้างไว้&quot; ไม่มีตอนออก</p>
       </div></section>
@@ -261,9 +262,9 @@ export function PropsPanel({
         {S("txt", "ป้าย LED แบบเม็ด", <>
           <textarea className="nxsle-inp" aria-label="ข้อความบนป้าย" value={m.text} maxLength={MAX_LED_TEXT} onChange={(e) => pm((l) => ({ ...l, text: e.target.value }))} onBlur={commit} />
           <div className="nxsle-f"><span>ฟอนต์</span>
-            <select className="nxsle-inp" aria-label="ฟอนต์" value={m.font} onChange={(e) => pm((l) => ({ ...l, font: e.target.value as LedLayer["font"] }), false)}>
+            <Select className="nxsle-inp" aria-label="ฟอนต์" value={m.font} onChange={(e) => pm((l) => ({ ...l, font: e.target.value as LedLayer["font"] }), false)}>
               {SLIDE_FONTS.map((f) => <option key={f} value={f}>{FONT_LABEL[f] ?? f}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="nxsle-tb" role="group" aria-label="รูปแบบสีไฟ">
             {([["one", "สีเดียว"], ["tri", "สามสี"], ["rainbow", "ไล่สีรุ้ง"]] as const).map(([v, n]) => (
@@ -343,15 +344,15 @@ export function PropsPanel({
         <textarea className="nxsle-inp" aria-label="ข้อความ" value={t.text} maxLength={2000} onChange={(e) => pt((l) => ({ ...l, text: e.target.value }), true)} onBlur={commit} />
         <div className="nxsle-f"><span>ชื่อชั้น</span><input className="nxsle-inp" value={t.name} maxLength={60} aria-label="ชื่อชั้น" onChange={(e) => pt((l) => ({ ...l, name: e.target.value }), true)} onBlur={commit} /></div>
         <div className="nxsle-f"><span>ฟอนต์</span>
-          <select className="nxsle-inp" aria-label="ฟอนต์" value={t.font} onChange={(e) => pt((l) => ({ ...l, font: e.target.value as TextLayer["font"] }))}>
+          <Select className="nxsle-inp" aria-label="ฟอนต์" value={t.font} onChange={(e) => pt((l) => ({ ...l, font: e.target.value as TextLayer["font"] }))}>
             {SLIDE_FONTS.map((f) => <option key={f} value={f} style={{ fontFamily: fontFamily(f) }}>{FONT_LABEL[f] ?? f}</option>)}
-          </select>
+          </Select>
         </div>
         <Num label="ขนาด" unit="px" value={t.size} min={12} max={400} onLive={(v) => pt((l) => ({ ...l, size: v }), true)} onCommit={commit} />
         <div className="nxsle-f"><span>น้ำหนัก</span>
-          <select className="nxsle-inp" aria-label="น้ำหนักตัวอักษร" value={t.weight} onChange={(e) => pt((l) => ({ ...l, weight: Number(e.target.value) }))}>
+          <Select className="nxsle-inp" aria-label="น้ำหนักตัวอักษร" value={t.weight} onChange={(e) => pt((l) => ({ ...l, weight: Number(e.target.value) }))}>
             {WEIGHTS.filter(([v]) => v === t.weight || fontWeights(t.font).includes(v)).map(([v, n]) => <option key={v} value={v}>{v} · {n}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="nxsle-f"><span>รูปแบบ</span>
           <div className="nxsle-tb" role="group" aria-label="รูปแบบตัวอักษร">

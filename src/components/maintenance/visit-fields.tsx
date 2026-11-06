@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "@/components/ui/time-picker";
 import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -97,7 +98,7 @@ export function VisitFields({
         <Field label="วันที่เข้า"><DatePicker value={value.visitDate} onChange={(v) => set("visitDate", v)} /></Field>
         {/* เวลานัดของรอบแรก — เว้นได้ ร้านหลายเจ้าไม่บอกเวลาแน่นอน */}
         <Field label="เวลานัด" hint="เว้นได้">
-          <Input type="time" value={value.visitTime} onChange={(e) => set("visitTime", e.target.value)} />
+          <TimePicker value={value.visitTime} onChange={(nv: string) => set("visitTime", nv)} />
         </Field>
         <Field label="ประเภทงาน">
           <Select value={value.kind} onChange={(e) => set("kind", e.target.value as VisitForm["kind"])}>

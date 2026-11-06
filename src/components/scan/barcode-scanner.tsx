@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -53,11 +54,11 @@ export function ScannerControls({
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       {cameras.length > 1 && (
-        <select
+        <Select
           value={cameraId ?? ""}
           onChange={(e) => onCameraChange(e.target.value || null)}
           aria-label="เลือกกล้อง/เลนส์"
-          // h-11 บนมือถือ (44px) — เดิม h-8 ตายตัวทั้งจอ เป็น native <select> ที่ไม่ได้ผ่าน Input/Button
+          // h-11 บนมือถือ (44px) — เดิม h-8 ตายตัวทั้งจอ เป็น native <Select> ที่ไม่ได้ผ่าน Input/Button
           // กลาง จึงหลุดกฎเป้ากด ≥44px ไป ทั้งที่เป็นตัวเลือกเลนส์ที่สำคัญที่สุดบนหน้าจอที่ใช้มือถือ
           // ล้วน ๆ (มือถือกล้องหลังหลายตัวต้องสลับ ultra-wide/normal เพื่อโฟกัสบาร์โค้ดใกล้ ๆ ได้)
           className="h-11 rounded-lg border border-border bg-card px-2 text-sm sm:h-8 sm:text-xs"
@@ -66,7 +67,7 @@ export function ScannerControls({
           {cameras.map((c, i) => (
             <option key={c.id} value={c.id}>{c.label || `กล้อง ${i + 1}`}</option>
           ))}
-        </select>
+        </Select>
       )}
       {torchSupported && (
         <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs" onClick={onToggleTorch}>

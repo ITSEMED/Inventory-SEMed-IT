@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -159,10 +160,10 @@ export function AssetDepreciationTable({ assets }: { assets: DepreciationRow[] }
           ))}
         </div>
         {/* จอแคบตารางเป็นการ์ด ไม่มีหัวคอลัมน์ให้กดเรียง — ใช้ช่องนี้แทน */}
-        <select className="nxdm-in nxex-sort" aria-label="เรียงตาม" value={`${sortField}|${sortDir}`}
+        <Select className="nxdm-in nxex-sort" aria-label="เรียงตาม" value={`${sortField}|${sortDir}`}
           onChange={(e) => { const [field, dir] = e.target.value.split("|"); setSortField(field as SortField); setSortDir(dir as SortDir); }}>
           {SORTS.map((s) => <option key={`${s.field}|${s.dir}`} value={`${s.field}|${s.dir}`}>{s.label}</option>)}
-        </select>
+        </Select>
       </div>
 
       {filtered.length === 0 ? (

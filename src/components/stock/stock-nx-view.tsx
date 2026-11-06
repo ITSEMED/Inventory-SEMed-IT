@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -275,13 +276,13 @@ export function StockNxView({
               {filter !== "instock" && filter !== "all" && (
                 <button type="button" className="nxsk-clear" onClick={() => { setFilter("instock"); setPage(1); }}>กำลังดู: {filterName[filter]} · ล้าง</button>
               )}
-              <select className="nxsk-in" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="หมวด">
+              <Select className="nxsk-in" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="หมวด">
                 <option value="">ทุกหมวด</option>
                 {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              <select className="nxsk-in" value={sort} onChange={(e) => { setSort(e.target.value as StockSort); setPage(1); }} aria-label="เรียงตาม">
+              </Select>
+              <Select className="nxsk-in" value={sort} onChange={(e) => { setSort(e.target.value as StockSort); setPage(1); }} aria-label="เรียงตาม">
                 {(Object.keys(STOCK_SORT_LABEL) as StockSort[]).map((s) => <option key={s} value={s}>เรียง: {STOCK_SORT_LABEL[s]}</option>)}
-              </select>
+              </Select>
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Columns3, Search, SlidersHorizontal } from "lucide-react";
 import { DataTableUrlSync } from "@/components/ui/data-table-url-sync";
@@ -125,7 +126,7 @@ export function ReportTable({ data, columns, searchText, onRowOpen, onFilteredCh
             placeholder="ค้นหารหัส/ชื่อ/ยี่ห้อ/ผู้ใช้งาน/แผนก..." aria-label="ค้นหาในรายงาน" />
         </label>
         <div className="nxbd-btns">
-          <select className="nxdm-in nxbd-sort" style={{ width: "auto" }} aria-label="เรียงตาม"
+          <Select className="nxdm-in nxbd-sort" style={{ width: "auto" }} aria-label="เรียงตาม"
             value={sortKey && visible.includes(sortKey as ColumnKey) ? `${sortKey}|${sortDir}` : ""}
             onChange={(e) => {
               const [key, dir] = e.target.value.split("|");
@@ -136,7 +137,7 @@ export function ReportTable({ data, columns, searchText, onRowOpen, onFilteredCh
               <option key={`${k}|asc`} value={`${k}|asc`}>{COLUMN_DEFS[k]} ↑</option>,
               <option key={`${k}|desc`} value={`${k}|desc`}>{COLUMN_DEFS[k]} ↓</option>,
             ])}
-          </select>
+          </Select>
           <button type="button" className="nxr-btn" aria-expanded={showFilters} data-on={showFilters || filterCount > 0}
             onClick={() => setShowFilters((v) => !v)}>
             <SlidersHorizontal aria-hidden="true" />ตัวกรอง{filterCount > 0 && <b>{filterCount}</b>}
@@ -232,9 +233,9 @@ export function ReportTable({ data, columns, searchText, onRowOpen, onFilteredCh
           <span>แสดง {Math.min((safePage - 1) * PER_PAGE + 1, filtered.length)}–{Math.min(safePage * PER_PAGE, filtered.length)} จาก {filtered.length} รายการ</span>
           <div className="nxbd-pgsel">
             <button type="button" className="nxr-btn" disabled={safePage === 1} onClick={() => setPage(safePage - 1)}>ก่อนหน้า</button>
-            <select className="nxdm-in" aria-label="ไปหน้า" value={safePage} onChange={(e) => setPage(Number(e.target.value))}>
+            <Select className="nxdm-in" aria-label="ไปหน้า" value={safePage} onChange={(e) => setPage(Number(e.target.value))}>
               {Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>หน้า {i + 1} / {totalPages}</option>)}
-            </select>
+            </Select>
             <button type="button" className="nxr-btn" disabled={safePage === totalPages} onClick={() => setPage(safePage + 1)}>ถัดไป</button>
           </div>
         </div>

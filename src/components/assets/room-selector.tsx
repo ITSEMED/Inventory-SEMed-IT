@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -29,7 +30,7 @@ export function RoomSelector({ assetId, currentRoomId, currentRoomLabel, rooms }
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
 
-  // เปลี่ยนจาก native <select> เป็น Combobox ค้นหาได้ — ตั้งแต่ 2569-08-25 เลิกกรองห้องตามอาคารแล้ว
+  // เปลี่ยนจาก native <Select> เป็น Combobox ค้นหาได้ — ตั้งแต่ 2569-08-25 เลิกกรองห้องตามอาคารแล้ว
   // (ดูคอมเมนต์ที่ page.tsx ตรง roomOptions) รายการเลยยาวขึ้นมาก (รวมทุกอาคารของสาขา HOSPITAL)
   // เลื่อนหาในลิสต์แบนยาวๆ ด้วย native select ไม่ไหวแล้ว
   //

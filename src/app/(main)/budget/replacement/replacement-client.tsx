@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -200,15 +201,15 @@ export function ReplacementClient(props: {
               ))}
             </div>
             <input className="nxbg-in q" type="search" placeholder="ค้นหารหัส ชื่อเครื่อง แผนก" aria-label="ค้นหา" value={query} onChange={(e) => { setQuery(e.target.value); resetPage(); }} />
-            <select className="nxbg-in" aria-label="สาขา" value={siteF} onChange={(e) => { setSiteF(e.target.value); resetPage(); }}>
+            <Select className="nxbg-in" aria-label="สาขา" value={siteF} onChange={(e) => { setSiteF(e.target.value); resetPage(); }}>
               <option value="all">ทุกสาขา</option>
               {props.sites.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-            </select>
-            <select className="nxbg-in" aria-label="เรียงตาม" value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)}>
+            </Select>
+            <Select className="nxbg-in" aria-label="เรียงตาม" value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)}>
               <option value="score">เรียง: คะแนน</option>
               <option value="age">เรียง: อายุ</option>
               <option value="price">เรียง: ราคา</option>
-            </select>
+            </Select>
           </div>
 
           <div className="nxbr-split">
@@ -310,14 +311,14 @@ export function ReplacementClient(props: {
               {noPrice > 0 && <p className="nxbr-note warn">{noPrice} เครื่องยังไม่มีราคา — ยอดนี้ยังไม่รวม ตั้งราคามาตรฐานหรือแก้รายเครื่องก่อนส่ง</p>}
               <div className="nxbr-form">
                 <label>ลงเดือน
-                  <select className="nxbg-in" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+                  <Select aria-label="ลงเดือน" className="nxbg-in" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
                     {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m} {year}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label>หมวดงบ
-                  <select className="nxbg-in" value={bcat} onChange={(e) => setBcat(Number(e.target.value))}>
+                  <Select aria-label="หมวดงบ" className="nxbg-in" value={bcat} onChange={(e) => setBcat(Number(e.target.value))}>
                     {props.budgetCategories.map((c) => <option key={c.id} value={c.id}>{c.nameTh}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </div>
               <p className={`nxbr-note${!yearOk || props.planStatus === "approved" ? " warn" : ""}`}>{planNote}</p>

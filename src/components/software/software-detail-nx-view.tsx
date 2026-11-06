@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -575,9 +576,9 @@ export function SoftwareDetailNxView({ detail: d, departments, computers, licens
                     <input className="nxsw-in" value={seatLabel} onChange={(e) => setSeatLabel(e.target.value)} placeholder="อีเมลหรือชื่อที่ถือที่นั่ง เช่น hr@semed.co.th" aria-label="ชื่อหรืออีเมลที่ถือที่นั่ง" autoFocus />
                     <input className="nxsw-in" value={seatNote} onChange={(e) => setSeatNote(e.target.value)} placeholder="หมายเหตุ (ไม่บังคับ) เช่น เมลกลางแผนกบุคคล" aria-label="หมายเหตุ" />
                     {multi && (
-                      <select className="nxsw-in" value={seatPlan} onChange={(e) => setSeatPlan(Number(e.target.value))} aria-label="แผนที่ที่นั่งนี้ใช้">
+                      <Select className="nxsw-in" value={seatPlan} onChange={(e) => setSeatPlan(Number(e.target.value))} aria-label="แผนที่ที่นั่งนี้ใช้">
                         {d.plans.map((p) => <option key={p.id} value={p.id}>แผน {p.name}</option>)}
-                      </select>
+                      </Select>
                     )}
                     <div className="nxsw-acts">
                       <button type="submit" className="nxr-btn pri" disabled={seatPending}>เพิ่มที่นั่ง</button>

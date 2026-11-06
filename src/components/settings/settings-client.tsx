@@ -179,12 +179,12 @@ function DepartmentsTab({ items, employees, search, onOpenEmployees }: {
               <Search aria-hidden="true" />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาชื่อหรือรหัสแผนก" aria-label="ค้นหาชื่อหรือรหัสแผนก" />
             </label>
-            <select className="nxset-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as DeptSort)}>
+            <Select className="nxset-sel" aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as DeptSort)}>
               <option value="emp">เรียง: พนักงานมากสุด</option>
               <option value="asset">เรียง: อุปกรณ์มากสุด</option>
               <option value="name">เรียง: ชื่อแผนก</option>
               <option value="code">เรียง: รหัส</option>
-            </select>
+            </Select>
           </div>
         </>
       )}

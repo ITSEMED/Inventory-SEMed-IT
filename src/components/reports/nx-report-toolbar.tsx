@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -77,9 +78,9 @@ export function NxPdfActions({ pdfSpec, pdfName, quiet, excelRows, excelName, ct
 
   return (
     <div className="nxrp-out">
-      <select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
+      <Select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
         {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`ตัวอักษร${c.label} ${c.pt}pt`}</option>)}
-      </select>
+      </Select>
       <div className="nx-seg" role="group" aria-label="โหมดสีของ PDF">
         <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
         <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>
@@ -130,8 +131,8 @@ export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, 
       </div>
       {customOpen && (
         <div className="nxrp-custom nx-still">
-          <label>ตั้งแต่วันที่<DatePicker value={cf} onChange={(nv: string) => setCf(nv)} max={ct || undefined} quick="from" /></label>
-          <label>ถึงวันที่<DatePicker value={ct} onChange={(nv: string) => setCt(nv)} min={cf || undefined} quick="to" /></label>
+          <label>ตั้งแต่วันที่<DatePicker aria-label="ตั้งแต่วันที่" value={cf} onChange={(nv: string) => setCf(nv)} max={ct || undefined} quick="from" /></label>
+          <label>ถึงวันที่<DatePicker aria-label="ถึงวันที่" value={ct} onChange={(nv: string) => setCt(nv)} min={cf || undefined} quick="to" /></label>
           <button type="button" className="nxr-btn" disabled={!customReady} title={customReady ? undefined : "กรอกวันที่ให้ครบทั้งสองช่องก่อน"}
             onClick={() => go("custom", `&from=${cf}&to=${ct}`)}>ใช้ช่วงนี้</button>
         </div>

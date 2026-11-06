@@ -1,5 +1,6 @@
 "use client";
 
+import { DateTimePicker } from "@/components/ui/time-picker";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -194,10 +195,10 @@ export function SignageBroadcastDialog({ open, data, onClose, onDone }: { open: 
                   ) : (
                     <div className="nxsn-dt">
                       <Field id="f-startsAt" label="เริ่ม" error={errors.startsAt}>
-                        <Input type="datetime-local" value={startLocal} onChange={(e) => { touch(); setStartLocal(e.target.value); clearErr("startsAt", "endsAt"); }} />
+                        <DateTimePicker value={startLocal} onChange={(nv: string) => { touch(); setStartLocal(nv); clearErr("startsAt", "endsAt"); }} quick="future" />
                       </Field>
                       <Field id="f-endsAt" label="สิ้นสุด (เว้นว่าง = จนกว่าจะกดปิด)" error={errors.endsAt}>
-                        <Input type="datetime-local" value={endLocal} onChange={(e) => { touch(); setEndLocal(e.target.value); clearErr("endsAt"); }} />
+                        <DateTimePicker value={endLocal} onChange={(nv: string) => { touch(); setEndLocal(nv); clearErr("endsAt"); }} quick="future" />
                       </Field>
                     </div>
                   )}

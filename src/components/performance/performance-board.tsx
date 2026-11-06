@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
 
 import { Fragment, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
@@ -249,9 +250,9 @@ export function PerformanceBoard({
           <FullscreenButton />
           {!tv && (
             <div className="nxr-selw nxpb-year">
-              <select aria-label="ปี" value={String(year)} onChange={(e) => onYearChange(Number(e.target.value))}>
+              <Select aria-label="ปี" value={String(year)} onChange={(e) => onYearChange(Number(e.target.value))}>
                 {years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
+              </Select>
             </div>
           )}
         </div>

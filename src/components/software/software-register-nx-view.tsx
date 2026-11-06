@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -189,19 +190,19 @@ export function SoftwareRegisterNxView({ rows, departments, licenses, licenseTyp
               <Search aria-hidden="true" />
               <input type="search" value={filter.query} onChange={(e) => patch({ query: e.target.value })} placeholder="ค้นหาชื่อโปรแกรม หรือเลขทะเบียน" aria-label="ค้นหาในทะเบียน" />
             </label>
-            <select className="nxrp-sel" value={filter.platform} onChange={(e) => patch({ platform: e.target.value as RegisterPlatform })} aria-label="ใช้งานบน">
+            <Select className="nxrp-sel" value={filter.platform} onChange={(e) => patch({ platform: e.target.value as RegisterPlatform })} aria-label="ใช้งานบน">
               <option value="">ใช้งานบน: ทั้งหมด</option>
               {PLATFORMS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-            </select>
-            <select className="nxrp-sel" value={filter.department} onChange={(e) => patch({ department: e.target.value })} aria-label="แผนกที่ใช้">
+            </Select>
+            <Select className="nxrp-sel" value={filter.department} onChange={(e) => patch({ department: e.target.value })} aria-label="แผนกที่ใช้">
               <option value="">แผนก: ทั้งหมด</option>
               {usedDepartments.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-            <select className="nxrp-sel" value={sort} onChange={(e) => { setSort(e.target.value as RegisterSort); setPage(1); }} aria-label="เรียงตาม">
+            </Select>
+            <Select className="nxrp-sel" value={sort} onChange={(e) => { setSort(e.target.value as RegisterSort); setPage(1); }} aria-label="เรียงตาม">
               <option value="no">เรียงตามเลขทะเบียน</option>
               <option value="name">เรียงตามชื่อ</option>
               <option value="expiry">เรียงตามวันหมดอายุ</option>
-            </select>
+            </Select>
             {filtered && <button type="button" className="nxsg-clear" onClick={() => { setFilter(EMPTY_REGISTER_FILTER); setPage(1); }}>ล้างตัวกรอง</button>}
             <span className="cnt" aria-live="polite">พบ <b>{list.length}</b> จาก {rows.length} รายการ</span>
           </div>

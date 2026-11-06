@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -256,8 +257,8 @@ export function MovementsNxView({ rows, rangeKey, fromDay, toDay, capped }: {
         </div>
         {customOpen && (
           <div className="nxrp-custom nx-still">
-            <label>ตั้งแต่วันที่<DatePicker value={cf} onChange={(nv: string) => setCf(nv)} max={ct || undefined} quick="from" /></label>
-            <label>ถึงวันที่<DatePicker value={ct} onChange={(nv: string) => setCt(nv)} min={cf || undefined} quick="to" /></label>
+            <label>ตั้งแต่วันที่<DatePicker aria-label="ตั้งแต่วันที่" value={cf} onChange={(nv: string) => setCf(nv)} max={ct || undefined} quick="from" /></label>
+            <label>ถึงวันที่<DatePicker aria-label="ถึงวันที่" value={ct} onChange={(nv: string) => setCt(nv)} min={cf || undefined} quick="to" /></label>
             <button type="button" className="nxr-btn" disabled={!cf || !ct} title={cf && ct ? undefined : "กรอกวันที่ให้ครบทั้งสองช่องก่อน"}
               onClick={() => go("custom", `&from=${cf}&to=${ct}`)}>ใช้ช่วงนี้</button>
           </div>
@@ -308,26 +309,26 @@ export function MovementsNxView({ rows, rangeKey, fromDay, toDay, capped }: {
                   <button type="button" className="clr" onClick={reset}>ล้างตัวกรอง</button>
                 </div>
               )}
-              <select className="nxrp-sel" aria-label="กรองตามประเภทของรายการ" value={type} onChange={(e) => filter(() => setType(e.target.value))}>
+              <Select className="nxrp-sel" aria-label="กรองตามประเภทของรายการ" value={type} onChange={(e) => filter(() => setType(e.target.value))}>
                 <option value="all">ทุกประเภท</option>
                 {(["a", "s"] as const).map((s) => typeOptions.some((o) => o.src === s) && (
                   <optgroup key={s} label={s === "a" ? "อุปกรณ์" : "คลังสิ้นเปลือง"}>
                     {typeOptions.filter((o) => o.src === s).map((o) => <option key={o.key} value={o.key}>{`${o.label} (${num(o.n)})`}</option>)}
                   </optgroup>
                 ))}
-              </select>
-              <select className="nxrp-sel" aria-label="กรองตามผู้ทำรายการ" value={who} onChange={(e) => filter(() => setWho(e.target.value))}>
+              </Select>
+              <Select className="nxrp-sel" aria-label="กรองตามผู้ทำรายการ" value={who} onChange={(e) => filter(() => setWho(e.target.value))}>
                 <option value="all">ผู้ทำรายการ: ทุกคน</option>
                 {people.map((p) => <option key={p} value={p}>{whoText(p)}</option>)}
-              </select>
+              </Select>
               <input type="search" className="nxsr-find" placeholder="ค้นหารหัส ชื่อ ผู้รับ หมายเหตุ เลขอ้างอิง" aria-label="ค้นหารายการ" value={query} onChange={(e) => filter(() => setQuery(e.target.value))} />
-              <select className="nxrp-sel nxsr-sortsel" aria-label="เรียงตาม" value={`${sortKey}:${dir}`}
+              <Select className="nxrp-sel nxsr-sortsel" aria-label="เรียงตาม" value={`${sortKey}:${dir}`}
                 onChange={(e) => { const [k, d] = e.target.value.split(":"); setSortKey(k as SortKey); setDir(d === "1" ? 1 : -1); setPage(1); }}>
                 {(Object.keys(SORTS) as SortKey[]).flatMap((k) => [
                   <option key={`${k}:-1`} value={`${k}:-1`}>{`${SORTS[k]} ${k === "date" ? "ใหม่→เก่า" : "ฮ→ก"}`}</option>,
                   <option key={`${k}:1`} value={`${k}:1`}>{`${SORTS[k]} ${k === "date" ? "เก่า→ใหม่" : "ก→ฮ"}`}</option>,
                 ])}
-              </select>
+              </Select>
               <button type="button" className="nxr-btn" disabled={exporting || list.length === 0} onClick={exportXlsx}><Download aria-hidden="true" />{exporting ? "กำลังสร้าง…" : "Excel"}</button>
             </div>
           </div>

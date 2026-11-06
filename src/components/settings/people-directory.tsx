@@ -382,10 +382,10 @@ function PeopleDirectoryInner({ kind, people, departments, jobTitles, search, in
           </div>
           <div className="nxset-acts">
             {deptNames.length > 0 && (
-              <select className="nxset-sel" aria-label="แผนก" value={dept} onChange={(e) => { setDept(e.target.value); setPage(0); }}>
+              <Select className="nxset-sel" aria-label="แผนก" value={dept} onChange={(e) => { setDept(e.target.value); setPage(0); }}>
                 <option value={ALL_DEPTS}>ทุกแผนก</option>
                 {deptNames.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
+              </Select>
             )}
             <div className="nx-seg" role="group" aria-label="มุมมอง">
               <button type="button" aria-pressed={view === "card"} onClick={() => setView("card")}>การ์ดรูป</button>

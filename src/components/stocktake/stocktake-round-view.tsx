@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -189,14 +190,14 @@ export function StocktakeRoundView({
                 <input className="nxst-in" type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder={view === "unreg" ? "ค้นหารหัส ที่พบ" : "ค้นหารหัส ชื่อ หมวด ที่ตั้ง"} aria-label="ค้นหา" />
                 {view === "pending" && (
                   <>
-                    <select className="nxst-in" value={site} onChange={(e) => { setSite(e.target.value); setPage(1); }} aria-label="สาขา">
+                    <Select className="nxst-in" value={site} onChange={(e) => { setSite(e.target.value); setPage(1); }} aria-label="สาขา">
                       <option value="">ทุกสาขา</option>
                       {siteOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                    <select className="nxst-in" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="หมวด">
+                    </Select>
+                    <Select className="nxst-in" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="หมวด">
                       <option value="">ทุกหมวด</option>
                       {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    </Select>
                   </>
                 )}
                 {sessionOpen && view === "pending" && typeof place === "string" && (

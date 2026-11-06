@@ -183,8 +183,8 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
         </div>
         {range === "custom" && month == null && (
           <div className="nxh-custom nx-still">
-            <label>ปิดตั้งแต่วันที่<DatePicker value={from} onChange={(nv: string) => { setFrom(nv); setPage(0); }} max={to || undefined} quick="from" /></label>
-            <label>ถึงวันที่<DatePicker value={to} onChange={(nv: string) => { setTo(nv); setPage(0); }} min={from || undefined} quick="to" /></label>
+            <label>ปิดตั้งแต่วันที่<DatePicker aria-label="ปิดตั้งแต่วันที่" value={from} onChange={(nv: string) => { setFrom(nv); setPage(0); }} max={to || undefined} quick="from" /></label>
+            <label>ถึงวันที่<DatePicker aria-label="ถึงวันที่" value={to} onChange={(nv: string) => { setTo(nv); setPage(0); }} min={from || undefined} quick="to" /></label>
           </div>
         )}
 

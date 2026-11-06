@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Suspense, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Columns3, Download, Printer, Search, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
@@ -197,7 +198,7 @@ export function NxOpsTable<T>({
         )}
         <div className="nxop-acts">
           {sortable.length > 0 && (
-            <select className="nxdm-in nxop-sort" aria-label="เรียงตาม" value={sortKey ? `${sortKey}|${sortDir}` : ""}
+            <Select className="nxdm-in nxop-sort" aria-label="เรียงตาม" value={sortKey ? `${sortKey}|${sortDir}` : ""}
               onChange={(e) => {
                 const [key, dir] = e.target.value.split("|");
                 setSortKey(key || null); setSortDir(dir === "desc" ? "desc" : "asc"); setPage(1);
@@ -207,7 +208,7 @@ export function NxOpsTable<T>({
                 <option key={`${c.key}|asc`} value={`${c.key}|asc`}>{c.label} ↑</option>,
                 <option key={`${c.key}|desc`} value={`${c.key}|desc`}>{c.label} ↓</option>,
               ])}
-            </select>
+            </Select>
           )}
           {filterable.length > 0 && (
             <button type="button" className="nxr-btn" aria-expanded={panel === "filters"} aria-controls={`${uid}-f`} aria-pressed={filtersOn || undefined}

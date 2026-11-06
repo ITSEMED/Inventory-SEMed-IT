@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -239,12 +240,12 @@ export function TemplateEditor({
                         {labelErr && <p className="nxcl-err" id={`e-item-${i}-label`}>{labelErr}</p>}
                         {!isSec && (
                           <div className="ex">
-                            <select
+                            <Select
                               className="nxcl-in" value={r.kind} aria-label={`ชนิดของข้อที่ ${no}`}
                               onChange={(e) => { const kind = e.target.value as PmItemKindValue; patch(r.key, { kind, required: kind !== "text" }); }}
                             >
                               {ITEM_KINDS.map((k) => <option key={k} value={k}>{ITEM_KIND_LABEL[k]}</option>)}
-                            </select>
+                            </Select>
                             <button type="button" className="nxcl-sw" aria-pressed={r.required} aria-label={`บังคับตอบ: ${what}`} onClick={() => patch(r.key, { required: !r.required })}>บังคับ</button>
                             {r.kind === "number" && (
                               <>
@@ -294,16 +295,16 @@ export function TemplateEditor({
                 <div className="nxcl-two">
                   <div className="nxcl-fld">
                     <label htmlFor="f-deviceType">ชนิดอุปกรณ์ *</label>
-                    <select id="f-deviceType" className="nxcl-in" value={deviceType} onChange={(e) => setDeviceType(e.target.value)} aria-invalid={errors.deviceType ? true : undefined}>
+                    <Select id="f-deviceType" className="nxcl-in" value={deviceType} onChange={(e) => setDeviceType(e.target.value)} aria-invalid={errors.deviceType ? true : undefined}>
                       {DEVICE_TYPES.map((d) => <option key={d} value={d}>{PM_DEVICE_TYPE_LABEL[d as keyof typeof PM_DEVICE_TYPE_LABEL]}</option>)}
-                    </select>
+                    </Select>
                     {errors.deviceType && <p className="nxcl-err">{errors.deviceType}</p>}
                   </div>
                   <div className="nxcl-fld">
                     <label htmlFor="f-cycle">รอบ *</label>
-                    <select id="f-cycle" className="nxcl-in" value={cycle} onChange={(e) => setCycle(e.target.value)} aria-invalid={errors.cycle ? true : undefined}>
+                    <Select id="f-cycle" className="nxcl-in" value={cycle} onChange={(e) => setCycle(e.target.value)} aria-invalid={errors.cycle ? true : undefined}>
                       {CYCLES.map((c) => <option key={c} value={c}>{PM_CYCLE_LABEL[c]}</option>)}
-                    </select>
+                    </Select>
                     {errors.cycle && <p className="nxcl-err">{errors.cycle}</p>}
                   </div>
                 </div>

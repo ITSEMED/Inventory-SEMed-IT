@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FileText } from "lucide-react";
@@ -35,9 +36,9 @@ export function NxBudgetPdf({ spec, name, label = "ดาวน์โหลด P
 
   return (
     <div className="nxbg-pdf">
-      <select className="nxbg-in" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
+      <Select className="nxbg-in" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
         {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`${c.label} ${c.pt}pt`}</option>)}
-      </select>
+      </Select>
       <div className="nx-seg" role="group" aria-label="โหมดสีของ PDF" title="โหมดสีของ PDF">
         <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
         <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>

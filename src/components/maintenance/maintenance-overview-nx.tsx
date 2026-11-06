@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -244,14 +245,14 @@ export function MaintenanceOverviewNx({ visits, vendors, todayKey, nowHM }: {
                   <Search aria-hidden="true" />
                   <input type="search" value={q} onChange={(e) => refilter(() => setQ(e.target.value))} placeholder="ค้นหาเลขที่ อุปกรณ์ ร้าน" aria-label="ค้นหาใบงานที่ปิดแล้ว" />
                 </label>
-                <select className="nxmv-sel" value={kind} onChange={(e) => refilter(() => setKind(e.target.value))} aria-label="ประเภทงาน">
+                <Select className="nxmv-sel" value={kind} onChange={(e) => refilter(() => setKind(e.target.value))} aria-label="ประเภทงาน">
                   <option value="">ทุกประเภทงาน</option>
                   <option value="corrective">{VISIT_KIND_LABEL.corrective}</option>
                   <option value="preventive">{VISIT_KIND_LABEL.preventive}</option>
-                </select>
-                <select className="nxmv-sel" value={period} onChange={(e) => refilter(() => setPeriod(e.target.value as Period))} aria-label="ช่วงเวลา">
+                </Select>
+                <Select className="nxmv-sel" value={period} onChange={(e) => refilter(() => setPeriod(e.target.value as Period))} aria-label="ช่วงเวลา">
                   {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
-                </select>
+                </Select>
               </div>
               <div className="nxmv-sums">
                 <div><em>ใบงานที่แสดง</em><b>{filtered.length}</b></div>

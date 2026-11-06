@@ -1,5 +1,6 @@
 "use client";
 
+import { DateTimePicker } from "@/components/ui/time-picker";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -146,10 +147,10 @@ export function ChangeResultDialog({ row, nowMs, incidents, rcaCases, onClose }:
           </Field>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
             <Field label="เริ่มจริง" required error={errors.startedAt} id="f-startedAt">
-              <Input type="datetime-local" value={f.startedAt} onChange={(e) => set("startedAt", e.target.value)} />
+              <DateTimePicker value={f.startedAt} onChange={(nv: string) => set("startedAt", nv)} quick="past" />
             </Field>
             <Field label="เสร็จจริง" required error={errors.endedAt} id="f-endedAt">
-              <Input type="datetime-local" value={f.endedAt} onChange={(e) => set("endedAt", e.target.value)} />
+              <DateTimePicker value={f.endedAt} onChange={(nv: string) => set("endedAt", nv)} quick="past" />
             </Field>
             <Field label="ระบบหยุดจริง (นาที)" required error={errors.actualDowntimeMinutes} id="f-actualDowntimeMinutes">
               <Input type="number" inputMode="numeric" min={0} value={f.down} onChange={(e) => set("down", e.target.value)} />

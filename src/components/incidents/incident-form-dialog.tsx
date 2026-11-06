@@ -1,5 +1,6 @@
 "use client";
 
+import { DateTimePicker } from "@/components/ui/time-picker";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -162,7 +163,7 @@ export function IncidentFormDialog({ row, vendors, open, onOpenChange }: {
                       {i < TIME_FIELDS.length - 1 && <span aria-hidden="true" className="absolute bottom-0 left-[9px] top-5 w-px bg-border" />}
                       <Field label={label} required={key === "detectedAt"} error={error} hint={error ? undefined : tl[key].hint || undefined} id={`f-${key}`}>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                          <Input type="datetime-local" value={f[key]} onChange={(e) => set(key, e.target.value)} />
+                          <DateTimePicker value={f[key]} onChange={(nv: string) => set(key, nv)} quick="past" />
                           <Button type="button" variant="outline" onClick={() => set(key, nowInput())} aria-label={`ใส่เวลาตอนนี้ในช่อง ${label}`}>ตอนนี้</Button>
                         </div>
                       </Field>

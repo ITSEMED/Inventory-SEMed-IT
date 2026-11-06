@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Columns3, Search, SlidersHorizontal } from "lucide-react";
@@ -189,7 +190,7 @@ export function NxFinanceTable<T>({
         )}
         <div className="nxfn-tools">
           {sortableColumns.length > 0 && (
-            <select className="nxdm-in" aria-label="เรียงตาม" value={sortKey ? `${sortKey}|${sortDir}` : ""}
+            <Select className="nxdm-in" aria-label="เรียงตาม" value={sortKey ? `${sortKey}|${sortDir}` : ""}
               onChange={(e) => {
                 const [key, dir] = e.target.value.split("|");
                 setSortKey(key || null); setSortDir(dir === "desc" ? "desc" : "asc"); setPage(1);
@@ -199,7 +200,7 @@ export function NxFinanceTable<T>({
                 <option key={`${c.key}|asc`} value={`${c.key}|asc`}>{c.label} ↑</option>,
                 <option key={`${c.key}|desc`} value={`${c.key}|desc`}>{c.label} ↓</option>,
               ])}
-            </select>
+            </Select>
           )}
           {hasFilterPanel && (
             <button type="button" className="nxr-btn" aria-expanded={panel === "filters"} onClick={() => setPanel(panel === "filters" ? null : "filters")}>
@@ -290,9 +291,9 @@ export function NxFinanceTable<T>({
           <span>แสดง {(first + 1).toLocaleString("th-TH")}–{Math.min(first + perPage, filtered.length).toLocaleString("th-TH")} จาก {filtered.length.toLocaleString("th-TH")} รายการ</span>
           <div>
             <button type="button" className="nxr-btn" disabled={safePage === 1} onClick={() => setPage(safePage - 1)}>ก่อนหน้า</button>
-            <select className="nxdm-in nxfn-pgsel" aria-label="ไปหน้า" value={safePage} onChange={(e) => setPage(Number(e.target.value))}>
+            <Select className="nxdm-in nxfn-pgsel" aria-label="ไปหน้า" value={safePage} onChange={(e) => setPage(Number(e.target.value))}>
               {Array.from({ length: totalPages }, (_, i) => <option key={i + 1} value={i + 1}>หน้า {i + 1} / {totalPages}</option>)}
-            </select>
+            </Select>
             <button type="button" className="nxr-btn" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>ถัดไป</button>
           </div>
         </div>

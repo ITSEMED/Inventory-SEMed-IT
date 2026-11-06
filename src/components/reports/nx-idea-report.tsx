@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,9 +23,9 @@ export function IdeaReportActions({ fy, years, rows, generatedAt, preparedBy }: 
   const excel = React.useMemo(() => ideaReportExcelRows(rows), [rows]);
   return (
     <div className="nxir-bar">
-      <select className="nxir-in" aria-label="ปีงบประมาณ" value={fy} onChange={(e) => router.push(`/reports/ideas?fy=${e.target.value}`)}>
+      <Select className="nxir-in" aria-label="ปีงบประมาณ" value={fy} onChange={(e) => router.push(`/reports/ideas?fy=${e.target.value}`)}>
         {years.map((y) => <option key={y} value={y}>ปีงบ {y}</option>)}
-      </select>
+      </Select>
       <Link className="nxr-btn" href={`/reports/ideas/present?fy=${fy}`}><Presentation aria-hidden="true" />นำเสนอ</Link>
       <NxPdfActions pdfSpec={spec} pdfName={`ideas-report-${fy}`} excelRows={excel} excelName={`ideas-report-${fy}`} />
     </div>

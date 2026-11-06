@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -233,10 +234,10 @@ export function UnassignedNxView({ rows, floors, rooms, canAssign, initial }: {
         <div className="nxrm-tools">
           <input className="nxrm-in" type="search" value={q} onChange={(e) => { setQ(e.target.value); setPageNo(0); }}
             placeholder="ค้นรหัส ชื่อเครื่อง ยี่ห้อ S/N ผู้ถือครอง" aria-label="ค้นหาเครื่อง" />
-          <select className="nxrm-in" value={dept} onChange={(e) => { setDept(e.target.value); setPageNo(0); }} aria-label="แผนก">
+          <Select className="nxrm-in" value={dept} onChange={(e) => { setDept(e.target.value); setPageNo(0); }} aria-label="แผนก">
             <option value="">ทุกแผนก</option>
             {depts.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </Select>
         </div>
 
         <section className="nx-card nxrm-tc" aria-label="รายการเครื่อง">
@@ -264,7 +265,7 @@ export function UnassignedNxView({ rows, floors, rooms, canAssign, initial }: {
             <b>เลือก {pickedIds.length} เครื่อง</b>
             <button type="button" className="nxrm-clr" onClick={() => { setPicked(new Set()); setRoomErr(""); }}>ล้างที่เลือก</button>
             <div className="nxrm-dsel">
-              <select className="nxrm-in" value={room} aria-label="ห้องปลายทาง" aria-invalid={roomErr ? true : undefined} aria-describedby={roomErr ? "nxrm-room-pick-err" : undefined}
+              <Select className="nxrm-in" value={room} aria-label="ห้องปลายทาง" aria-invalid={roomErr ? true : undefined} aria-describedby={roomErr ? "nxrm-room-pick-err" : undefined}
                 onChange={(e) => { setRoom(e.target.value); setRoomErr(""); }}>
                 <option value="">{rooms.length ? "เลือกห้อง" : "ยังไม่มีห้องในผังชั้น"}</option>
                 {groups.map((g) => (
@@ -272,7 +273,7 @@ export function UnassignedNxView({ rows, floors, rooms, canAssign, initial }: {
                     {rooms.filter((r) => r.group === g).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                   </optgroup>
                 ))}
-              </select>
+              </Select>
               {roomErr && <span className="nxrm-err" id="nxrm-room-pick-err" role="alert">{roomErr}</span>}
             </div>
             <button type="button" className="nxrm-go" onClick={submit} aria-busy={pending || undefined}>

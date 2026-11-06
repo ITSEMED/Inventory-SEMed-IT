@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -70,13 +71,13 @@ export function TableTools<T>({ tools, cols, placeholder, exportName, exportRows
   return (
     <div className="nxsr-tools">
       <input type="search" className="nxsr-find" placeholder={placeholder} aria-label={placeholder} value={tools.query} onChange={(e) => tools.setQuery(e.target.value)} />
-      <select className="nxrp-sel nxsr-sortsel" aria-label="เรียงตาม" value={`${tools.sortKey}:${tools.dir}`}
+      <Select className="nxrp-sel nxsr-sortsel" aria-label="เรียงตาม" value={`${tools.sortKey}:${tools.dir}`}
         onChange={(e) => { const [k, d] = e.target.value.split(":"); tools.setSort(k, d === "1" ? 1 : -1); }}>
         {cols.flatMap((c) => [
           <option key={`${c.key}:-1`} value={`${c.key}:-1`}>{`${c.label} ${c.numeric ? "มาก→น้อย" : "ฮ→ก"}`}</option>,
           <option key={`${c.key}:1`} value={`${c.key}:1`}>{`${c.label} ${c.numeric ? "น้อย→มาก" : "ก→ฮ"}`}</option>,
         ])}
-      </select>
+      </Select>
       <button type="button" className="nxr-btn" disabled={busy || tools.shown.length === 0} onClick={run}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "Excel"}</button>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -176,10 +177,10 @@ function MetricForm({ metric, unit, onCancel, onSaved }: { metric: MetricSetting
   const month = (key: "fromMonth" | "toMonth", label: string) => (
     <label className="nxdm-fld">
       {label}
-      <select className="nxdm-in" value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
+      <Select className="nxdm-in" value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
         <option value="">ไม่ระบุ</option>
         {TH_MONTHS.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}
-      </select>
+      </Select>
     </label>
   );
   const area = (key: "objective" | "indicator" | "formula", label: string) => (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { Loader2, Plus, Save, Search, Trash2, Undo2, Upload, X } from "lucide-react";
@@ -239,11 +240,11 @@ export function KpiFormLayoutEditor() {
           <NumInput label="ขนาดตัวอักษร" value={p.fontSize} onFocus={pushHistory} onChange={(v) => updateFieldClamped(key, "fontSize", v)} />
           <label>
             จัดแนว
-            <select className="nxpf-in" value={p.align} onChange={(e) => { pushHistory(); updateField(key, { align: e.target.value as KpiFieldPlacementInput["align"] }); }}>
+            <Select aria-label="จัดแนว" className="nxpf-in" value={p.align} onChange={(e) => { pushHistory(); updateField(key, { align: e.target.value as KpiFieldPlacementInput["align"] }); }}>
               <option value="left">ซ้าย</option>
               <option value="center">กลาง</option>
               <option value="right">ขวา</option>
-            </select>
+            </Select>
           </label>
         </div>
         <NudgePad hint="สำหรับจอสัมผัส หรือเล็งให้ตรงเส้นของตาราง" onNudge={(dx, dy) => nudge(key, dx, dy)} />

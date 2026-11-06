@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -165,13 +166,13 @@ export function ContractsListView({ rows, totalValue, vendorOptions, assetOption
           <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} placeholder="ค้นหาเลขที่ ชื่อสัญญา ผู้ให้บริการ หรือ SLA" aria-label="ค้นหาสัญญา" />
         </label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, minWidth: 0, maxWidth: "100%" }}>
-          <select className="nxdm-in nxcn-sort" style={{ width: "auto" }} aria-label="เรียงตาม" value={`${sort.key}|${sort.dir}`}
+          <Select className="nxdm-in nxcn-sort" style={{ width: "auto" }} aria-label="เรียงตาม" value={`${sort.key}|${sort.dir}`}
             onChange={(e) => { const [key, dir] = e.target.value.split("|"); setSort({ key, dir: dir === "-1" ? -1 : 1 }); }}>
             {sortable.flatMap((c) => [
               <option key={`${c.key}|1`} value={`${c.key}|1`}>{c.label} ↑</option>,
               <option key={`${c.key}|-1`} value={`${c.key}|-1`}>{c.label} ↓</option>,
             ])}
-          </select>
+          </Select>
           <button type="button" className="nxr-btn" onClick={exportXlsx} disabled={!sorted.length}><Download aria-hidden="true" />ส่งออก Excel</button>
         </div>
       </div>

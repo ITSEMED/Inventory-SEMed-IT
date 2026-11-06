@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Fragment, useMemo, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -372,9 +373,9 @@ export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, canDelet
           <div className="nxi-tools">
             <input type="search" className="nxi-q" value={query} placeholder="ค้นหาเรื่อง สาเหตุ หรือผู้ให้บริการ" aria-label="ค้นหาในทะเบียน" onChange={(e) => { setQuery(e.target.value); reset(); }} />
             <div className="nxi-tools-r">
-              <select className="nxrp-sel nxi-sortsel" value={sort.key} aria-label="เรียงตาม" onChange={(e) => { setSort({ key: e.target.value as IncidentSortKey, dir: -1 }); reset(); }}>
+              <Select className="nxrp-sel nxi-sortsel" value={sort.key} aria-label="เรียงตาม" onChange={(e) => { setSort({ key: e.target.value as IncidentSortKey, dir: -1 }); reset(); }}>
                 {SORT_KEYS.map((k) => <option key={k} value={k}>{`เรียงตาม: ${INCIDENT_SORT_LABEL[k]}`}</option>)}
-              </select>
+              </Select>
               <div className="nx-seg" role="group" aria-label="การจัดกลุ่มรายการ">
                 {GROUPS.map((g) => <button key={g.key} type="button" aria-pressed={groupBy === g.key} onClick={() => { setGroupBy(g.key); reset(); }}>{g.label}</button>)}
               </div>
@@ -405,9 +406,9 @@ export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, canDelet
                 <div className="nxi-pager">
                   <p>แสดง <b>{page.from}–{page.to}</b> จาก <b>{shown.length}</b> รายการ</p>
                   <div className="nxi-pager-r">
-                    <select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); reset(); }}>
+                    <Select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); reset(); }}>
                       {INCIDENT_PAGE_SIZES.map((s) => <option key={s} value={s}>{`หน้าละ ${s} รายการ`}</option>)}
-                    </select>
+                    </Select>
                     <button type="button" className="nxr-btn" disabled={page.page <= 1} onClick={() => turn(page.page - 1)}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
                     <span className="pg" aria-live="polite">หน้า {page.page} จาก {page.pages}</span>
                     <button type="button" className="nxr-btn" disabled={page.page >= page.pages} onClick={() => turn(page.page + 1)}>ถัดไป<ChevronRight aria-hidden="true" /></button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Check, ChevronRight, Copy, KeyRound, Loader2 } from "lucide-react";
@@ -179,11 +180,11 @@ export function ExternalApiKeysView({ initialKeys, nameMap, days, calls, baseUrl
     </div>
   ));
   const callFilter = (
-    <select className="nxdm-in" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="กรองการเรียกตาม key" style={{ width: "auto", maxWidth: "100%" }}>
+    <Select className="nxdm-in" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="กรองการเรียกตาม key" style={{ width: "auto", maxWidth: "100%" }}>
       <option value="all">ทุก key</option>
       {keys.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
       <option value="none">ไม่ระบุ key (401)</option>
-    </select>
+    </Select>
   );
 
   const scopeButtons = (inDialog: boolean) => SCOPES.map((s, i) => {

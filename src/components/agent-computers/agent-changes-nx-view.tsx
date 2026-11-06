@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { AgentChangeKind, AgentChangeSeverity } from "@prisma/client";
@@ -75,10 +76,10 @@ export function AgentChangesNxView({ rows, days, nowMs, truncated }: { rows: Cha
               {s === "all" ? "ทั้งหมด" : SEVERITY_LABEL[s]}<i>{sevCount(s)}</i>
             </button>
           ))}
-          <select className="nxag-sel" aria-label="กรองตามประเภทการเปลี่ยนแปลง" value={kind} onChange={(e) => { setKind(e.target.value as "all" | AgentChangeKind); reset(); }}>
+          <Select className="nxag-sel" aria-label="กรองตามประเภทการเปลี่ยนแปลง" value={kind} onChange={(e) => { setKind(e.target.value as "all" | AgentChangeKind); reset(); }}>
             <option value="all">ทุกประเภท</option>
             {kinds.map((k) => <option key={k} value={k}>{CHANGE_KIND_LABEL[k] ?? k}</option>)}
-          </select>
+          </Select>
           <input className="nxag-in nxag-search" type="search" placeholder="ค้นหาเครื่อง / รายละเอียด" aria-label="ค้นหาการเปลี่ยนแปลง" value={query} onChange={(e) => { setQuery(e.target.value); reset(); }} />
           <span className="sp" />
           <button type="button" className="nxag-fc" aria-pressed={merge} onClick={() => { setMerge(!merge); reset(); }}>รวมรายการที่ซ้ำกัน</button>

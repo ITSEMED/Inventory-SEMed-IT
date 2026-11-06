@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -125,13 +126,13 @@ function ColMenu<T>({ cols, visible, onToggle }: { cols: Col<T>[]; visible: Set<
 
 function SortSelect<T>({ cols, visible, sort, onSort }: { cols: Col<T>[]; visible: Set<string>; sort: SortState; onSort: (s: SortState) => void }) {
   return (
-    <select className="nxph-sortsel" aria-label="เรียงตาม" value={`${sort.key}|${sort.dir}`}
+    <Select className="nxph-sortsel" aria-label="เรียงตาม" value={`${sort.key}|${sort.dir}`}
       onChange={(e) => { const [key, dir] = e.target.value.split("|"); onSort({ key, dir: dir === "-1" ? -1 : 1 }); }}>
       {cols.filter((c) => !c.noSort && c.sortValue && (c.lock || visible.has(c.key))).flatMap((c) => [
         <option key={`${c.key}|1`} value={`${c.key}|1`}>เรียง: {c.label} ↑</option>,
         <option key={`${c.key}|-1`} value={`${c.key}|-1`}>เรียง: {c.label} ↓</option>,
       ])}
-    </select>
+    </Select>
   );
 }
 

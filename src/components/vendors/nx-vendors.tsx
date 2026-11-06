@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -395,13 +396,13 @@ export function NxVendors({ vendors, todayISO, initialView, initialSelected }: {
       <div className="nxvd-bh">
         <h2>{view === "table" ? "ทะเบียนร้าน" : "รายชื่อร้าน"}<span>{rows.length} ร้าน</span></h2>
         <div className="nxvd-tools">
-          <select className="nxvd-sortsel" aria-label="เรียงตาม" value={`${sort.key}|${sort.dir}`}
+          <Select className="nxvd-sortsel" aria-label="เรียงตาม" value={`${sort.key}|${sort.dir}`}
             onChange={(e) => { const [key, dir] = e.target.value.split("|"); setSort({ key, dir: dir === "-1" ? -1 : 1 }); }}>
             {sortable.flatMap((c) => [
               <option key={`${c.key}|1`} value={`${c.key}|1`}>เรียง: {c.label} ↑</option>,
               <option key={`${c.key}|-1`} value={`${c.key}|-1`}>เรียง: {c.label} ↓</option>,
             ])}
-          </select>
+          </Select>
           {view === "table" && (
             <Pop summary="คอลัมน์" summaryClass="nxvd-btn sm">
               {columns.filter((c) => c.label).map((c) => (

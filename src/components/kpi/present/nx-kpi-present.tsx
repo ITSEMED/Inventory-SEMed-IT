@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -927,9 +928,9 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
             <div className="nxpz-brand"><b>นำเสนอ KPI</b><span>{teamLabel ? shortRole(teamLabel) : "ทุกทีม"} · {shown.length} ตัวชี้วัด</span></div>
             <div className="nxpz-month">
               <button type="button" className="nxr-btn ico" aria-label="เดือนก่อนหน้า" disabled={month <= 1} onClick={() => refilter({ month: month - 1 })}><ChevronLeft aria-hidden="true" /></button>
-              <select className="nxpz-sel" aria-label="เดือนที่นำเสนอ" value={month} onChange={(e) => refilter({ month: Number(e.target.value) })}>
+              <Select className="nxpz-sel" aria-label="เดือนที่นำเสนอ" value={month} onChange={(e) => refilter({ month: Number(e.target.value) })}>
                 {monthNames.full.slice(0, maxMonth).map((t, i) => <option key={t} value={i + 1}>{t} {be}{i + 1 === inProgressMonth ? " (ยังไม่จบ)" : ""}</option>)}
-              </select>
+              </Select>
               <button type="button" className="nxr-btn ico" aria-label="เดือนถัดไป" disabled={month >= maxMonth} onClick={() => refilter({ month: month + 1 })}><ChevronRight aria-hidden="true" /></button>
             </div>
             <button type="button" className="nxr-btn nxpz-ftoggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}><Filter aria-hidden="true" />ตัวกรอง{team || statusFilter ? " · ใช้อยู่" : ""}</button>

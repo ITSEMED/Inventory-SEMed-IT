@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Plus, X } from "lucide-react";
@@ -286,9 +287,9 @@ export function ChangesView({ rows, systems, days, businessHoursText, viewer, ca
             <div className="nxcg-tools">
               <input type="search" className="nxcg-q" value={query} placeholder="ค้นหาเรื่อง เลขที่ ระบบ หรือผู้ลงมือ" aria-label="ค้นหาในทะเบียน" onChange={(e) => { setQuery(e.target.value); setPageNo(1); }} />
               <div className="nxcg-tools-r">
-                <select className="nxrp-sel nxcg-sortsel" value={sort.key} aria-label="เรียงตาม" onChange={(e) => { setSort({ key: e.target.value as SortKey, dir: -1 }); setPageNo(1); }}>
+                <Select className="nxrp-sel nxcg-sortsel" value={sort.key} aria-label="เรียงตาม" onChange={(e) => { setSort({ key: e.target.value as SortKey, dir: -1 }); setPageNo(1); }}>
                   {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => <option key={k} value={k}>{`เรียงตาม: ${SORT_LABEL[k]}`}</option>)}
-                </select>
+                </Select>
                 <div className="nx-seg" role="group" aria-label="การจัดกลุ่มรายการ">
                   {GROUPS.map((g) => <button key={g.key} type="button" aria-pressed={groupBy === g.key} onClick={() => { setGroupBy(g.key); setPageNo(1); }}>{g.label}</button>)}
                 </div>
@@ -333,9 +334,9 @@ export function ChangesView({ rows, systems, days, businessHoursText, viewer, ca
                 <div className="nxcg-pager">
                   <p>แสดง <b>{from + 1}–{from + pageRows.length}</b> จาก <b>{shown.length}</b> ใบ</p>
                   <div className="nxcg-pager-r">
-                    <select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); }}>
+                    <Select className="nxrp-sel" value={pageSize} aria-label="จำนวนรายการต่อหน้า" onChange={(e) => { setPageSize(Number(e.target.value)); setPageNo(1); }}>
                       {PAGE_SIZES.map((s) => <option key={s} value={s}>{`หน้าละ ${s} ใบ`}</option>)}
-                    </select>
+                    </Select>
                     <button type="button" className="nxr-btn" disabled={page <= 1} onClick={() => { setPageNo(page - 1); toList(); }}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
                     <span className="pg" aria-live="polite">หน้า {page} จาก {pages}</span>
                     <button type="button" className="nxr-btn" disabled={page >= pages} onClick={() => { setPageNo(page + 1); toList(); }}>ถัดไป<ChevronRight aria-hidden="true" /></button>

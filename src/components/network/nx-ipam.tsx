@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -309,9 +310,9 @@ function AddressTable({ base, model, filter, picked, query, onQuery, sort, onSor
         <h2 id="nxip-h-list">ตาราง address <span>{summary}</span></h2>
         <div className="nxip-tools">
           <input className="nxip-in" type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="ค้นหา IP ชื่อ รหัส MAC ที่ตั้ง" aria-label="ค้นหาในวงนี้" />
-          <select className="nxip-sort" aria-label="เรียงตาม" value={SORT_OPTIONS.some((o) => o.key === sort.key) ? sort.key : "ip"} onChange={(e) => onSort({ key: e.target.value as SortKey, dir: 1 })}>
+          <Select className="nxip-sort" aria-label="เรียงตาม" value={SORT_OPTIONS.some((o) => o.key === sort.key) ? sort.key : "ip"} onChange={(e) => onSort({ key: e.target.value as SortKey, dir: 1 })}>
             {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       <div className="nxip-scroll">

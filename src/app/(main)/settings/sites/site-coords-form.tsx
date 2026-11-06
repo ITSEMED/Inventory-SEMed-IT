@@ -120,9 +120,9 @@ function SiteEditor({ site }: { site: SiteRow }) {
           {errors.name && <span className="nxdm-err" id={`${fid}-name-e`}>{errors.name}</span>}
         </label>
         <label className="nxdm-fld" htmlFor={`${fid}-kind`}>ประเภท
-          <select id={`${fid}-kind`} className="nxdm-in" value={kind} onChange={(e) => setKind(e.target.value as SiteKind)}>
+          <Select aria-label="ประเภท" id={`${fid}-kind`} className="nxdm-in" value={kind} onChange={(e) => setKind(e.target.value as SiteKind)}>
             {(Object.keys(KIND_LABEL) as SiteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="nxdm-fld" htmlFor={`${fid}-lat`}>ละติจูด
           <input id={`${fid}-lat`} className="nxdm-in" type="number" step="0.000001" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} placeholder="13.756300" aria-invalid={!!errors.lat} aria-describedby={errors.lat ? `${fid}-lat-e` : undefined} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "@/components/ui/time-picker";
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -335,15 +336,15 @@ function RoundForm({ draft: d, set, pending, error, onSave, onCancel, saveLabel,
     <div className="grid gap-2.5">
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {/* วันที่กินเต็มบรรทัดเสมอ ส่วนช่องเวลา 3 ช่อง: ทดสอบจริงบนจอ 375px แล้วพบว่า 3 คอลัมน์แคบเกินไป —
-          ไอคอนนาฬิกาในตัว <input type="time"> ของ Chrome ต้องการความกว้างขั้นต่ำ ไม่งั้นถูกครอบตัดครึ่งไอคอน
+          ไอคอนนาฬิกาในตัว <TimePicker  /> ของ Chrome ต้องการความกว้างขั้นต่ำ ไม่งั้นถูกครอบตัดครึ่งไอคอน
           (2 ช่องแรกในบรรดา 3 ช่องโดนตัดจริง เหลือแค่ช่องขวาสุดที่แสดงไอคอนเต็ม)
           จึงสแตกเต็มบรรทัดบนมือถือ แล้วค่อยเรียง 3 คอลัมน์ตอนจอกว้างพอ (sm: ขึ้นไป) */}
       <Field label="วันที่ช่างเข้า" required><DatePicker value={d.visitDate} onChange={(v) => set("visitDate", v)} /></Field>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {/* type="time" ให้คีย์บอร์ดมือถือขึ้นแป้นเวลา — ค่าที่ได้เป็น "HH:mm" ตรงกับที่เก็บใน DB พอดี */}
-        <Field label="เวลานัด"><Input type="time" value={d.scheduledTime} onChange={(e) => set("scheduledTime", e.target.value)} /></Field>
-        <Field label="เข้าจริง"><Input type="time" value={d.startTime} onChange={(e) => set("startTime", e.target.value)} /></Field>
-        <Field label="ออก"><Input type="time" value={d.endTime} onChange={(e) => set("endTime", e.target.value)} /></Field>
+        <Field label="เวลานัด"><TimePicker value={d.scheduledTime} onChange={(nv: string) => set("scheduledTime", nv)} /></Field>
+        <Field label="เข้าจริง"><TimePicker value={d.startTime} onChange={(nv: string) => set("startTime", nv)} /></Field>
+        <Field label="ออก"><TimePicker value={d.endTime} onChange={(nv: string) => set("endTime", nv)} /></Field>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

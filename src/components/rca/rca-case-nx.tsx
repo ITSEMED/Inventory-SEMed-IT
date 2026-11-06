@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import { viewerImages } from "@/lib/image-viewer.pure";
 import { useMemo, useState, useTransition, type CSSProperties } from "react";
@@ -325,10 +326,10 @@ export function RcaCaseNx({ data, owners, categories, fileUrls, meEmail, isAdmin
               </div>
               <div>
                 <label className="nxrc-lab" htmlFor="f-owner">ผู้รับผิดชอบเรื่อง</label>
-                <select id="f-owner" className="nxrc-sel2" value={draft.ownerEmail} disabled={locked} onChange={(e) => setDraft((d) => ({ ...d, ownerEmail: e.target.value }))}>
+                <Select id="f-owner" className="nxrc-sel2" value={draft.ownerEmail} disabled={locked} onChange={(e) => setDraft((d) => ({ ...d, ownerEmail: e.target.value }))}>
                   {owners.map((o) => <option key={o.email} value={o.email}>{o.name}</option>)}
                   {!owners.some((o) => o.email === draft.ownerEmail) && <option value={draft.ownerEmail}>{data.ownerName}</option>}
-                </select>
+                </Select>
               </div>
               {data.repairs.length > 0 && (
                 <>

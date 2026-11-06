@@ -1,5 +1,6 @@
 "use client";
 
+import { DateTimePicker } from "@/components/ui/time-picker";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -231,7 +232,7 @@ export function ChangeFormDialog({ row, systems, options, viewerEmail, rows, onC
               <legend className="mb-1 text-sm font-medium">{f.changeType === "emergency" ? "เวลาที่ลงมือ" : "ช่วงลงมือ"}</legend>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 <Field label="เริ่ม" required error={errors.plannedStart} id="f-plannedStart">
-                  <Input type="datetime-local" value={f.plannedStart} onChange={(e) => set("plannedStart", e.target.value)} />
+                  <DateTimePicker value={f.plannedStart} onChange={(nv: string) => set("plannedStart", nv)} quick="future" />
                 </Field>
                 <Field label="ใช้เวลา (นาที)" required error={errors.plannedMinutes} id="f-plannedMinutes">
                   <Input type="number" inputMode="numeric" min={1} value={f.plannedMinutes} onChange={(e) => set("plannedMinutes", e.target.value)} />
