@@ -529,10 +529,11 @@ export async function stopMedia(id: number): Promise<Result> {
     const today = thTodayDate();
     const yesterday = new Date(today.getTime() - 86_400_000);
     if (m.endsOn && m.endsOn < today) return fail("สื่อนี้หยุดไปแล้ว");
-    // เริ่มวันนี้หรือยังไม่ถึงวันเริ่ม: ตั้ง endsOn = เมื่อวานจะน้อยกว่า startsOn → ลบ (soft) แทน และไม่เขียนประวัติ
+    // เริ่มวันนี้หรือยังไม่ถึงวันเริ่ม: ตั้ง endsOn = เมื่อวานจะน้อยกว่า startsOn → ลบถาวรพร้อมไฟล์แทน (เหมือน deleteMedia) และไม่เขียนประวัติ
     if (m.startsOn >= today) {
-      await prisma.signageMedia.update({ where: { id }, data: { deletedAt: new Date() } });
-      await logAudit({ entity: "signage_media", entityId: id, entityRef: m.name, action: "delete", byEmail: email, summary: `หยุดสื่อ "${m.name}" ที่ยังไม่เริ่มแสดง (ลบ)` });
+      await prisma.signageMedia.delete({ where: { id } });
+      await removeObjects([m.landPath, m.portPath, m.thumbPath, ...docPaths(parseSlideDoc(m.doc))]);
+      await logAudit({ entity: "signage_media", entityId: id, entityRef: m.name, action: "delete", byEmail: email, summary: `หยุดสื่อ "${m.name}" ที่ยังไม่เริ่มแสดง (ลบถาวรพร้อมไฟล์)` });
       publish();
       return { ok: true, id };
     }
@@ -558,10 +559,15 @@ export async function deleteMedia(id: number): Promise<Result> {
   try {
     const { email } = await requireCap("signage:delete");
     if (!isPosId(id)) return fail("ไม่พบสื่อ");
-    const m = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { name: true } });
+    const m = await prisma.signageMedia.findFirst({ where: { id, deletedAt: null }, select: { name: true, landPath: true, portPath: true, thumbPath: true, doc: true } });
     if (!m) return fail("ไม่พบสื่อ");
-    await prisma.signageMedia.update({ where: { id }, data: { deletedAt: new Date() } });
-    await logAudit({ entity: "signage_media", entityId: id, entityRef: m.name, action: "delete", byEmail: email, summary: `ลบสื่อ "${m.name}"` });
+    // ลบถาวรทันที ไม่ผ่านถังขยะ (ผู้ใช้สั่ง 2569-11-06 — คลิปขนาดใหญ่ค้างใน Storage จนพื้นที่เต็ม) · เป้าหมายจอลบตาม cascade
+    // ประกาศด่วนที่อ้างสื่อนี้: mediaId เป็น null (SetNull) แล้ว buildManifest ข้ามเอง เหมือนตอนสื่อถูก soft delete
+    // รายงานการออกอากาศยังนับยอดเดิมได้ แต่ชื่อขึ้นเป็น "สื่อที่ลบแล้ว #id" (missingMediaName ใน play-report.pure.ts)
+    // ลบไฟล์หลังลบแถวสำเร็จ — ลบไฟล์พลาดกลายเป็นไฟล์กำพร้า งานรายวันเก็บให้ทีหลัง (signage-daily.ts ข้อ 4)
+    await prisma.signageMedia.delete({ where: { id } });
+    await removeObjects([m.landPath, m.portPath, m.thumbPath, ...docPaths(parseSlideDoc(m.doc))]);
+    await logAudit({ entity: "signage_media", entityId: id, entityRef: m.name, action: "delete", byEmail: email, summary: `ลบสื่อ "${m.name}" ถาวรพร้อมไฟล์` });
     publish();
     return { ok: true, id };
   } catch (e) {

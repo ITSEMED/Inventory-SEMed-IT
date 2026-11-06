@@ -47,7 +47,7 @@ async function listFlat(prefix: string): Promise<{ name: string; createdAtMs: nu
 /**
  * งานรายวันของจอประชาสัมพันธ์ (เกาะ cron notify — ห้ามเพิ่ม cron ตัวที่ 3)
  *
- * 1) สื่อที่ endsOn < วันนี้(ไทย): เขียนประวัติ → ลบไฟล์ใน Storage → soft delete (ล้าง landPath/portPath เพราะไฟล์หายแล้ว)
+ * 1) สื่อที่ endsOn < วันนี้(ไทย): เขียนประวัติ → ลบแถวถาวร → ลบไฟล์ใน Storage (ไม่ผ่านถังขยะ)
  *    กันประวัติซ้ำกับ stopMedia: stopMedia เขียนแถวประวัติที่ (name, kind, startsOn, endsOn) ตรงกับสื่อเป๊ะ
  *    จึงข้ามการเขียนประวัติเมื่อมีแถวที่ 4 ค่านี้ตรงกันอยู่แล้ว (รันซ้ำก็ไม่ซ้ำ)
  * 2) ลบรหัสผูกจอที่หมดอายุเกิน 1 วัน
@@ -71,7 +71,8 @@ export async function runSignageDaily(now: Date): Promise<SignageDailyResult> {
         const hasHistory = await prisma.signageHistory.findFirst({
           where: { name: m.name, kind: m.kind, startsOn: m.startsOn, endsOn: m.endsOn }, select: { id: true },
         });
-        const ops = [prisma.signageMedia.update({ where: { id: m.id }, data: { deletedAt: now, landPath: null, portPath: null, thumbPath: null, doc: Prisma.DbNull } })];
+        // ลบแถวถาวร ไม่ soft delete (2569-11-06 — ผู้ใช้สั่งให้สื่อที่ลบไม่ผ่านถังขยะ) · ประวัติเก็บไว้ใน signage_history แล้ว
+        const ops = [prisma.signageMedia.delete({ where: { id: m.id } })];
         if (!hasHistory) {
           const { targetsLabel, screenCount } = await describeMediaForHistory(m, screens);
           await prisma.$transaction([
