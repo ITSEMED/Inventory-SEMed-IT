@@ -154,6 +154,8 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
   const summaryRef = useRef<HTMLDivElement>(null);
   /** รหัสซ้ำหรือยัง — เช็กขณะพิมพ์ ไม่ต้องรอกดบันทึก */
   const [idTaken, setIdTaken] = useState(false);
+  /** หมวด 01/02: เลือกแผนกแล้วแต่แผนกนั้นยังไม่มีชุดรหัส → ช่อง Asset ID บอกให้พิมพ์เอง */
+  const [deptNoScheme, setDeptNoScheme] = useState(false);
 
   // เพิ่มพร้อมกันหลายชิ้น (จำนวน > 1) — แถวแรกใช้ฟอร์มปกติ (assetId/serialNo/remark ของมัน)
   // แถวที่ 2 เป็นต้นไปกรอกแค่ SN/หมายเหตุในตารางเล็ก ๆ ช่องอื่นใช้ค่าจากฟอร์มร่วมกันทั้งชุด
@@ -233,6 +235,7 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
     let active = true;
     nextAssetId(categoryCode, f.departmentId ? Number(f.departmentId) : null).then((id) => {
       if (!active) return;
+      setDeptNoScheme(!!f.departmentId && id === "");
       setF((s) => {
         if (s.assetId.trim() !== "" && s.assetId !== autoIdRef.current) return s;
         autoIdRef.current = id;
@@ -526,7 +529,7 @@ export function AddAssetDialog({ categoryCode, departments, triggerClassName }: 
               เพิ่มไปแล้ว {batchCreated.length} ชิ้นในรอบนี้: <span className="font-mono">{batchCreated.join(", ")}</span>
             </p>
           )}
-          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} errors={errorMap} />
+          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} errors={errorMap} deptNoScheme={deptNoScheme} />
 
           {/* เพิ่มพร้อมกันหลายชิ้น — ไว้เผื่อกรณีของรุ่นเดียวกันหลายชิ้น (เช่น barcode scanner 4 ตัว)
               ต่างกันแค่ SN/หมายเหตุ ช่องอื่นทั้งหมดข้างบนใช้ค่าเดียวกันทั้งชุด แถวแรกคือฟอร์มข้างบนนี่เอง */}

@@ -189,6 +189,7 @@ export function AssetForm({
   fieldConfig,
   assetDbId,
   errors,
+  deptNoScheme = false,
 }: {
   mode: "add" | "edit";
   categoryCode: string;
@@ -205,6 +206,8 @@ export function AssetForm({
   /** คีย์ตรงกับ AssetFormState + "siteId" — ใช้คู่กับ <FormErrorSummary>/focusFirstError ของผู้เรียก
    * (ต้องมี id={`f-${key}`} ตรงกันเสมอ ดู helper field/specField/combo/secretField ด้านล่าง) */
   errors?: Record<string, string | undefined>;
+  /** เพิ่มอุปกรณ์หมวด 01/02: แผนกที่เลือกยังไม่เคยมีรหัส 8 หลัก ระบบออกเลขให้ไม่ได้ (nextAssetId คืน "") */
+  deptNoScheme?: boolean;
 }) {
   const code = categoryCode;
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(code);
@@ -343,13 +346,30 @@ export function AssetForm({
     ? { key: "deviceName", node: field(ownLbl("deviceName", nameLabel(code) ?? "ชื่ออุปกรณ์"), "deviceName", "text", req("deviceName"), { mono: namePrimary(code) }) }
     : null;
 
+  /**
+   * หมวด 01/02 รหัสผูกแผนก — ระบบออกเลขให้หลังเลือกแผนก (add-asset-dialog.tsx) ช่องแผนกจึงขึ้นมาอยู่ก่อน Asset ID
+   * ในกลุ่ม "ตัวเครื่อง" (ผู้ใช้ขอ 2569-11-06: เดิมแผนกอยู่ล่างสุด คนพิมพ์รหัสเองก่อนแล้วระบบไม่เติมทับ) · หมวดอื่นอยู่ "อยู่ที่ไหน" เหมือนเดิม
+   */
+  const deptFirst = mode === "add" && usesDeptAssetId(code);
+  const deptItem: SectionItem = { key: "departmentId", node: (
+    <Field id="f-departmentId" label="แผนก" hint={deptFirst ? "ใช้ออกเลข Asset ID" : undefined}>
+      <Select value={value.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
+        <option value="">— เลือกแผนก —</option>
+        {(departments ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </Select>
+    </Field>
+  ) };
+  const assetIdHint = !deptFirst ? undefined
+    : !value.departmentId ? "เลือกแผนกก่อน ระบบจะออกเลขให้"
+    : deptNoScheme ? "แผนกนี้ยังไม่มีชุดรหัส พิมพ์รหัสเอง"
+    : "ออกเลขตามแผนกแล้ว แก้เองได้";
+
   // ── กลุ่ม 1: ตัวเครื่อง ──
   const identity = only([
+    deptFirst && deptItem,
     mode === "add" && { key: "assetId", node: (
-      <Field id="f-assetId" label="Asset ID" required error={err("assetId")}
-        // หมวด 01/02 รหัสผูกแผนก — ระบบเติมให้หลังเลือกแผนก (add-asset-dialog.tsx)
-        hint={usesDeptAssetId(code) ? "เติมให้อัตโนมัติตามแผนกที่เลือก" : undefined}>
-        <Input value={value.assetId} className="font-mono" onChange={(e) => set("assetId", e.target.value)} placeholder={usesDeptAssetId(code) ? "เลือกแผนกก่อน" : "เช่น 11001234"} />
+      <Field id="f-assetId" label="Asset ID" required error={err("assetId")} hint={assetIdHint}>
+        <Input value={value.assetId} className="font-mono" onChange={(e) => set("assetId", e.target.value)} placeholder={deptFirst ? (deptNoScheme ? "เช่น 16002014" : "เลือกแผนกก่อน") : "เช่น 11001234"} />
       </Field>
     ) },
     tMode !== "fold" && typeItem,
@@ -563,14 +583,7 @@ export function AssetForm({
         </Select>
       </Field>
     ) },
-    mode === "add" && { key: "departmentId", node: (
-      <Field id="f-departmentId" label="แผนก">
-        <Select value={value.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
-          <option value="">— เลือกแผนก —</option>
-          {(departments ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </Select>
-      </Field>
-    ) },
+    mode === "add" && !deptFirst && deptItem,
     // [overflow-wrap:anywhere] ในกฎเดิมของ hint — ข้อความไทยไม่มีช่องว่างระหว่างคำ ล้นคอลัมน์แคบได้ (ผู้ใช้แจ้ง 2569-08-30)
     vis("location") && { key: "location", node: (
       <Field id="f-location" label={lbl("location", "สถานที่")} required={req("location")} error={err("location")}
