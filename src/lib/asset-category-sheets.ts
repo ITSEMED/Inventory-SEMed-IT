@@ -21,6 +21,11 @@ export const CATEGORY_SHEET_NAMES: Record<string, string> = {
   "15": "15-SOFTWARE",
 };
 
+/** [รหัสหมวด, ชื่อชีต] เรียง 01 → 15 — ใช้ตัวนี้เมื่อลำดับมีผล (ชีตในไฟล์, รายการให้เลือก)
+ *  ห้ามวน Object.entries(CATEGORY_SHEET_NAMES) ตรง ๆ: JS เอา key ที่เป็นเลขจำนวนเต็ม ("10"–"15") ขึ้นก่อน
+ *  "01"–"09" เสมอ ไฟล์ส่งออกเคยได้ชีต 10–15 อยู่หน้าสุดเพราะเหตุนี้ */
+export const CATEGORY_SHEET_LIST: [string, string][] = Object.entries(CATEGORY_SHEET_NAMES).sort(([a], [b]) => a.localeCompare(b));
+
 export const EMPLOYEE_SHEET_NAME = "พนักงาน";
 
 const CODE_BY_SHEET_NAME = new Map(Object.entries(CATEGORY_SHEET_NAMES).map(([code, name]) => [name, code]));

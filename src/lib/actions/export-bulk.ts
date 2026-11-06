@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
-import { CATEGORY_SHEET_NAMES, EMPLOYEE_SHEET_NAME } from "@/lib/asset-category-sheets";
+import { CATEGORY_SHEET_LIST, CATEGORY_SHEET_NAMES, EMPLOYEE_SHEET_NAME } from "@/lib/asset-category-sheets";
 
 export type AssetExportRow = {
   "รหัสอุปกรณ์": string;
@@ -104,7 +104,7 @@ export async function getBulkExportData(scope: ExportScope | ExportSelection = "
   }
 
   const assetSheets = wantAssets
-    ? Object.entries(CATEGORY_SHEET_NAMES).filter(([code]) => wantCodes.has(code)).map(([code, name]) => ({ name, rows: rowsByCode.get(code) ?? [] }))
+    ? CATEGORY_SHEET_LIST.filter(([code]) => wantCodes.has(code)).map(([code, name]) => ({ name, rows: rowsByCode.get(code) ?? [] }))
     : [];
 
   const employeeSheet = !wantEmployees ? null : {

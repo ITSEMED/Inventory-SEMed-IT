@@ -5,7 +5,7 @@ import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { prisma } from "@/lib/prisma";
 import { getOperator, hasCap } from "@/lib/actions/_session";
-import { CATEGORY_SHEET_NAMES } from "@/lib/asset-category-sheets";
+import { CATEGORY_SHEET_LIST } from "@/lib/asset-category-sheets";
 import { BulkWorkbookImport, type BulkCategoryOption, type BulkImportHistoryItem } from "@/components/settings/bulk-workbook-import";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
@@ -33,7 +33,7 @@ export default async function BulkImportPage() {
     }),
   ]);
   const countById = new Map(byCat.map((g) => [g.categoryId, g._count]));
-  const categories: BulkCategoryOption[] = Object.entries(CATEGORY_SHEET_NAMES).map(([code, sheet]) => {
+  const categories: BulkCategoryOption[] = CATEGORY_SHEET_LIST.map(([code, sheet]) => {
     const c = cats.find((x) => x.code === code);
     return { code, sheet, name: c?.nameTh ?? sheet, count: c ? countById.get(c.id) ?? 0 : 0 };
   });
