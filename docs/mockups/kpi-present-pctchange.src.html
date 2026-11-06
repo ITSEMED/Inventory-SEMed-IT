@@ -1,0 +1,135 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>โหมดนำเสนอ KPI — เปลี่ยนแปลงเป็นร้อยละเทียบเดือนก่อน</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* โหมดนำเสนอ KPI — ผู้ใช้ถาม 2569-11-06: "M4 ก.ย. เจอ 4 ตัว ต.ค. เจอ 12 ตัว คิดเป็นกี่ % ที่เพิ่มขึ้นหรือลดลง"
+   ตัวเลขจริงปี 2569: M4 ตรวจพบ ก.ย. 4 / ต.ค. 12 · จัดการได้ ก.ย. 4 / ต.ค. 12 · ค่า KPI 100% ทั้งสองเดือน
+   แบบ A: บรรทัดเทียบเดือนก่อนใต้ตัวเลขแต่ละช่อง · แบบ B: ตารางเทียบสองเดือนแทนช่องตัวเลข
+   ทั้งสองแบบ: ค่าที่เป็นร้อยละอยู่แล้วบอกเป็น "จุด" ไม่ใช่ % (กันสับสน) · เดือนก่อนเป็น 0 = ไม่มี % (หารศูนย์) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/kpi/nx-kpi.css__*/
+/*__CSS:src/components/kpi/present/nx-kpi-present.css__*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 80ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .mk-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-bar button[aria-pressed="true"] { background: rgb(127 127 127 / .16); }
+.mk-tag { margin: 18px 16px 6px; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.mk-tag b { color: var(--nx-text); font-weight: 500; }
+.mk-frame { border-top: 1px solid var(--nx-line); border-bottom: 1px solid var(--nx-line); }
+.mk-frame .nxpz { grid-template-rows: minmax(0, 1fr); }
+.mk-frame .nasx.nxpz-root { position: relative; inset: auto; z-index: auto; }
+
+/* ── ใหม่ทั้งสองแบบ: % ต่อท้ายบรรทัดเทียบเดือนก่อน ── */
+.nxpz-delta .pc { font-weight: 500; }
+
+/* ── แบบ A: บรรทัดเทียบใต้ตัวเลขในช่อง (สีกลาง — ตัวเลขที่นำมาคิดไม่มีทิศดี/แย่ของตัวเอง) ── */
+.nxpz-facts small { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.nxpz-facts small b { font-weight: 500; color: var(--nx-text); }
+
+/* ── แบบ B: ตารางเทียบสองเดือน ── */
+.nxpz-vs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; border: 1px solid var(--nx-line); border-radius: 16px; overflow: hidden; }
+.nxpz-vs th, .nxpz-vs td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxpz-vs th { font-weight: 500; color: var(--nx-muted); font-size: 13.5px; }
+.nxpz-vs :is(th, td):first-child { text-align: left; white-space: normal; color: var(--nx-soft); }
+.nxpz-vs td.now { font-size: 19px; color: var(--nx-text); }
+.nxpz-vs td.chg b { font-weight: 500; color: var(--nx-text); }
+.nxpz-vs td.chg small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxpz-vs tr:last-child td { border-bottom: 0; }
+.nxpz-vs tr.kpi td { background: rgb(var(--nx-w) / 0.05); }
+
+/* ── ตัวอย่างหน่วยอื่น ── */
+.mk-units { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; padding: 0 16px 28px; }
+.mk-units div { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line); display: grid; gap: 6px; font-size: 14.5px; color: var(--nx-soft); }
+.mk-units div > b { font-size: 13.5px; color: var(--nx-muted); font-weight: 500; }
+.mk-units .nxpz-cr-chg { margin-left: 0; justify-self: start; }
+</style>
+
+<div class="nasx" style="background:none;padding:0">
+<div class="mk-bar">
+  <p>โหมดนำเสนอ KPI · สไลด์ของ <b>M4 การจัดการมัลแวร์ที่ตรวจพบ</b> · ตัวเลขจริง ต.ค. 2569 เทียบ ก.ย. · กรอบสีเดิมทุกอย่าง เพิ่มเฉพาะการเทียบเดือนก่อน</p>
+  <div class="mk-act">
+    <button type="button" data-v="a" aria-pressed="true">แบบ A บรรทัดใต้ตัวเลข</button>
+    <button type="button" data-v="b" aria-pressed="false">แบบ B ตารางเทียบสองเดือน</button>
+    <button type="button" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+  </div>
+</div>
+<p class="mk-tag" id="tag"></p>
+</div>
+
+<div class="mk-frame"><div class="nasx nxpz-root"><div class="nxr nxkpi nxpz"><div class="nxpz-stage"><div class="nxpz-slide">
+  <div class="nxpz-kpi">
+    <div class="nxpz-kl">
+      <div class="nxpz-eye"><span class="nxkpi-code">M4</span><span>Support</span><span>ตุลาคม 2569</span></div>
+      <h1 class="nxpz-h1">การจัดการมัลแวร์ที่ตรวจพบ</h1>
+      <p class="nxpz-lead">มัลแวร์ที่ตรวจพบได้รับการจัดการครบทุกรายการ</p>
+      <div class="nxpz-hero" data-s="pass">
+        <span class="nxpz-num">100<small>%</small></span>
+        <div class="nxpz-hmeta">
+          <span class="nxpz-pill" data-s="pass">✓ ถึงเป้า</span>
+          <span>เป้า <b>100%</b></span>
+          <span class="nxpz-delta">เท่ากับ ก.ย.</span>
+        </div>
+      </div>
+      <div id="facts"></div>
+    </div>
+    <section class="nx-card nx-still nxpz-kr">
+      <div class="nxpz-kh"><h2>ตัวเลขรายเดือน · ก.ค.–ต.ค. 2569</h2></div>
+      <div class="nxpz-tblw">
+        <table class="nxpz-tbl">
+          <thead><tr><th>เดือน</th><th>ตรวจพบ</th><th>จัดการได้</th><th>ค่า KPI</th></tr></thead>
+          <tbody>
+            <tr><td>กรกฎาคม</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td>สิงหาคม</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td>กันยายน</td><td>4</td><td>4</td><td>100%</td></tr>
+            <tr class="on"><td>ตุลาคม</td><td>12</td><td>12</td><td>100%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div></div></div></div></div>
+
+<div class="nasx" style="background:none;padding:0">
+<p class="mk-tag"><b>หน่วยอื่นใช้กติกาเดียวกัน</b> (ตัวอย่างสมมุติ ไม่ใช่ตัวเลขจริง) — บรรทัดใต้ตัวเลขใหญ่ของสไลด์รายข้อ และป้ายบนการ์ดของสไลด์ "KPI เทียบเดือนก่อน"</p>
+<div class="mk-units">
+  <div><b>ร้อยละ (M2, P1, G1)</b><span class="nxpz-delta" data-d="good">▲ 5 จุด จาก ก.ย. (ดีขึ้น)</span><span class="nxpz-cr-chg" data-d="better">▲ ดีขึ้น 5 จุด</span><small>ไม่ใส่ % เพราะ 85% → 90% ถ้าบอก "+5.9%" จะสับสนกับตัวค่าเอง</small></div>
+  <div><b>จำนวน (G3 ชิ้นงาน)</b><span class="nxpz-delta" data-d="good">▲ 2 ชิ้น <span class="pc">(+40%)</span> จาก ก.ย. (ดีขึ้น)</span><span class="nxpz-cr-chg" data-d="better">▲ ดีขึ้น 2 · +40%</span><small>ก.ย. 5 → ต.ค. 7</small></div>
+  <div><b>นาที (M3 เวลาเริ่มดำเนินการ)</b><span class="nxpz-delta" data-d="good">▼ 5 นาที <span class="pc">(−20%)</span> จาก ก.ย. (ดีขึ้น)</span><span class="nxpz-cr-chg" data-d="better">▲ ดีขึ้น 5 นาที · −20%</span><small>ก.ย. 25 → ต.ค. 20 นาที (ยิ่งน้อยยิ่งดี)</small></div>
+  <div><b>เดือนก่อนเป็น 0</b><span class="nxpz-delta">▲ 3 ชิ้น จาก ก.ย. (ก.ย. เป็น 0 จึงคิดเป็น % ไม่ได้)</span><small>หารด้วยศูนย์ไม่ได้ — บอกเป็นข้อความแทน</small></div>
+</div>
+</div>
+
+<script>
+const T = {
+  a: `<b>แบบ A</b> — ช่องตัวเลขที่นำมาคิดเดิม เพิ่มบรรทัดเล็กใต้ตัวเลข: เดือนก่อนเท่าไร เพิ่ม/ลดกี่ตัว คิดเป็นกี่ % · ตัวเลขใหญ่ด้านบน (ค่า KPI 100%) คงเดิม "เท่ากับ ก.ย." · สีกลาง ไม่ใช้เขียว/แดง เพราะ "ตรวจพบมากขึ้น" ไม่ได้แปลว่าดีหรือแย่เสมอไป`,
+  b: `<b>แบบ B</b> — แทนช่องตัวเลขด้วยตารางเล็ก 2 เดือน: แถวละตัวเลข + แถวค่า KPI · คอลัมน์ ก.ย. / ต.ค. / เปลี่ยนแปลง · อ่านเทียบกันได้ในแนวเดียว แต่กินพื้นที่สูงกว่าแบบ A เล็กน้อย`,
+};
+const FACTS = {
+  a: `<dl class="nxpz-facts">
+    <div style="--c:var(--nx-c1)"><dt><i></i>ตรวจพบ</dt><dd>12</dd><small>ก.ย. 4 · <b>▲ 8 (+200%)</b></small></div>
+    <div style="--c:var(--nx-c2)"><dt><i></i>จัดการได้</dt><dd>12</dd><small>ก.ย. 4 · <b>▲ 8 (+200%)</b></small></div>
+  </dl>`,
+  b: `<table class="nxpz-vs" aria-label="เทียบตุลาคมกับกันยายน">
+    <thead><tr><th>ตัวเลข</th><th>ก.ย.</th><th>ต.ค.</th><th>เปลี่ยนแปลง</th></tr></thead>
+    <tbody>
+      <tr><td>ตรวจพบ</td><td>4</td><td class="now">12</td><td class="chg"><b>▲ 8</b><small>+200%</small></td></tr>
+      <tr><td>จัดการได้</td><td>4</td><td class="now">12</td><td class="chg"><b>▲ 8</b><small>+200%</small></td></tr>
+      <tr class="kpi"><td>ค่า KPI</td><td>100%</td><td class="now">100%</td><td class="chg"><b>เท่าเดิม</b><small>0 จุด</small></td></tr>
+    </tbody>
+  </table>`,
+};
+function show(v) {
+  document.getElementById("facts").innerHTML = FACTS[v];
+  document.getElementById("tag").innerHTML = T[v];
+  document.querySelectorAll(".mk-bar [data-v]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+}
+document.querySelectorAll(".mk-bar [data-v]").forEach((b) => b.onclick = () => show(b.dataset.v));
+show("a");
+</script>

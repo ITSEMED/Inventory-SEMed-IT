@@ -17,7 +17,7 @@ import { Status } from "@/components/kpi/nx-kpi-parts";
 import { getKpiPeriodRecords } from "@/lib/actions/kpi-records";
 import type { KpiRecord, KpiStatus } from "@/lib/kpi/compute";
 import {
-  average, axisMax, buildSlides, chartPeriods, compareMetric, compareTypes, countStatus, deltaVsPrev, donutArcs, emptyLabel, matchReq, REQ_FILTER_DIM, failStreak, formatMinutes, keepSlide, metricsInMonth, passRateByMonth, periodOf, rankBy, rulerMax, teamRequests, workload,
+  average, axisMax, buildSlides, chartPeriods, compareMetric, compareTypes, countStatus, deltaVsPrev, pctChange, pctText, donutArcs, emptyLabel, matchReq, REQ_FILTER_DIM, failStreak, formatMinutes, keepSlide, metricsInMonth, passRateByMonth, periodOf, rankBy, rulerMax, teamRequests, workload,
   type MetricCompare, type PresentMetric, type PresentRequest, type PresentSlide, type ReqFilter,
 } from "@/lib/kpi/present-view.pure";
 import { PresentChart, type PresentChartPoint } from "./present-chart";
@@ -326,6 +326,9 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
     const v: View = views.some((x) => x[0] === view) ? view : "value";
     const pct = m.unit === "percent", target = m.yearTarget ? null : m.targetValue;
     const unitWord = m.unit === "percent" ? " จุด" : m.unit === "minutes" ? " นาที" : "";
+    // เทียบเดือนก่อนแบบ B (docs/mockups/kpi-present-pctchange.src.html, ผู้ใช้เลือก 2569-11-06) — ค่า KPI ร้อยละบอกเป็น "จุด" ไม่ใส่ %
+    const q = periodOf(m, month - 1);
+    const dpc = d && m.unit !== "percent" ? pctChange(p.value, q?.value) : null;
     const noteRows = p.note ? ([["สาเหตุ / รายละเอียด", p.note.cause], ["แนวทางแก้ไข", p.note.fix], ["ผู้รับผิดชอบ", p.note.owner], ["กำหนดเสร็จ", p.note.due], ["หมายเหตุ", p.note.remark]] as const).filter((r) => r[1]) : [];
     const needWhy = p.status === "fail" || noteRows.length > 0;
 
@@ -387,14 +390,39 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
                 <span>เป้า <b>{m.targetText ?? "—"}</b></span>
                 {d && (d.diff === 0
                   ? <span className="nxpz-delta">เท่ากับ {d.prevShort}</span>
-                  : <span className="nxpz-delta" data-d={d.good ? "good" : "bad"}>{d.diff > 0 ? "▲" : "▼"} {Math.abs(d.diff)}{unitWord} จาก {d.prevShort} ({d.good ? "ดีขึ้น" : "แย่ลง"})</span>)}
+                  : <span className="nxpz-delta" data-d={d.good ? "good" : "bad"}>{d.diff > 0 ? "▲" : "▼"} {Math.abs(d.diff)}{unitWord}{dpc != null && ` (${pctText(dpc)})`} จาก {d.prevShort} ({d.good ? "ดีขึ้น" : "แย่ลง"})</span>)}
               </div>
             </div>
-            <dl className="nxpz-facts">
-              {m.inputs.map((x, i) => <div key={x.key} data-c={i + 1}><dt>{multi && <i />}{x.label}</dt><dd>{p.inputs[x.key] ?? "—"}</dd></div>)}
-              {p.extras.map((e) => <div key={e.label}><dt title={e.hint}>{e.label}</dt><dd>{e.value}</dd></div>)}
-              {m.yearTarget && <div><dt>สะสมทั้งปี</dt><dd>{m.totalText}</dd></div>}
-            </dl>
+            {q ? (
+              <table className="nxpz-vs" aria-label={`เทียบ${TF(month)}กับ${TF(month - 1)}`}>
+                <thead><tr><th scope="col">ตัวเลข</th><th scope="col">{q.short}</th><th scope="col">{p.short}</th><th scope="col">เปลี่ยนแปลง</th></tr></thead>
+                <tbody>
+                  {m.inputs.map((x, i) => {
+                    const a = q.inputs[x.key], b = p.inputs[x.key];
+                    return (
+                      <tr key={x.key} data-c={i + 1}>
+                        <th scope="row">{multi && <i />}{x.label}</th><td>{a ?? "—"}</td><td className="now">{b ?? "—"}</td>
+                        <VsChange now={b} prev={a} unit="" prevShort={q.short} pct />
+                      </tr>
+                    );
+                  })}
+                  <tr className="kpi">
+                    <th scope="row">ค่า KPI</th><td>{q.value == null ? "—" : q.valueText}</td><td className="now">{p.value == null ? "—" : p.valueText}</td>
+                    <VsChange now={p.value} prev={q.value} unit={unitWord} prevShort={q.short} pct={m.unit !== "percent"} />
+                  </tr>
+                </tbody>
+              </table>
+            ) : (
+              <dl className="nxpz-facts">
+                {m.inputs.map((x, i) => <div key={x.key} data-c={i + 1}><dt>{multi && <i />}{x.label}</dt><dd>{p.inputs[x.key] ?? "—"}</dd></div>)}
+              </dl>
+            )}
+            {(p.extras.length > 0 || m.yearTarget) && (
+              <dl className="nxpz-facts">
+                {p.extras.map((e) => <div key={e.label}><dt title={e.hint}>{e.label}</dt><dd>{e.value}</dd></div>)}
+                {m.yearTarget && <div><dt>สะสมทั้งปี</dt><dd>{m.totalText}</dd></div>}
+              </dl>
+            )}
             <div className="nxpz-acts">
               {m.hasRecords && p.recordCount > 0 && <button type="button" className="nxr-btn" onClick={() => setOverlay({ kind: "records", key: m.key })}><List aria-hidden="true" />ดูรายการที่นับ {p.recordCount} รายการ</button>}
               <Link className="nxr-btn" href={`/kpi/${m.key}?year=${year}`} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />เปิดใบ KPI</Link>
@@ -599,9 +627,15 @@ export function NxKpiPresent({ year, metrics, requests, initialMonth, maxMonth, 
     const lead = [toPass.length && `${toPass.join(", ")} ขึ้นมาถึงเป้า`, toFail.length && `${toFail.join(", ")} ไม่ถึงเป้า`].filter(Boolean).join(" · ");
     const shownRows = rows.filter((r) => !cmpFilter || cmpGroup(r.c.kind) === cmpFilter);
     const showVal = (m: PresentMetric, v: number | null, mo: number) => (v == null ? "—" : m.yearTarget ? `สะสม ${round1(v)}` : periodOf(m, mo)?.valueText ?? String(v));
-    const chgText = (m: PresentMetric, c: MetricCompare) =>
-      c.kind === "new" ? "เพิ่งเริ่มใช้" : c.kind === "na" ? "ยังเทียบไม่ได้" : c.kind === "flat" ? "เท่าเดิม"
-        : m.yearTarget ? `สะสมเพิ่ม ${round1(c.diff!)}` : `${c.kind === "better" ? "▲ ดีขึ้น" : "▼ แย่ลง"} ${Math.abs(round1(c.diff!))}${gapUnit(m.unit)}`;
+    const chgText = (m: PresentMetric, c: MetricCompare) => {
+      if (c.kind === "new") return "เพิ่งเริ่มใช้";
+      if (c.kind === "na") return "ยังเทียบไม่ได้";
+      if (c.kind === "flat") return "เท่าเดิม";
+      if (m.yearTarget) return `สะสมเพิ่ม ${round1(c.diff!)}`;
+      // ร้อยละที่เปลี่ยน: เฉพาะจำนวน/นาที — ค่า KPI ร้อยละบอกเป็น "จุด" อย่างเดียว (แบบ B 2569-11-06)
+      const pc = m.unit === "percent" ? null : pctChange(c.now, c.prev);
+      return `${c.kind === "better" ? "▲ ดีขึ้น" : "▼ แย่ลง"} ${Math.abs(round1(c.diff!))}${gapUnit(m.unit)}${pc == null ? "" : ` · ${pctText(pc)}`}`;
+    };
     const gapText = (m: PresentMetric, c: MetricCompare) => {
       if (c.now == null) return m.auto ? `${TM(month)} ไม่มีรายการให้นับ` : `${TM(month)} ยังไม่ได้กรอกผล`;
       if (m.targetValue == null) return "ข้อนี้ไม่มีเป้า";
@@ -1013,6 +1047,19 @@ function DonutLegend<T extends DonutPart>({ parts, label, onPick }: { parts: T[]
 }
 function Pill({ status, children }: { status?: string; children?: React.ReactNode }) {
   return <span className="nxpz-pill" data-s={status}>{children ?? (status ? withGlyph(status as KpiStatus) : null)}</span>;
+}
+/** ช่อง "เปลี่ยนแปลง" ของตารางเทียบเดือนก่อน — สีกลางเสมอ (ตัวเลขที่นำมาคิดไม่มีทิศดี/แย่ของตัวเอง ทิศของ KPI อยู่ที่บรรทัดใต้ตัวเลขใหญ่แล้ว) */
+function VsChange({ now, prev, unit, prevShort, pct }: { now: number | null | undefined; prev: number | null | undefined; unit: string; prevShort: string; pct: boolean }) {
+  if (now == null || prev == null) return <td className="chg"><b>—</b></td>;
+  const diff = Math.round((now - prev) * 100) / 100;
+  const pc = pct ? pctChange(now, prev) : null;
+  const sub = diff === 0 ? (unit.trim() === "จุด" ? "0 จุด" : null) : pc != null ? pctText(pc) : pct && prev === 0 ? `${prevShort} เป็น 0` : null;
+  return (
+    <td className="chg">
+      <b>{diff === 0 ? "เท่าเดิม" : `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}${unit}`}</b>
+      {sub && <small>{sub}</small>}
+    </td>
+  );
 }
 function Code({ m }: { m: { code: string } }) {
   return <span className="nxkpi-code">{m.code}</span>;

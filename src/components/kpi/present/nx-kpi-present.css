@@ -84,6 +84,16 @@
 .nxpz-facts div { padding: 12px 16px; border-radius: 16px; border: 1px solid var(--nx-line); min-width: 0; }
 .nxpz-facts dt { font-size: 13.5px; color: var(--nx-muted); line-height: 1.45; display: flex; align-items: center; gap: 7px; } .nxpz-facts dt i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
 .nxpz-facts dd { font-size: clamp(22px, 2vw, 30px); font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.25; }
+/* ตารางเทียบเดือนก่อน (แบบ B, ผู้ใช้เลือก 2569-11-06 — docs/mockups/kpi-present-pctchange.src.html) แทนช่องตัวเลขเมื่อมีงวดเดือนก่อน */
+.nxpz-vs { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 15px; border: 1px solid var(--nx-line); border-radius: 16px; overflow: hidden; }
+.nxpz-vs th, .nxpz-vs td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxpz-vs thead th { font-weight: 500; color: var(--nx-muted); font-size: 13.5px; }
+.nxpz-vs :is(th, td):first-child { text-align: left; white-space: normal; }
+.nxpz-vs tbody th { font-weight: 400; color: var(--nx-soft); } .nxpz-vs tbody th i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 7px; }
+.nxpz-vs td { color: var(--nx-soft); } .nxpz-vs td.now { font-size: 19px; color: var(--nx-text); }
+.nxpz-vs td.chg b { font-weight: 500; color: var(--nx-text); } .nxpz-vs td.chg small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxpz-vs tr:last-child :is(th, td) { border-bottom: 0; } .nxpz-vs tr.kpi :is(th, td) { background: rgb(var(--nx-w) / 0.05); }
+@media (max-width: 420px) { .nxpz-vs th, .nxpz-vs td { padding: 9px 8px; } }
 .nxpz-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .nxpz-kr { display: grid; gap: 12px; padding: clamp(16px, 1.6vw, 26px); }
 .nxpz-kh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; } .nasx .nxpz .nxpz-kh h2 { font-size: 16px; color: var(--nx-text); font-weight: 500; }

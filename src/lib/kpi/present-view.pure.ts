@@ -159,6 +159,19 @@ export function deltaVsPrev(m: PresentMetric, month: number): PresentDelta | nul
 }
 
 /**
+ * ร้อยละที่เปลี่ยนจากเดือนก่อน (ทศนิยม 1 ตำแหน่ง) — null เมื่อเดือนใดเดือนหนึ่งไม่มีค่า หรือเดือนก่อนเป็น 0 (หารศูนย์ไม่ได้)
+ * ใช้กับจำนวน/นาที/ตัวเลขที่นำมาคิดเท่านั้น · ค่า KPI ที่เป็นร้อยละอยู่แล้วให้บอกผลต่างเป็น "จุด" (ผู้ใช้เลือกแบบ B 2569-11-06)
+ */
+export function pctChange(now: number | null | undefined, prev: number | null | undefined): number | null {
+  if (now == null || prev == null || prev === 0) return null;
+  return Math.round(((now - prev) / Math.abs(prev)) * 1000) / 10;
+}
+/** "+200%" / "−20%" / "0%" */
+export function pctText(pc: number): string {
+  return `${pc > 0 ? "+" : pc < 0 ? "−" : ""}${Math.abs(pc)}%`;
+}
+
+/**
  * การเปลี่ยนแปลงของ KPI ข้อหนึ่งเทียบเดือนก่อน สำหรับสไลด์ "KPI เทียบเดือนก่อน" — ผลผ่าน/ไม่ผ่านไม่ได้ตัดสินที่นี่ (มาจากงวด)
  * better/worse คิดตามทิศของเป้า (deltaVsPrev) · new = เดือนก่อนข้อนี้ยังไม่บังคับใช้ · na = เดือนใดเดือนหนึ่งยังไม่มีค่า
  * เป้ารายปี: ค่าเป็นยอดสะสมตั้งแต่ต้นปีถึงเดือนนั้น (งวดรายเดือนเก็บยอดของเดือน) เปลี่ยนแปลง = ยอดของเดือนนี้

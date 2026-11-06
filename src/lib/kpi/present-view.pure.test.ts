@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { KpiStatus } from "./compute";
 import {
-  axisMax, buildSlides, compareMetric, compareTypes, cumulative, donutArcs, matchReq, chartPeriods, countStatus, deltaVsPrev, rulerMax, failStreak, formatMinutes, keepSlide, passRateByMonth, rankBy, teamRequests, workload,
+  axisMax, buildSlides, compareMetric, compareTypes, cumulative, donutArcs, matchReq, chartPeriods, countStatus, deltaVsPrev, pctChange, pctText, rulerMax, failStreak, formatMinutes, keepSlide, passRateByMonth, rankBy, teamRequests, workload,
   type PresentMetric, type PresentRequest,
 } from "./present-view.pure";
 
@@ -72,6 +72,17 @@ test("เทียบเดือนก่อน: ดีขึ้น/แย่�
   assert.equal(deltaVsPrev(M[0], 9), null);
   const lower = metric("m3", "support", { 9: ["pass", 10], 10: ["pass", 25] }, { direction: "lower", unit: "minutes" });
   assert.deepEqual(deltaVsPrev(lower, 10)?.good, false);
+});
+
+test("ร้อยละที่เปลี่ยนจากเดือนก่อน: 4 → 12 = +200% · เดือนก่อน 0 หรือไม่มีค่า = null", () => {
+  assert.equal(pctChange(12, 4), 200);
+  assert.equal(pctChange(20, 25), -20);
+  assert.equal(pctChange(7, 6), 16.7);
+  assert.equal(pctChange(5, 5), 0);
+  assert.equal(pctChange(3, 0), null);
+  assert.equal(pctChange(null, 4), null);
+  assert.equal(pctChange(4, null), null);
+  assert.deepEqual([pctText(200), pctText(-20), pctText(0)], ["+200%", "−20%", "0%"]);
 });
 
 test("ไม่ถึงเป้าติดกัน และช่วงของกราฟ", () => {
