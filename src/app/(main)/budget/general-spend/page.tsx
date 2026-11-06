@@ -18,7 +18,10 @@ const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 export default async function GeneralSpendPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireCap("budget:view");
   const { y } = await searchParams;
-  const year = Number(y) || currentBudgetYearBE();
+  // ?y= ที่ไม่ใช่ปีจริง (1e12, 2569.5) เคยทำ Date/Prisma โยน 500 — นอกช่วง ±20 ปีให้กลับปีปัจจุบัน
+  const nowYear = currentBudgetYearBE();
+  const yNum = Number(y);
+  const year = Number.isInteger(yNum) && Math.abs(yNum - nowYear) <= 20 ? yNum : nowYear;
   const ce = year - 543;
 
   const [expenses, items, reqs] = await Promise.all([

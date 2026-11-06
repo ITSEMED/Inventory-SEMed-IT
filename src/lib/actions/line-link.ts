@@ -11,6 +11,15 @@ type ActionResult = { ok: boolean; error?: string };
 
 const CODE_TTL_MINUTES = 10;
 
+/** เป้าหมายเป็นบัญชีผู้ดูแลระบบไหม (พนักงานดูผ่าน AppUser ที่ผูก employeeId) — ไม่ export: ไฟล์ "use server" */
+async function targetIsSystemAdmin(target: { employeeId: number } | { appUserId: number }): Promise<boolean> {
+  const u = await prisma.appUser.findFirst({
+    where: "employeeId" in target ? { employeeId: target.employeeId } : { id: target.appUserId },
+    select: { roleAssignments: { select: { role: { select: { isSystemAdmin: true } } } } },
+  });
+  return !!u?.roleAssignments.some((a) => a.role.isSystemAdmin);
+}
+
 /**
  * รหัสผูกบัญชี LINE ครั้งเดียว — IT สร้างแทนคนที่ไม่มีบัญชีเข้าระบบเลย (หัวหน้าแผนก/MD) แล้วส่งรหัสให้
  * เองผ่านช่องทางเดิม (แชท LINE ส่วนตัว — เหมือนที่ส่งลิงก์อนุมัติเฉพาะกิจอยู่แล้วทุกวันนี้) คนนั้น add
@@ -22,6 +31,12 @@ export async function generateLineLinkCode(
 ): Promise<ActionResult & { code?: string; expiresAt?: string }> {
   try {
     const op = await requireCap("access:template");
+    // ผูก LINE = การ์ดอนุมัติและปุ่มอนุมัติของบัญชีนั้นไปเด้งที่ LINE ที่ผูก — สร้างรหัสให้ Super admin แทนเจ้าของไม่ได้
+    // (เดิมกันแค่ตอนเลิกผูก ทำให้คนที่มีสิทธิ์ access:template ผูก LINE ตัวเองเข้าบัญชีคนอื่นแล้วอนุมัติแทนได้)
+    await assertNotProtectedUser(prisma, "employeeId" in target ? { employeeId: target.employeeId } : { id: target.appUserId }, op.email);
+    if (!op.isSystemAdmin && (await targetIsSystemAdmin(target))) {
+      return { ok: false, error: "เฉพาะผู้ดูแลระบบเท่านั้นที่สร้างรหัสผูก LINE ให้บัญชีผู้ดูแลระบบได้" };
+    }
 
     let label: string;
     if ("employeeId" in target) {

@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type AssetStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { assertNotProtectedUser } from "@/lib/roles";
 import { logAudit } from "./audit";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
@@ -194,7 +195,15 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
 
     const categoryId = catByCode.get(row.categoryCode);
     if (!categoryId) { assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `ไม่รู้จักหมวด "${row.categoryCode}"` }); continue; }
-    if (row.status.trim() && !parseStatusStrict(row.status)) { assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `สถานะ "${row.status}" ไม่ถูกต้อง` }); continue; }
+    // สถานะเดิมของเครื่องที่ไม่อยู่ในชุดที่ตั้งผ่านไฟล์ได้ (transferred — ตั้งได้จากปุ่ม "โอนออก" เท่านั้น) ต้องส่งกลับมาได้ถ้าไม่เปลี่ยน
+    // เดิมไฟล์ที่ส่งออกไปแล้วแก้ช่องอื่นของเครื่องที่โอนออก ถูกปฏิเสธทั้งไฟล์
+    const statusUnchanged = !!existing && row.status.trim().toLowerCase() === existing.status;
+    if (row.status.trim() && !statusUnchanged && !parseStatusStrict(row.status)) {
+      const msg = row.status.trim().toLowerCase() === "transferred"
+        ? `ตั้งสถานะ transferred ผ่านไฟล์ไม่ได้ — ใช้ปุ่ม "โอนออก" ในหน้าอุปกรณ์`
+        : `สถานะ "${row.status}" ไม่ถูกต้อง`;
+      assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: msg }); continue;
+    }
     if (row.department.trim() && !deptByName.has(row.department.trim().toLowerCase())) {
       assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `ไม่พบแผนก "${row.department}"` }); continue;
     }
@@ -203,7 +212,7 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
 
     // ช่องสถานะว่าง: แถวใหม่ = "spare" (ค่าเริ่มต้น), แถวแก้ = คงสถานะเดิมไว้ — ต่างจากช่องอื่นที่ว่าง = เคลียร์ค่า
     // (สถานะเป็นกรณีพิเศษ เพราะ blank ที่แปลว่า "เคลียร์" ไม่มีความหมาย — ไม่มีสถานะเปล่า)
-    const status: StatusValue = row.status.trim() ? parseStatusStrict(row.status)! : existing ? existing.status : "spare";
+    const status: StatusValue = statusUnchanged ? existing!.status : row.status.trim() ? parseStatusStrict(row.status)! : existing ? existing.status : "spare";
     // ช่องผู้ใช้งานว่าง = ไม่มีผู้ใช้งาน (เหมือนช่องอื่นทุกช่อง — ทั้งแถวคือค่าที่ต้องการทั้งหมด ไม่ใช่ patch บางส่วน)
     const willHaveOwner = assignedResolved.id != null;
     // เช็ค "active ต้องมีผู้ใช้งาน" เฉพาะตอนที่แถวนี้กำลังแก้สถานะหรือผู้ใช้งานจริง ๆ (แถวใหม่ถือว่าแก้เสมอ)
@@ -348,6 +357,7 @@ export type ApplyResult = { ok: boolean; error?: string; assetsCreated?: number;
 export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employees: ParsedEmployeeRow[] }): Promise<ApplyResult> {
   try {
     const { email } = await requireCap("import:run");
+    const operatorEmail = email;
 
     const result = await prisma.$transaction(async (tx) => {
       const c = await classify(tx, input.assets, input.employees);
@@ -370,6 +380,8 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
         });
       }
       for (const { row, existing } of c.empUpdates) {
+        // ข้อมูลพนักงานที่ผูกกับ Super admin แก้ได้เฉพาะเจ้าของบัญชี (เหมือนหน้าตั้งค่า) — ไฟล์ Excel เคยเป็นทางอ้อม
+        await assertNotProtectedUser(tx, { employeeId: existing.id }, operatorEmail);
         // คอลัมน์ที่หายไปทั้งชีต (ถูกลบก่อนอัปโหลดกลับ) ต้องคงค่าเดิมไว้ ไม่ใช่ล้างเป็น null
         const employeeCode = effectiveEmployeeField(row, "employeeCode", row.employeeCode.trim() || null, existing.employeeCode ?? null);
         const nickname = effectiveEmployeeField(row, "nickname", row.nickname.trim() || null, existing.nickname ?? null);
@@ -466,7 +478,7 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
             departmentId: row.department.trim() ? c.deptByName.get(row.department.trim().toLowerCase())?.id ?? null : null,
             location: row.location.trim() || null,
             assignedTo,
-            assignedDate: assignedTo ? new Date() : null,
+            assignedDate: assignedTo ? thTodayDate() : null,
             vendorId,
             dateAdded: parseDateInput(row.dateAdded),
             warrantyEnd: parseDateInput(row.warrantyEnd),
@@ -522,6 +534,8 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
             ),
             location: effectiveAssetField(row, "location", row.location.trim() || null, existing.location ?? null),
             assignedTo,
+            // วันที่ได้รับมอบเดินคู่กับผู้ถือครองเสมอ (เหมือนทุก action ใน assets.ts) — เปลี่ยนคน = วันนี้, ไม่มีคน = ล้าง
+            ...(assignedTo !== existing.assignedTo ? { assignedDate: assignedTo != null ? thTodayDate() : null } : {}),
             vendorId,
             dateAdded: effectiveAssetField(row, "dateAdded", parseDateInput(row.dateAdded), existing.dateAdded),
             warrantyEnd: effectiveAssetField(row, "warrantyEnd", parseDateInput(row.warrantyEnd), existing.warrantyEnd),

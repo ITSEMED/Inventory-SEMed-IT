@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAuth } from "./_session";
+import { requireCap } from "./_session";
 import { loadKpiYear } from "@/lib/kpi/load";
 import type { ExportMetric, ExportPeriod } from "@/lib/kpi/export-sheet";
 
@@ -10,8 +10,8 @@ import type { ExportMetric, ExportPeriod } from "@/lib/kpi/export-sheet";
  * แยกเป็น action ต่างหากแทนการฝังข้อมูลมากับหน้าตั้งแต่แรก — "ส่งออกทั้งเล่ม" คือ 15 ใบ × 12 งวด
  * ถ้าฝังมากับ HTML ทุกครั้งที่เปิดหน้า จะหนักโดยที่คนส่วนใหญ่ไม่ได้กดส่งออก
  *
- * guard เป็น requireAuth เพราะเป็นการ "อ่าน" ข้อมูลที่คนล็อกอินเห็นบนหน้าจออยู่แล้ว
- * (การแก้ไขทั้งหมดอยู่ใน kpi.ts ซึ่ง gate ด้วย kpi:write / kpi:admin)
+ * guard เป็น kpi:view เท่ากับหน้า /kpi (nav-view-caps) — เดิมเป็น requireAuth ทำให้บัญชีที่เปิดหน้า KPI ไม่ได้
+ * ก็ยังดึงข้อมูลทั้งเล่มผ่าน action นี้ได้ (การแก้ไขทั้งหมดอยู่ใน kpi.ts ซึ่ง gate ด้วย kpi:update / kpi:admin)
  */
 export async function getKpiExportData(input: { year: number; metricKey?: string }): Promise<{
   success: boolean;
@@ -21,7 +21,7 @@ export async function getKpiExportData(input: { year: number; metricKey?: string
     metrics: { metric: ExportMetric; periods: ExportPeriod[]; summary: { inputs: Record<string, number | null>; value: number | null } }[];
   };
 }> {
-  await requireAuth();
+  await requireCap("kpi:view");
   try {
     const data = await loadKpiYear(input.year, input.metricKey ? { metricKey: input.metricKey } : undefined);
     return {

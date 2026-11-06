@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
+import { assertNotProtectedUser } from "@/lib/roles";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,6 +26,20 @@ export async function revokeUserSession(
     const email = target[0].email ?? "";
     if (email && email.toLowerCase() === op.email?.toLowerCase()) {
       return { success: false, error: "ตัดเซสชันของตัวเองจากหน้านี้ไม่ได้ ให้ออกจากระบบตามปกติ" };
+    }
+
+    // ตัดเซสชันผู้ดูแลระบบได้เฉพาะผู้ดูแลระบบ · Super admin ตัดได้เฉพาะเจ้าของ (เหมือนการจัดการบัญชีใน users.ts)
+    if (email) {
+      await assertNotProtectedUser(prisma, { email }, op.email);
+      if (!op.isSystemAdmin) {
+        const u = await prisma.appUser.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
+          select: { roleAssignments: { select: { role: { select: { isSystemAdmin: true } } } } },
+        });
+        if (u?.roleAssignments.some((a) => a.role.isSystemAdmin)) {
+          return { success: false, error: "เฉพาะผู้ดูแลระบบเท่านั้นที่ตัดเซสชันของผู้ดูแลระบบได้" };
+        }
+      }
     }
 
     const revoked = await prisma.$executeRaw`DELETE FROM auth.sessions WHERE user_id = ${userId}::uuid`;

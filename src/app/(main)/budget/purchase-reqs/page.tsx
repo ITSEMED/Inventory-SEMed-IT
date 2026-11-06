@@ -13,7 +13,10 @@ import { nxFontVars } from "@/styles/nx-fonts";
 export default async function PurchaseReqsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireCap("budget:view");
   const { y } = await searchParams;
-  const year = Number(y) || currentBudgetYearBE();
+  // ?y= ที่ไม่ใช่ปีจริง (1e12, 2569.5) เคยทำ Date/Prisma โยน 500 — นอกช่วง ±20 ปีให้กลับปีปัจจุบัน
+  const nowYear = currentBudgetYearBE();
+  const yNum = Number(y);
+  const year = Number.isInteger(yNum) && Math.abs(yNum - nowYear) <= 20 ? yNum : nowYear;
 
   const [canCreate, canUpdate, canDelete, categories, reqs] = await Promise.all([
     hasCap("budget:create"),

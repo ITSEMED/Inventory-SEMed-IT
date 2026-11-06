@@ -124,6 +124,7 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
     const firstName = input.firstName?.trim() || null;
     const lastName = input.lastName?.trim() || null;
     if (input.roleIds && !op.isSystemAdmin) return { ok: false, error: "เฉพาะผู้ดูแลระบบเท่านั้นที่กำหนดบทบาทได้" };
+    await assertMayManageUser(op, { id: input.id });
     await assertNotProtectedUser(prisma, { id: input.id }, op.email);
     const u = await prisma.appUser.update({
       where: { id: input.id },

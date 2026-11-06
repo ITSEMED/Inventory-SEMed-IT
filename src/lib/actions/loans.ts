@@ -340,6 +340,7 @@ export async function extendLoan(input: { id: number; newEndDate: string; reason
     const reason = input.reason.trim();
     const newEnd = new Date(input.newEndDate);
 
+    try {
     await prisma.$transaction(async (tx) => {
       const loan = await tx.assetLoan.findUniqueOrThrow({
         where: { id: input.id },
@@ -360,6 +361,10 @@ export async function extendLoan(input: { id: number; newEndDate: string; reason
         data: { loanId: loan.id, previousEnd: loan.endDate, newEnd, reason, extendedByEmail: op.email },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2034") return { success: false, error: "มีคนกำลังแก้การยืมหรือจองเครื่องนี้พร้อมกัน กรุณาลองใหม่อีกครั้ง" };
+      throw e;
+    }
 
     await auditLoan(input.id, "update", `ต่ออายุการยืมถึง ${input.newEndDate} — ${reason}`, op.email);
     revalidateAll();

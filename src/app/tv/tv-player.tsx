@@ -769,7 +769,9 @@ export function TvPlayer() {
         <video ref={videoRef} className={view === "video" ? "on" : ""} muted playsInline autoPlay />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={imgRef} className={"tvp-img" + (view === "image" ? " on" : "")} alt="" />
-        <iframe ref={frameRef} className={view === "web" ? "on" : ""} allow="autoplay; fullscreen" title="web" />
+        {/* sandbox ไม่มี allow-top-navigation: เว็บภายนอกที่ฝังพาหน้าเล่นทั้งจอไปหน้าอื่นไม่ได้ */}
+        <iframe ref={frameRef} className={view === "web" ? "on" : ""} allow="autoplay; fullscreen" title="web"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" />
         <div ref={slideBoxRef} className={"tvp-slide" + (view === "text" ? " on" : "")}>
           {view === "text" && slide && (
             <div style={{ position: "absolute", left: slideOff.x, top: slideOff.y }}>
