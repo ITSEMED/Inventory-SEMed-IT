@@ -43,20 +43,28 @@ const STATUS_TH: Record<string, string> = {
 /** ขอบเขตที่จะส่งออก — แยกได้เพื่อให้งานประจำวัน (แก้อุปกรณ์) ไม่ต้องแบกชีตพนักงานที่มีคอลัมน์ "ลบ"
  *  ติดไปด้วยทุกครั้ง (ไฟล์ที่ไม่มีชีตพนักงาน = ฝั่ง import ไม่แตะพนักงานเลย) */
 export type ExportScope = "all" | "assets" | "employees";
+/** เลือกส่งออกรายหมวด (หน้า /settings/bulk-import) — categoryCodes ว่าง = ไม่มีชีตอุปกรณ์ · ชีตหมวดที่ไม่ได้เลือกไม่อยู่ในไฟล์
+ *  = ตอนนำเข้าไม่ถูกแตะ (ตัวนำเข้าดูเฉพาะชีตที่อยู่ในไฟล์อยู่แล้ว) */
+export type ExportSelection = { categoryCodes: string[]; employees: boolean };
 
 /** ข้อมูลสำหรับ export เป็นเวิร์กบุ๊ก (15 ชีตหมวดอุปกรณ์ + ชีตพนักงาน) — สร้างไฟล์จริงฝั่ง client */
-export async function getBulkExportData(scope: ExportScope = "all"): Promise<{
+export async function getBulkExportData(scope: ExportScope | ExportSelection = "all"): Promise<{
   assetSheets: { name: string; rows: AssetExportRow[] }[];
   employeeSheet: { name: string; rows: EmployeeExportRow[] } | null;
 }> {
   await requireCap("import:run");
 
-  const wantAssets = scope === "all" || scope === "assets";
-  const wantEmployees = scope === "all" || scope === "employees";
+  const sel: ExportSelection = typeof scope === "string"
+    ? { categoryCodes: scope === "employees" ? [] : Object.keys(CATEGORY_SHEET_NAMES), employees: scope !== "assets" }
+    : { categoryCodes: scope.categoryCodes.filter((c) => c in CATEGORY_SHEET_NAMES), employees: !!scope.employees };
+  const wantCodes = new Set(sel.categoryCodes);
+  const wantAssets = wantCodes.size > 0;
+  const wantEmployees = sel.employees;
 
   const [assets, employees] = await Promise.all([
     wantAssets
       ? prisma.asset.findMany({
+          where: { category: { code: { in: [...wantCodes] } } },
           include: { category: { select: { code: true } }, department: true, assignedEmployee: true, vendor: true },
           orderBy: { assetId: "asc" },
         })
@@ -96,7 +104,7 @@ export async function getBulkExportData(scope: ExportScope = "all"): Promise<{
   }
 
   const assetSheets = wantAssets
-    ? Object.entries(CATEGORY_SHEET_NAMES).map(([code, name]) => ({ name, rows: rowsByCode.get(code) ?? [] }))
+    ? Object.entries(CATEGORY_SHEET_NAMES).filter(([code]) => wantCodes.has(code)).map(([code, name]) => ({ name, rows: rowsByCode.get(code) ?? [] }))
     : [];
 
   const employeeSheet = !wantEmployees ? null : {

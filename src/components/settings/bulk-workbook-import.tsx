@@ -1,15 +1,16 @@
 "use client";
 
 import { todayISOInThailand } from "@/lib/utils";
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { Check, ChevronLeft, ChevronRight, Download, Loader2, UploadCloud } from "lucide-react";
-import { getBulkExportData, type ExportScope } from "@/lib/actions/export-bulk";
+import { Check, ChevronRight, CircleCheck, CircleX, Download, FileSpreadsheet, Info, Loader2, UploadCloud } from "lucide-react";
+import { getBulkExportData } from "@/lib/actions/export-bulk";
 import { downloadXlsx } from "@/lib/export/xlsx";
 import { previewBulkImport, applyBulkImport, type ParsedAssetRow, type ParsedEmployeeRow, type BulkImportPreview, type ApplyResult, type FieldDiff } from "@/lib/actions/bulk-import";
-import { CATEGORY_SHEET_NAMES, EMPLOYEE_SHEET_NAME, categoryCodeFromSheetName } from "@/lib/asset-category-sheets";
+import { EMPLOYEE_SHEET_NAME, categoryCodeFromSheetName } from "@/lib/asset-category-sheets";
 import { excelCellToDateStr as cellToDateStr } from "@/lib/excel-date";
 import { DataPage, Tag } from "./nx-data-parts";
 
@@ -95,6 +96,7 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
           department: cellToStr(get("department")),
           deleteFlag: cellToStr(get("deleteFlag")),
           updatedAtSnapshot: cellToStr(get("updatedAtSnapshot")),
+          rowNo: i + 1, // aoa[0] = แถวหัวตาราง = แถว 1 ใน Excel
           columnsMissing: missingKeys,
         });
       }
@@ -133,6 +135,7 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
         purchasePrice: cellToNum(get("purchasePrice")),
         status: cellToStr(get("status")),
         updatedAtSnapshot: cellToStr(get("updatedAtSnapshot")),
+        rowNo: i + 1,
         columnsMissing: missingKeys,
       });
     }
@@ -141,39 +144,54 @@ async function parseWorkbook(file: File): Promise<ParseResult> {
   return { assets, employees, unknownSheets, missingColumns };
 }
 
-type Change = { kind: "new" | "upd" | "del" | "err" | "warn"; who: "อุปกรณ์" | "พนักงาน"; title: string; sub?: string; diffs?: FieldDiff[]; note?: string };
-const KIND_TEXT: Record<Change["kind"], string> = { new: "เพิ่ม", upd: "แก้ไข", del: "ลบ", err: "มีปัญหา", warn: "คำเตือน" };
-const KIND_TONE: Record<Change["kind"], "ok" | "info" | "bad" | "warn"> = { new: "ok", upd: "info", del: "bad", err: "bad", warn: "warn" };
-const PER_PAGE = 30;
-const SCOPES: { key: ExportScope; title: string; note: string }[] = [
-  { key: "assets", title: `เฉพาะอุปกรณ์ · ${Object.keys(CATEGORY_SHEET_NAMES).length} ชีต`, note: "ใช้ประจำ · ไฟล์ที่ไม่มีชีตพนักงานแก้พนักงานไม่ได้เลย" },
-  { key: "employees", title: "เฉพาะพนักงาน · 1 ชีต", note: "แก้ชื่อ ตำแหน่ง แผนก หรือทำเครื่องหมายลบ" },
-  { key: "all", title: `ทั้งหมด · ${Object.keys(CATEGORY_SHEET_NAMES).length + 1} ชีต`, note: "เมื่อเพิ่มพนักงานใหม่พร้อมจ่ายอุปกรณ์ให้ในไฟล์เดียว — อุปกรณ์อ้างชื่อพนักงานที่เพิ่งเพิ่มในไฟล์เดียวกันได้" },
-];
+type Kind = "new" | "upd" | "del" | "err" | "warn";
+type Change = { kind: Kind; sheet: string; rowNo?: number; title: string; sub?: string; diffs?: FieldDiff[]; note?: string };
+const KIND_TEXT: Record<Kind, string> = { new: "เพิ่ม", upd: "แก้ไข", del: "ลบ", err: "ต้องแก้", warn: "คำเตือน" };
+const KIND_TONE: Record<Kind, "ok" | "info" | "bad" | "warn"> = { new: "ok", upd: "info", del: "bad", err: "bad", warn: "warn" };
+const KIND_ORDER: Record<Kind, number> = { err: 0, del: 1, new: 2, upd: 3, warn: 4 };
+/** แสดงต่อชีตทีละเท่านี้ แล้วกด "แสดงเพิ่ม" — ไฟล์ทั้งหมวดคอมพิวเตอร์เปลี่ยนได้หลายร้อยแถว */
+const PER_SHEET = 30;
 
-/** รวมผลตรวจทุกชนิดเป็นรายการเดียว (แถวมีปัญหาขึ้นก่อน แล้วลบ เพิ่ม แก้ไข คำเตือน) */
+export type BulkCategoryOption = { code: string; sheet: string; name: string; count: number };
+export type BulkImportHistoryItem = { when: string; by: string; parts: string[] };
+
+const ASSET_EDITABLE = Object.entries(ASSET_HEADERS).filter(([k]) => k !== "assetId" && k !== "updatedAtSnapshot").map(([, v]) => v);
+const EMPLOYEE_EDITABLE = Object.entries(EMPLOYEE_HEADERS).filter(([k]) => k !== "id" && k !== "updatedAtSnapshot").map(([, v]) => v);
+
+/** รวมผลตรวจทุกชนิดเป็นรายการเดียว พร้อมชีตและเลขแถวใน Excel — จัดกลุ่มตามชีตตอนแสดง */
 function toChanges(p: BulkImportPreview): Change[] {
+  const E = EMPLOYEE_SHEET_NAME;
   const out: Change[] = [];
-  for (const e of p.assets.errors) out.push({ kind: "err", who: "อุปกรณ์", title: e.ref, sub: e.message });
-  for (const e of p.employees.errors) out.push({ kind: "err", who: "พนักงาน", title: e.ref, sub: e.message });
-  for (const r of p.employees.deletes) out.push({ kind: "del", who: "พนักงาน", title: r.label });
-  for (const r of p.assets.creates) out.push({ kind: "new", who: "อุปกรณ์", title: r.label, sub: r.sheetName });
-  for (const r of p.employees.creates) out.push({ kind: "new", who: "พนักงาน", title: r.label });
-  for (const r of p.assets.updates) out.push({ kind: "upd", who: "อุปกรณ์", title: `${r.assetId} · ${r.label}`, diffs: r.diffs, note: r.concurrencyWarning });
-  for (const r of p.employees.updates) out.push({ kind: "upd", who: "พนักงาน", title: r.label, diffs: r.diffs, note: r.concurrencyWarning });
-  for (const w of p.employees.warnings) out.push({ kind: "warn", who: "พนักงาน", title: w.ref, sub: w.message });
+  for (const e of p.assets.errors) out.push({ kind: "err", sheet: e.sheetName ?? "อุปกรณ์", rowNo: e.rowNo, title: e.ref.replace(/^.*? · /, ""), sub: e.message });
+  for (const e of p.employees.errors) out.push({ kind: "err", sheet: E, rowNo: e.rowNo, title: e.ref, sub: e.message });
+  for (const r of p.employees.deletes) out.push({ kind: "del", sheet: E, rowNo: r.rowNo, title: r.label });
+  for (const r of p.assets.creates) out.push({ kind: "new", sheet: r.sheetName, rowNo: r.rowNo, title: `(แถวใหม่) · ${r.label}`, sub: "จะได้รหัสถัดไปของหมวดตอนยืนยัน" });
+  for (const r of p.employees.creates) out.push({ kind: "new", sheet: E, rowNo: r.rowNo, title: r.label });
+  for (const r of p.assets.updates) out.push({ kind: "upd", sheet: r.sheetName, rowNo: r.rowNo, title: `${r.assetId} · ${r.label}`, diffs: r.diffs, note: r.concurrencyWarning });
+  for (const r of p.employees.updates) out.push({ kind: "upd", sheet: E, rowNo: r.rowNo, title: r.label, diffs: r.diffs, note: r.concurrencyWarning });
+  for (const w of p.employees.warnings) out.push({ kind: "warn", sheet: E, rowNo: w.rowNo, title: w.ref, sub: w.message });
   return out;
 }
 
+/** ลำดับชีตตามไฟล์: หมวด 01–15 แล้วชีตพนักงาน */
+function sheetOrder(name: string): number {
+  const code = categoryCodeFromSheetName(name);
+  return code ? Number(code) : 99;
+}
+
 /**
- * นำเข้า/ส่งออก (แบบ B): แยกเป็น 2 งาน — ส่งออก | นำเข้า
- * นำเข้า: วางไฟล์ → ระบบตรวจ → รายการเปลี่ยนแปลงทั้งหมดในรายการเดียว กรองตามชนิด → ยืนยันจากแถบเกาะขอบล่าง
+ * นำเข้า/ส่งออก (แบบ A "ใบงานไป-กลับ 3 ขั้น", docs/mockups/settings-bulk-import-nx-a.src.html, เลือก 2569-11-06)
+ * ① เลือกหมวดที่จะส่งออก → ② กติกาการแก้ในไฟล์ → ③ วางไฟล์กลับ + ประวัตินำเข้า ทั้งหมดในหน้าเดียว
+ * วางไฟล์แล้ว: ผลตรวจจัดกลุ่มตามชีต พร้อมเลขแถวใน Excel → ยืนยันจากแถบเกาะขอบล่าง
  * ยังไม่มีอะไรถูกเขียนจนกว่าจะกดยืนยัน (previewBulkImport อ่านอย่างเดียว)
  */
-export function BulkWorkbookImport() {
+export function BulkWorkbookImport({ categories, employeeCount, history, canSeeLogs }: {
+  categories: BulkCategoryOption[]; employeeCount: number; history: BulkImportHistoryItem[]; canSeeLogs: boolean;
+}) {
   const router = useRouter();
-  const [tab, setTab] = useState<"exp" | "imp">("exp");
-  const [scope, setScope] = useState<ExportScope>("assets");
+  const [sel, setSel] = useState<Set<string>>(() => new Set(categories.some((c) => c.code === "01" && c.count > 0) ? ["01"] : []));
+  const [withEmployees, setWithEmployees] = useState(false);
+  const [showCols, setShowCols] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [pending, start] = useTransition();
   const [fileName, setFileName] = useState("");
@@ -182,16 +200,28 @@ export function BulkWorkbookImport() {
   const [result, setResult] = useState<ApplyResult | null>(null);
   const [fileError, setFileError] = useState("");
   const [dragOver, setDragOver] = useState(false);
-  const [filter, setFilter] = useState<Change["kind"] | "all">("all");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<Kind | "all">("all");
+  const [openSheets, setOpenSheets] = useState<Set<string>>(new Set());
+  const [shownPerSheet, setShownPerSheet] = useState<Record<string, number>>({});
   const { confirm, dialog } = useConfirm();
 
+  const withRows = categories.filter((c) => c.count > 0);
+  const allPicked = withRows.length > 0 && withRows.every((c) => sel.has(c.code));
+  const sheetCount = sel.size + (withEmployees ? 1 : 0);
+  const rowCount = categories.filter((c) => sel.has(c.code)).reduce((n, c) => n + c.count, 0) + (withEmployees ? employeeCount : 0);
+  const exportName = `bulk-export-${todayISOInThailand()}.xlsx`;
+
+  function toggleCat(code: string) {
+    setSel((s) => { const n = new Set(s); if (n.has(code)) n.delete(code); else n.add(code); return n; });
+  }
+
   async function doExport() {
+    if (sheetCount === 0) return;
     setExporting(true);
     try {
-      const data = await getBulkExportData(scope);
+      const data = await getBulkExportData({ categoryCodes: [...sel], employees: withEmployees });
       const sheets = [...data.assetSheets, ...(data.employeeSheet ? [data.employeeSheet] : [])];
-      await downloadXlsx(`bulk-export-${scope}-${todayISOInThailand()}.xlsx`, sheets);
+      await downloadXlsx(exportName, sheets);
     } catch (e) {
       toast.error("ส่งออกไม่สำเร็จ: " + (e as Error).message);
     } finally {
@@ -201,20 +231,27 @@ export function BulkWorkbookImport() {
 
   async function readFile(file: File | undefined) {
     if (!file) return;
-    setResult(null); setPreview(null); setParsed(null); setFileError(""); setFilter("all"); setPage(1);
+    setResult(null); setPreview(null); setParsed(null); setFileError(""); setFilter("all"); setShownPerSheet({});
     if (!/\.xlsx?$/i.test(file.name)) { setFileName(""); setFileError(`“${file.name}” ไม่ใช่ไฟล์ Excel — เลือกไฟล์ .xlsx ที่ส่งออกจากหน้านี้`); return; }
     setFileName(file.name);
     try {
       const parsedFile = await parseWorkbook(file);
       if (parsedFile.assets.length === 0 && parsedFile.employees.length === 0) {
-        setFileError("ไม่พบข้อมูลในไฟล์ — ตรวจว่ายังเหลือชีตที่มีข้อมูลอยู่");
+        setFileError("ไม่พบข้อมูลในไฟล์ — ตรวจว่ายังเหลือชีตที่มีข้อมูลอยู่ และชื่อชีตยังเหมือนตอนส่งออก");
         return;
       }
       setParsed(parsedFile);
       start(async () => {
         // ตรวจไม่ผ่าน (สิทธิ์/เครือข่าย) ต้องขึ้นข้อความ ไม่ค้างที่ "กำลังตรวจ"
-        try { setPreview(await previewBulkImport(parsedFile)); }
-        catch (err) { setFileError("ตรวจไฟล์ไม่สำเร็จ: " + (err as Error).message); }
+        try {
+          const p = await previewBulkImport(parsedFile);
+          // เปิดชีตที่มีแถวต้องแก้ไว้ก่อน — ไม่มีเลยเปิดชีตแรก
+          const ch = toChanges(p);
+          const errSheets = new Set(ch.filter((c) => c.kind === "err").map((c) => c.sheet));
+          const first = [...new Set(ch.map((c) => c.sheet))].sort((a, b) => sheetOrder(a) - sheetOrder(b))[0];
+          setOpenSheets(errSheets.size > 0 ? errSheets : new Set(first ? [first] : []));
+          setPreview(p);
+        } catch (err) { setFileError("ตรวจไฟล์ไม่สำเร็จ: " + (err as Error).message); }
       });
     } catch (err) {
       setFileError("อ่านไฟล์ไม่สำเร็จ: " + (err as Error).message);
@@ -222,17 +259,17 @@ export function BulkWorkbookImport() {
   }
 
   function reset() {
-    setFileName(""); setParsed(null); setPreview(null); setResult(null); setFileError(""); setFilter("all"); setPage(1);
+    setFileName(""); setParsed(null); setPreview(null); setResult(null); setFileError(""); setFilter("all"); setShownPerSheet({});
   }
 
   const changes = preview ? toChanges(preview) : [];
-  const count = (k: Change["kind"]) => changes.filter((c) => c.kind === k).length;
+  const count = (k: Kind) => changes.filter((c) => c.kind === k).length;
   const errCount = count("err");
   const changeCount = count("new") + count("upd") + count("del");
   const shown = filter === "all" ? changes : changes.filter((c) => c.kind === filter);
-  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
-  const curPage = Math.min(page, pages);
-  const rows = shown.slice((curPage - 1) * PER_PAGE, curPage * PER_PAGE);
+  const bySheet = new Map<string, Change[]>();
+  for (const c of shown) bySheet.set(c.sheet, [...(bySheet.get(c.sheet) ?? []), c]);
+  const sheetNames = [...bySheet.keys()].sort((a, b) => sheetOrder(a) - sheetOrder(b));
 
   async function doApply() {
     if (!parsed || !preview) return;
@@ -252,87 +289,59 @@ export function BulkWorkbookImport() {
     });
   }
 
-  const chips: [Change["kind"] | "all", string, number][] = [
-    ["all", "ทั้งหมด", changes.length], ["new", "เพิ่ม", count("new")], ["upd", "แก้ไข", count("upd")], ["del", "ลบ", count("del")],
-    ["err", "มีปัญหา", errCount], ["warn", "คำเตือน", count("warn")],
+  const chips: [Kind | "all", string, number][] = [
+    ["all", "ทั้งหมด", changes.length], ["err", "ต้องแก้", errCount], ["del", "ลบ", count("del")], ["new", "เพิ่ม", count("new")],
+    ["upd", "แก้ไข", count("upd")], ["warn", "คำเตือน", count("warn")],
   ];
+  const logsHref = "/logs?q=bulk%20import&range=1y";
 
-  return (
-    <DataPage title="นำเข้า / ส่งออก อุปกรณ์และพนักงาน" sub="ส่งออกเป็น Excel แก้นอกระบบ แล้วนำเข้ากลับเป็นการแก้ของเดิม">
-      <div className="nx-seg" role="group" aria-label="งาน" style={{ justifySelf: "start" }}>
-        <button type="button" aria-pressed={tab === "exp"} onClick={() => setTab("exp")}>ส่งออก</button>
-        <button type="button" aria-pressed={tab === "imp"} onClick={() => setTab("imp")}>นำเข้า</button>
-      </div>
-
-      {tab === "exp" && (
-        <>
-          <section className="nx-card nx-still nxdm-hero">
-            <div className="nxdm-radio" role="radiogroup" aria-label="ส่วนที่จะส่งออก">
-              {SCOPES.map((s) => (
-                <button key={s.key} type="button" className="nxdm-opt" role="radio" aria-checked={scope === s.key} onClick={() => setScope(s.key)}>
-                  <i /><b>{s.title}</b><small>{s.note}</small>
-                </button>
-              ))}
+  // ── หลังนำเข้าเสร็จ ──
+  if (result) {
+    const parts: [string, number][] = [
+      ["เพิ่มอุปกรณ์", result.assetsCreated ?? 0], ["แก้ไขอุปกรณ์", result.assetsUpdated ?? 0],
+      ["เพิ่มพนักงาน", result.employeesCreated ?? 0], ["แก้ไขพนักงาน", result.employeesUpdated ?? 0], ["ลบพนักงาน", result.employeesDeleted ?? 0],
+    ];
+    return (
+      <DataPage title="นำเข้า / ส่งออก อุปกรณ์และพนักงาน" sub="แก้ข้อมูลทีละมาก ๆ ใน Excel แล้วนำกลับเป็นการแก้ของเดิม">
+        <div className="nxbi">
+          <section className="nx-card nx-still nxbi-res" aria-live="polite">
+            <h2>นำเข้าเสร็จแล้ว</h2>
+            <div className="nxdm-sum">
+              {parts.filter(([, n]) => n > 0).map(([t, n]) => <span key={t} className="nxdm-chip"><b>{n.toLocaleString("th-TH")}</b>{t}</span>)}
             </div>
-            <div className="nxdm-acts" style={{ justifyContent: "flex-start" }}>
-              <button type="button" className="nxr-btn pri" disabled={exporting} onClick={doExport}>
-                {exporting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}{exporting ? "กำลังส่งออก…" : "ส่งออกเป็น Excel"}
-              </button>
-              <button type="button" className="nxr-btn" onClick={() => setTab("imp")}>แก้เสร็จแล้ว ไปนำเข้า<ChevronRight aria-hidden="true" /></button>
+            <p className="nxbi-msg">
+              บันทึกการเคลื่อนไหวของอุปกรณ์ที่เปลี่ยนผู้ใช้งานหรือสถานะแล้ว · จะแก้ต่อให้ส่งออกไฟล์ใหม่ — ไฟล์เดิมจะขึ้นคำเตือน &quot;มีคนแก้ไปแล้ว&quot; ทุกแถวที่เพิ่งนำเข้า
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button type="button" className="nxr-btn pri" onClick={reset}><Download aria-hidden="true" />เริ่มรอบใหม่</button>
+              {canSeeLogs && <Link className="nxr-btn" href={logsHref}>ดูในบันทึกการใช้งาน</Link>}
             </div>
           </section>
-          <p className="nxdm-note">
-            ลบชีตหรือแถวที่ไม่แก้ทิ้งได้ก่อนอัปโหลดกลับ ของที่ไม่อยู่ในไฟล์จะไม่ถูกแตะ (ไม่ใช่ถูกลบ) · คอลัมน์ที่มีคำว่า (ห้ามแก้) ใช้จับคู่กับของเดิม
-          </p>
-        </>
-      )}
+        </div>
+        {dialog}
+      </DataPage>
+    );
+  }
 
-      {tab === "imp" && result && (
-        <section className="nx-card nx-still nxdm-hero">
-          <h2>
-            นำเข้าเสร็จแล้ว
-            <small>
-              อุปกรณ์: เพิ่ม {result.assetsCreated ?? 0} · แก้ไข {result.assetsUpdated ?? 0} · พนักงาน: เพิ่ม {result.employeesCreated ?? 0} · แก้ไข {result.employeesUpdated ?? 0} · ลบ {result.employeesDeleted ?? 0}
-            </small>
-          </h2>
-          <div className="nxdm-acts" style={{ justifyContent: "flex-start" }}>
-            <button type="button" className="nxr-btn" onClick={reset}><UploadCloud aria-hidden="true" />นำเข้าไฟล์อื่น</button>
-          </div>
-        </section>
-      )}
-
-      {tab === "imp" && !result && !preview && (
-        <section className="nx-card nx-still nxdm-hero">
-          <div className="nxdm-drop" style={dragOver ? { borderColor: "var(--nx-info)" } : undefined}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => { e.preventDefault(); setDragOver(false); void readFile(e.dataTransfer.files?.[0]); }}>
-            {pending || (fileName && !fileError) ? (
-              <span role="status"><Loader2 className="inline h-4 w-4 animate-spin" aria-hidden="true" /> กำลังตรวจ {fileName}…</span>
-            ) : (
-              <>
-                <span>ลากไฟล์ Excel ที่แก้แล้วมาวางตรงนี้ หรือ</span>
-                <label className="nxr-btn pri" style={{ cursor: "pointer" }}>
-                  <UploadCloud aria-hidden="true" />เลือกไฟล์ .xlsx
-                  <input type="file" accept=".xlsx,.xls" className="sr-only" onChange={(e) => { void readFile(e.target.files?.[0]); e.target.value = ""; }} />
-                </label>
-                <span>ระบบตรวจไฟล์ก่อนเสมอ ยังไม่มีอะไรถูกเขียนจนกว่าจะกดยืนยัน</span>
-              </>
-            )}
-            {fileError && <p className="nxdm-err" role="alert">{fileError}</p>}
-          </div>
-        </section>
-      )}
-
-      {tab === "imp" && !result && preview && (
-        <>
-          <section className="nx-card nx-still nxdm-hero">
-            <h2>
-              {errCount > 0 ? `ไฟล์นี้ยังนำเข้าไม่ได้ มี ${errCount} แถวต้องแก้` : changeCount === 0 ? "ไฟล์นี้ไม่มีอะไรต่างจากข้อมูลในระบบ" : `ไฟล์นี้จะเปลี่ยน ${changeCount} รายการ`}
+  // ── ตรวจไฟล์แล้ว ──
+  if (preview) {
+    return (
+      <DataPage title="นำเข้า / ส่งออก อุปกรณ์และพนักงาน" sub="แก้ข้อมูลทีละมาก ๆ ใน Excel แล้วนำกลับเป็นการแก้ของเดิม">
+        <div className="nxbi nxbi-stack">
+          <section className="nx-card nx-still nxbi-file">
+            <div>
+              <b>{fileName}</b>
               <small>
-                <code>{fileName}</code> · อุปกรณ์ {parsed?.assets.length ?? 0} แถว · พนักงาน {parsed?.employees.length ?? 0} แถว
+                อุปกรณ์ {(parsed?.assets.length ?? 0).toLocaleString("th-TH")} แถว · พนักงาน {(parsed?.employees.length ?? 0).toLocaleString("th-TH")} แถว
                 {preview.unknownSheets.length > 0 && ` · ข้ามชีตที่ไม่รู้จัก: ${preview.unknownSheets.join(", ")}`}
               </small>
+            </div>
+            <button type="button" className="nxr-btn" disabled={pending} onClick={reset}><UploadCloud aria-hidden="true" />เลือกไฟล์อื่น</button>
+          </section>
+
+          <section className="nx-card nx-still nxbi-res">
+            <h2 className={errCount > 0 ? "bad" : undefined}>
+              {errCount > 0 ? `ไฟล์นี้ยังนำเข้าไม่ได้ — แก้ ${errCount} แถวในไฟล์ แล้วอัปโหลดใหม่` : changeCount === 0 ? "ไฟล์นี้ไม่มีอะไรต่างจากข้อมูลในระบบ" : `ไฟล์นี้จะเปลี่ยน ${changeCount.toLocaleString("th-TH")} รายการ`}
             </h2>
             {/* คอลัมน์ที่ถูกลบออกจากไฟล์ — บอกให้ชัดว่าช่องเหล่านี้จะไม่ถูกแตะ ไม่ใช่ถูกล้างเป็นค่าว่าง */}
             {parsed && parsed.missingColumns.length > 0 && (
@@ -344,58 +353,199 @@ export function BulkWorkbookImport() {
             {changes.length > 0 && (
               <div className="nxdm-sum" role="group" aria-label="กรองตามชนิดการเปลี่ยนแปลง">
                 {chips.filter(([k, , n]) => k === "all" || n > 0).map(([k, label, n]) => (
-                  <button key={k} type="button" className="nxdm-chip" aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1); }}>
+                  <button key={k} type="button" className="nxdm-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
                     <b style={k === "del" || k === "err" ? { color: "var(--nx-crit)" } : undefined}>{n.toLocaleString("th-TH")}</b>{label}
                   </button>
                 ))}
               </div>
             )}
+            {sheetNames.map((sh) => {
+              const list = [...(bySheet.get(sh) ?? [])].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.rowNo ?? 0) - (b.rowNo ?? 0));
+              const open = openSheets.has(sh);
+              const e = list.filter((c) => c.kind === "err").length;
+              const limit = shownPerSheet[sh] ?? PER_SHEET;
+              return (
+                <div key={sh} className="nxbi-sheet">
+                  <button type="button" className="nxbi-sheethd" aria-expanded={open}
+                    onClick={() => setOpenSheets((s) => { const n = new Set(s); if (n.has(sh)) n.delete(sh); else n.add(sh); return n; })}>
+                    <span>
+                      <b>{sh}</b>
+                      {e > 0 && <Tag tone="bad">{e} แถวต้องแก้</Tag>}
+                      {list.length - e > 0 && <Tag tone="info">{(list.length - e).toLocaleString("th-TH")} รายการ</Tag>}
+                    </span>
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                  {open && list.slice(0, limit).map((c, i) => (
+                    <div key={`${c.kind}-${c.rowNo ?? i}-${i}`} className="nxbi-row">
+                      <span className="nxbi-ln">{c.rowNo ? `แถว ${c.rowNo}` : ""}</span>
+                      <div className="nxbi-rm">
+                        <div className="nxbi-rt"><Tag tone={KIND_TONE[c.kind]}>{KIND_TEXT[c.kind]}</Tag><b>{c.title}</b></div>
+                        {c.sub && <p className={`nxbi-msg${c.kind === "err" ? " bad" : c.kind === "warn" ? " warn" : ""}`}>{c.sub}</p>}
+                        {c.note && <p className="nxbi-msg warn">{c.note}</p>}
+                        {c.diffs && c.diffs.length > 0 && (
+                          <div className="nxbi-dt">
+                            <span className="h f">ช่อง</span><span className="h">ค่าเดิม</span><span className="h">ค่าใหม่</span>
+                            {c.diffs.map((d, j) => (
+                              <Fragment key={j}>
+                                <span className="f">{d.label}</span>
+                                <span className={d.before === "—" ? "e" : "o"}>{d.before === "—" ? "ว่าง" : d.before}</span>
+                                <span className={d.after === "—" ? "e" : "n"}>{d.after === "—" ? "ว่าง" : d.after}</span>
+                              </Fragment>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {open && list.length > limit && (
+                    <button type="button" className="nxbi-more" onClick={() => setShownPerSheet((m) => ({ ...m, [sh]: limit + PER_SHEET }))}>
+                      <ChevronRight aria-hidden="true" />แสดงอีก {Math.min(PER_SHEET, list.length - limit)} จากที่เหลือ {(list.length - limit).toLocaleString("th-TH")} รายการ
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </section>
-
-          {changes.length > 0 && (
-            <section className="nx-card nx-still nxdm-card">
-              {rows.map((c, i) => (
-                <div key={`${curPage}-${i}`} className="nxdm-chg">
-                  <Tag tone={KIND_TONE[c.kind]}>{KIND_TEXT[c.kind]} · {c.who}</Tag>
-                  <div className="nxdm-main">
-                    <b>{c.title}</b>
-                    {c.sub && <small>{c.sub}</small>}
-                    {c.note && <small style={{ color: "var(--nx-warn)" }}>{c.note}</small>}
-                    {c.diffs && c.diffs.length > 0 && (
-                      <ul className="nxdm-diff">
-                        {c.diffs.map((d, j) => <li key={j}><b>{d.label}</b> {d.before} → <em>{d.after}</em></li>)}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {shown.length > PER_PAGE && (
-                <div className="nxdm-pager">
-                  <span>{(curPage - 1) * PER_PAGE + 1}–{Math.min(curPage * PER_PAGE, shown.length)} จาก {shown.length.toLocaleString("th-TH")} รายการ</span>
-                  <div>
-                    <button type="button" className="nxr-btn" disabled={curPage === 1} onClick={() => setPage(curPage - 1)}><ChevronLeft aria-hidden="true" />ก่อนหน้า</button>
-                    <button type="button" className="nxr-btn" disabled={curPage === pages} onClick={() => setPage(curPage + 1)}>ถัดไป<ChevronRight aria-hidden="true" /></button>
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
 
           <div className="nxdm-foot">
             <p role="status">
-              {errCount > 0 ? `แก้ ${errCount} แถวที่มีปัญหาในไฟล์ แล้วอัปโหลดใหม่`
+              {errCount > 0 ? "เลขแถวด้านบนตรงกับแถวในไฟล์ Excel — แก้แล้วอัปโหลดใหม่"
                 : changeCount === 0 ? "ไม่มีอะไรให้นำเข้า"
-                : `เพิ่ม ${count("new")} · แก้ไข ${count("upd")}${count("del") ? ` · ลบพนักงาน ${count("del")} คน` : ""}`}
+                : `เพิ่ม ${count("new")} · แก้ไข ${count("upd")}${count("del") ? ` · ลบพนักงาน ${count("del")} คน` : ""} — ยังไม่มีอะไรถูกเขียน`}
             </p>
             <div>
               <button type="button" className="nxr-btn" disabled={pending} onClick={reset}>เลือกไฟล์อื่น</button>
               <button type="button" className="nxr-btn pri" disabled={pending || errCount > 0 || changeCount === 0} onClick={doApply}>
-                {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}{pending ? "กำลังนำเข้า…" : "ยืนยันนำเข้า"}
+                {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}{pending ? "กำลังนำเข้า…" : `ยืนยันนำเข้า ${changeCount.toLocaleString("th-TH")} รายการ`}
               </button>
             </div>
           </div>
-        </>
-      )}
+        </div>
+        {dialog}
+      </DataPage>
+    );
+  }
+
+  // ── ก่อนเลือกไฟล์: 3 ขั้นในหน้าเดียว ──
+  return (
+    <DataPage title="นำเข้า / ส่งออก อุปกรณ์และพนักงาน" sub="แก้ข้อมูลทีละมาก ๆ ใน Excel แล้วนำกลับเป็นการแก้ของเดิม">
+      <div className="nxbi"><div className="nxbi-flow">
+        <div className="nxbi-stack">
+          <section className="nx-card nx-still nxbi-step" aria-labelledby="nxbi-s1">
+            <div className="nxbi-sh">
+              <span className="nxbi-num" aria-hidden="true">1</span>
+              <div>
+                <h2 id="nxbi-s1">เลือกสิ่งที่จะแก้ แล้วส่งออกเป็น Excel</h2>
+                <p>ส่งออกเฉพาะหมวดที่จะแก้ ไฟล์เล็ก เปิดเร็ว แก้พลาดน้อย — หมวดที่ไม่อยู่ในไฟล์จะไม่ถูกแตะตอนนำเข้า</p>
+              </div>
+            </div>
+            <div className="nxbi-grp">
+              <div className="nxbi-grphd">
+                <b>อุปกรณ์</b>
+                <span>
+                  {sel.size} จาก {withRows.length} หมวด
+                  <button type="button" className="nxbi-link" onClick={() => setSel(new Set(allPicked ? [] : withRows.map((c) => c.code)))}>
+                    {allPicked ? "ไม่เลือกทั้งหมด" : "เลือกทุกหมวด"}
+                  </button>
+                </span>
+              </div>
+              <div className="nxbi-cats" role="group" aria-label="หมวดอุปกรณ์ที่จะส่งออก">
+                {categories.map((c) => (
+                  <button key={c.code} type="button" className="nxbi-cat" role="checkbox" aria-checked={sel.has(c.code)} disabled={c.count === 0}
+                    aria-label={`${c.name} ${c.count} แถว`} onClick={() => toggleCat(c.code)}>
+                    <span className="nxbi-box">{sel.has(c.code) && <Check aria-hidden="true" />}</span>
+                    <span>{c.name}<small>{c.sheet}</small></span>
+                    <b>{c.count > 0 ? c.count.toLocaleString("th-TH") : "ว่าง"}</b>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="nxbi-grp">
+              <div className="nxbi-grphd"><b>พนักงาน</b></div>
+              <button type="button" className="nxbi-cat nxbi-emp" role="checkbox" aria-checked={withEmployees} onClick={() => setWithEmployees((v) => !v)}>
+                <span className="nxbi-box">{withEmployees && <Check aria-hidden="true" />}</span>
+                <span>ชีตพนักงาน<small>{EMPLOYEE_SHEET_NAME}</small></span>
+                <b>{employeeCount.toLocaleString("th-TH")}</b>
+              </button>
+              {withEmployees
+                ? <p className="nxbi-warn">ชีตนี้มีคอลัมน์ &quot;ลบ (พิมพ์ Y)&quot; — พิมพ์ Y แล้วนำเข้า = ลบพนักงานคนนั้น และอุปกรณ์ที่ถืออยู่ถูกคืนเข้าคลังอัตโนมัติ</p>
+                : <p className="nxbi-msg" style={{ color: "var(--nx-muted)" }}>เลือกเมื่อจะแก้ชื่อ ตำแหน่ง แผนก หรือเพิ่มพนักงานใหม่พร้อมจ่ายอุปกรณ์ให้ในไฟล์เดียวกัน</p>}
+            </div>
+            <div className="nxbi-go">
+              <button type="button" className="nxr-btn pri" disabled={exporting || sheetCount === 0} onClick={doExport}>
+                {exporting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+                {exporting ? "กำลังส่งออก…" : `ส่งออก ${sheetCount} ชีต`}
+              </button>
+              <span>{sheetCount > 0 ? <><b>{rowCount.toLocaleString("th-TH")}</b> แถว · {exportName}</> : "เลือกอย่างน้อย 1 หมวด"}</span>
+            </div>
+          </section>
+        </div>
+
+        <div className="nxbi-stack">
+          <section className="nx-card nx-still nxbi-step" aria-labelledby="nxbi-s2">
+            <div className="nxbi-sh">
+              <span className="nxbi-num" aria-hidden="true">2</span>
+              <div>
+                <h2 id="nxbi-s2">แก้ในไฟล์ตามกติกานี้</h2>
+                <p>ระบบตรวจทุกแถวก่อนเขียนเสมอ แต่รู้กติกาไว้ก่อนจะได้ไม่ต้องอัปโหลดซ้ำ</p>
+              </div>
+            </div>
+            <ul className="nxbi-rules">
+              <li><span className="nxbi-ok"><CircleCheck aria-hidden="true" /></span><span><b>แก้ค่าในช่องได้ตรง ๆ</b> แถวที่ไม่ได้แก้ปล่อยไว้ได้ ระบบนำเข้าเฉพาะแถวที่ค่าต่างจากในระบบ</span></li>
+              <li><span className="nxbi-ok"><CircleCheck aria-hidden="true" /></span><span><b>เพิ่มอุปกรณ์ใหม่</b> = เพิ่มแถวท้ายชีตแล้ว<b>เว้นช่องรหัสอุปกรณ์ว่าง</b> ระบบออกรหัสถัดไปของหมวดให้</span></li>
+              <li><span className="nxbi-i"><Info aria-hidden="true" /></span><span><b>ลบแถวหรือชีตทิ้งได้</b> ของที่ไม่อยู่ในไฟล์จะไม่ถูกแตะ (ไม่ใช่ถูกลบ) · ลบคอลัมน์ทิ้ง = ช่องนั้นไม่ถูกแตะทั้งชีต</span></li>
+              <li><span className="nxbi-i"><Info aria-hidden="true" /></span><span><b>ชื่อแผนกและผู้ใช้งาน</b>ต้องสะกดตรงกับในระบบ · สถานะใช้ <code>active</code> <code>spare</code> <code>repair</code> <code>retired</code> <code>lost</code> · <code>active</code> ต้องมีผู้ใช้งาน</span></li>
+              <li><span className="nxbi-no"><CircleX aria-hidden="true" /></span><span><b>ห้ามแก้คอลัมน์ที่มีคำว่า (ห้ามแก้)</b> และ<b>รหัสอุปกรณ์ของแถวเดิม</b> — ใช้จับคู่กับข้อมูลเดิม ถ้าแก้ ระบบจะหาของเดิมไม่เจอ</span></li>
+            </ul>
+            <button type="button" className="nxbi-more" aria-expanded={showCols} onClick={() => setShowCols((v) => !v)}><ChevronRight aria-hidden="true" />คอลัมน์ในไฟล์</button>
+            {showCols && (
+              <div className="nxbi-cols">
+                <div>ชีตอุปกรณ์ แก้ได้: {ASSET_EDITABLE.map((c) => <code key={c}>{c}</code>)}</div>
+                <div>ห้ามแก้: <code className="lock">{ASSET_HEADERS.assetId} (แถวเดิม)</code><code className="lock">{ASSET_HEADERS.updatedAtSnapshot}</code></div>
+                <div>ชีตพนักงาน แก้ได้: {EMPLOYEE_EDITABLE.map((c) => <code key={c}>{c}</code>)}</div>
+                <div>ห้ามแก้: <code className="lock">{EMPLOYEE_HEADERS.id}</code><code className="lock">{EMPLOYEE_HEADERS.updatedAtSnapshot}</code></div>
+              </div>
+            )}
+          </section>
+
+          <section className="nx-card nx-still nxbi-step" aria-labelledby="nxbi-s3">
+            <div className="nxbi-sh">
+              <span className="nxbi-num" aria-hidden="true">3</span>
+              <div>
+                <h2 id="nxbi-s3">นำไฟล์ที่แก้แล้วกลับเข้าระบบ</h2>
+                <p>ระบบตรวจไฟล์และแสดงสิ่งที่จะเปลี่ยนให้ดูก่อน ยังไม่มีอะไรถูกเขียนจนกว่าจะกดยืนยัน</p>
+              </div>
+            </div>
+            <div className="nxbi-drop" style={dragOver ? { borderColor: "var(--nx-info)" } : undefined}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); void readFile(e.dataTransfer.files?.[0]); }}>
+              {pending || (fileName && !fileError) ? (
+                <span role="status"><Loader2 className="inline h-4 w-4 animate-spin" aria-hidden="true" /> กำลังตรวจ {fileName}…</span>
+              ) : (
+                <>
+                  <UploadCloud className="big" aria-hidden="true" />
+                  <span>ลากไฟล์ Excel มาวางตรงนี้</span>
+                  <label className="nxr-btn pri" style={{ cursor: "pointer" }}>
+                    <FileSpreadsheet aria-hidden="true" />เลือกไฟล์ .xlsx
+                    <input type="file" accept=".xlsx,.xls" className="sr-only" onChange={(e) => { void readFile(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                  <small>ใช้ไฟล์ที่ส่งออกจากหน้านี้ ชื่อชีตต้องคงเดิม</small>
+                </>
+              )}
+              {fileError && <p className="nxdm-err" role="alert">{fileError}</p>}
+            </div>
+            <div className="nxbi-hist">
+              <h3>นำเข้าล่าสุด</h3>
+              {history.length === 0 && <p className="nxbi-msg" style={{ color: "var(--nx-muted)" }}>ยังไม่เคยนำเข้า</p>}
+              {history.map((h, i) => (
+                <div key={i} className="nxbi-hrow"><span>{h.parts.join(" · ")}</span><time>{h.when}</time><small>{h.by}</small></div>
+              ))}
+              {canSeeLogs && history.length > 0 && <Link className="nxbi-link" href={logsHref} style={{ display: "inline-flex", alignItems: "center", justifySelf: "start" }}>ดูทั้งหมดในบันทึกการใช้งาน</Link>}
+            </div>
+          </section>
+        </div>
+      </div></div>
       {dialog}
     </DataPage>
   );

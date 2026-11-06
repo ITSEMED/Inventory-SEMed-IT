@@ -31,6 +31,7 @@ export type ParsedAssetRow = {
   purchasePrice: number | null;
   status: string;
   updatedAtSnapshot: string; // ISO จากคอลัมน์ห้ามแก้ ตอน export, "" ถ้าเป็นแถวใหม่
+  rowNo?: number;            // เลขแถวในชีต Excel (แถวหัวตาราง = 1) — บอกผู้ใช้ว่าต้องไปแก้แถวไหน
   // ชื่อคอลัมน์ (key ข้างบน) ที่ "ไม่มีในไฟล์นี้เลย" ต่างจากเซลล์ที่มีแต่เว้นว่างไว้ — ถ้าลบคอลัมน์ทิ้งก่อน
   // อัปโหลดกลับ ต้องไม่แตะข้อมูลเดิมของช่องนั้น (เดิมทั้งสองกรณีกลายเป็น "" เหมือนกัน ล้างข้อมูลทั้งชีตโดยไม่ตั้งใจ)
   columnsMissing: (keyof typeof ASSET_HEADER_KEYS)[];
@@ -47,6 +48,7 @@ export type ParsedEmployeeRow = {
   department: string;
   deleteFlag: string;  // ค่าดิบในคอลัมน์ "ลบ"
   updatedAtSnapshot: string;
+  rowNo?: number;      // เลขแถวในชีต Excel
   columnsMissing: (keyof typeof EMPLOYEE_HEADER_KEYS)[];
 };
 
@@ -64,10 +66,10 @@ const EMPLOYEE_HEADER_KEYS = {
 // ─── ชนิดข้อมูลผลลัพธ์พรีวิว ─────────────────────────────────────────────────────
 
 export type FieldDiff = { label: string; before: string; after: string };
-export type RowError = { ref: string; message: string };
+export type RowError = { ref: string; message: string; rowNo?: number; sheetName?: string };
 
-export type AssetPreviewRow = { ref: string; sheetName: string; assetId: string; label: string; concurrencyWarning?: string };
-export type EmployeePreviewRow = { ref: string; label: string; concurrencyWarning?: string };
+export type AssetPreviewRow = { ref: string; sheetName: string; assetId: string; label: string; concurrencyWarning?: string; rowNo?: number };
+export type EmployeePreviewRow = { ref: string; label: string; concurrencyWarning?: string; rowNo?: number };
 
 export type BulkImportPreview = {
   assets: {
@@ -177,12 +179,12 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
     const assetId = row.assetId.trim();
     let existing: (typeof existingAssets)[number] | undefined;
     if (assetId) {
-      if (seenAssetIds.has(assetId)) { assetErrors.push({ ref, message: `รหัสอุปกรณ์ "${assetId}" ซ้ำกันในไฟล์นี้` }); continue; }
+      if (seenAssetIds.has(assetId)) { assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `รหัสอุปกรณ์ "${assetId}" ซ้ำกันในไฟล์นี้` }); continue; }
       seenAssetIds.add(assetId);
       existing = assetById.get(assetId);
       if (!existing) {
         const now = currentByPrevious.get(assetId);
-        assetErrors.push({ ref, message: now
+        assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: now
           ? `"${assetId}" เป็นรหัสเดิม เครื่องนี้เปลี่ยนรหัสเป็น ${now} แล้ว — แก้รหัสในไฟล์เป็น ${now}`
           : `ไม่พบรหัสอุปกรณ์ "${assetId}" ในระบบ — เว้นว่างช่องรหัสถ้าต้องการเพิ่มใหม่` });
         continue;
@@ -191,13 +193,13 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
     }
 
     const categoryId = catByCode.get(row.categoryCode);
-    if (!categoryId) { assetErrors.push({ ref, message: `ไม่รู้จักหมวด "${row.categoryCode}"` }); continue; }
-    if (row.status.trim() && !parseStatusStrict(row.status)) { assetErrors.push({ ref, message: `สถานะ "${row.status}" ไม่ถูกต้อง` }); continue; }
+    if (!categoryId) { assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `ไม่รู้จักหมวด "${row.categoryCode}"` }); continue; }
+    if (row.status.trim() && !parseStatusStrict(row.status)) { assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `สถานะ "${row.status}" ไม่ถูกต้อง` }); continue; }
     if (row.department.trim() && !deptByName.has(row.department.trim().toLowerCase())) {
-      assetErrors.push({ ref, message: `ไม่พบแผนก "${row.department}"` }); continue;
+      assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `ไม่พบแผนก "${row.department}"` }); continue;
     }
     const assignedResolved = resolveAssignedTo(row.assignedTo);
-    if (!assignedResolved.ok) { assetErrors.push({ ref, message: assignedResolved.error }); continue; }
+    if (!assignedResolved.ok) { assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: assignedResolved.error }); continue; }
 
     // ช่องสถานะว่าง: แถวใหม่ = "spare" (ค่าเริ่มต้น), แถวแก้ = คงสถานะเดิมไว้ — ต่างจากช่องอื่นที่ว่าง = เคลียร์ค่า
     // (สถานะเป็นกรณีพิเศษ เพราะ blank ที่แปลว่า "เคลียร์" ไม่มีความหมาย — ไม่มีสถานะเปล่า)
@@ -209,7 +211,7 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
     const statusChanging = !existing || status !== existing.status;
     const ownerChanging = !existing || (assignedResolved.id === "pending" ? true : assignedResolved.id !== existing.assignedTo);
     if (status === "active" && !willHaveOwner && (statusChanging || ownerChanging)) {
-      assetErrors.push({ ref, message: `ตั้งสถานะ active ไม่ได้เพราะยังไม่มีผู้ใช้งาน` }); continue;
+      assetErrors.push({ ref, rowNo: row.rowNo, sheetName: row.sheetName, message: `ตั้งสถานะ active ไม่ได้เพราะยังไม่มีผู้ใช้งาน` }); continue;
     }
 
     if (!existing) { assetCreates.push({ row, ref }); continue; }
@@ -228,27 +230,27 @@ async function classify(db: Prisma.TransactionClient | typeof prisma, assets: Pa
     const ref = row.fullName || `id ${row.id ?? "?"}`;
     const delFlag = row.deleteFlag.trim();
     const isDelete = delFlag === "Y" || delFlag === "y";
-    if (delFlag && !isDelete) empWarnings.push({ ref, message: `ช่อง "ลบ" มีค่า "${delFlag}" ที่ไม่ใช่ Y — ไม่ถูกตีความว่าต้องการลบ` });
+    if (delFlag && !isDelete) empWarnings.push({ ref, rowNo: row.rowNo, message: `ช่อง "ลบ" มีค่า "${delFlag}" ที่ไม่ใช่ Y — ไม่ถูกตีความว่าต้องการลบ` });
 
     if (row.id == null) {
-      if (!row.fullName.trim()) { empErrors.push({ ref, message: "ไม่มีชื่อ-นามสกุล" }); continue; }
-      if (isDelete) { empErrors.push({ ref, message: "แถวใหม่ (ไม่มีรหัสอ้างอิงระบบ) ห้ามทำเครื่องหมายลบ" }); continue; }
+      if (!row.fullName.trim()) { empErrors.push({ ref, rowNo: row.rowNo, message: "ไม่มีชื่อ-นามสกุล" }); continue; }
+      if (isDelete) { empErrors.push({ ref, rowNo: row.rowNo, message: "แถวใหม่ (ไม่มีรหัสอ้างอิงระบบ) ห้ามทำเครื่องหมายลบ" }); continue; }
       if (row.department.trim() && !deptByName.has(row.department.trim().toLowerCase())) {
-        empErrors.push({ ref, message: `ไม่พบแผนก "${row.department}"` }); continue;
+        empErrors.push({ ref, rowNo: row.rowNo, message: `ไม่พบแผนก "${row.department}"` }); continue;
       }
       empCreates.push({ row, ref });
       continue;
     }
-    if (seenEmpIds.has(row.id)) { empErrors.push({ ref, message: `รหัสอ้างอิงระบบ ${row.id} ซ้ำกันในไฟล์นี้` }); continue; }
+    if (seenEmpIds.has(row.id)) { empErrors.push({ ref, rowNo: row.rowNo, message: `รหัสอ้างอิงระบบ ${row.id} ซ้ำกันในไฟล์นี้` }); continue; }
     seenEmpIds.add(row.id);
     const existing = empById.get(row.id);
-    if (!existing) { empErrors.push({ ref, message: `ไม่พบรหัสอ้างอิงระบบ ${row.id} ในระบบ — ห้ามแก้คอลัมน์นี้เอง` }); continue; }
+    if (!existing) { empErrors.push({ ref, rowNo: row.rowNo, message: `ไม่พบรหัสอ้างอิงระบบ ${row.id} ในระบบ — ห้ามแก้คอลัมน์นี้เอง` }); continue; }
     if (isDelete) { empDeletes.push({ row, ref, existing }); continue; }
     // ไม่มีอะไรเปลี่ยนจริง → ข้ามเงียบ ๆ ก่อนไป validate ช่องอื่น กันข้อมูลเดิมที่มีปัญหาอยู่แล้วแต่ไม่ได้ถูกแก้ถูกฟ้อง error
     if (employeeDiffs(row, existing).length === 0) continue;
-    if (!row.fullName.trim()) { empErrors.push({ ref, message: "ไม่มีชื่อ-นามสกุล" }); continue; }
+    if (!row.fullName.trim()) { empErrors.push({ ref, rowNo: row.rowNo, message: "ไม่มีชื่อ-นามสกุล" }); continue; }
     if (row.department.trim() && !deptByName.has(row.department.trim().toLowerCase())) {
-      empErrors.push({ ref, message: `ไม่พบแผนก "${row.department}"` }); continue;
+      empErrors.push({ ref, rowNo: row.rowNo, message: `ไม่พบแผนก "${row.department}"` }); continue;
     }
     empUpdates.push({ row, ref, existing });
   }
@@ -320,20 +322,20 @@ export async function previewBulkImport(input: {
 
   return {
     assets: {
-      creates: c.assetCreates.map(({ row, ref }) => ({ ref, sheetName: row.sheetName, assetId: "", label: row.deviceName || row.brand || "(ไม่มีชื่อ)" })),
+      creates: c.assetCreates.map(({ row, ref }) => ({ ref, sheetName: row.sheetName, rowNo: row.rowNo, assetId: "", label: row.deviceName || row.brand || "(ไม่มีชื่อ)" })),
       updates: c.assetUpdates.map(({ row, ref, existing }) => ({
-        ref, sheetName: row.sheetName, assetId: existing.assetId, label: existing.deviceName ?? existing.assetId,
+        ref, sheetName: row.sheetName, rowNo: row.rowNo, assetId: existing.assetId, label: existing.deviceName ?? existing.assetId,
         diffs: assetDiffs(row, existing), concurrencyWarning: concurrencyNote(existing.updatedAt, row.updatedAtSnapshot),
       })),
       errors: c.assetErrors,
     },
     employees: {
-      creates: c.empCreates.map(({ row, ref }) => ({ ref, label: row.fullName })),
+      creates: c.empCreates.map(({ row, ref }) => ({ ref, rowNo: row.rowNo, label: row.fullName })),
       updates: c.empUpdates.map(({ row, ref, existing }) => ({
-        ref, label: existing.fullName, diffs: employeeDiffs(row, existing),
+        ref, rowNo: row.rowNo, label: existing.fullName, diffs: employeeDiffs(row, existing),
         concurrencyWarning: concurrencyNote(existing.updatedAt, row.updatedAtSnapshot),
       })),
-      deletes: c.empDeletes.map(({ ref, existing }) => ({ ref, label: `${existing.fullName} (ถืออุปกรณ์อยู่จะถูกคืนอัตโนมัติ)` })),
+      deletes: c.empDeletes.map(({ row, ref, existing }) => ({ ref, rowNo: row.rowNo, label: `${existing.fullName} (ถืออุปกรณ์อยู่จะถูกคืนอัตโนมัติ)` })),
       errors: c.empErrors,
       warnings: c.empWarnings,
     },

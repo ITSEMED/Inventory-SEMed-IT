@@ -1,0 +1,244 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>นำเข้า / ส่งออก — แบบ A "ใบงานไป-กลับ 3 ขั้น"</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ใบงานไป-กลับ 3 ขั้น" — /settings/bulk-import
+   ต่างจากหน้าเดิม (แท็บ ส่งออก | นำเข้า):
+   · เห็นทั้งวงจรในหน้าเดียว: ① ส่งออก → ② แก้ใน Excel → ③ นำเข้ากลับ (ไม่ต้องเดาว่าต้องสลับแท็บ)
+   · ส่งออกเลือกได้รายหมวด พร้อมจำนวนแถวจริง (เดิมเลือกได้แค่ "อุปกรณ์ทั้ง 15 ชีต")
+   · กติกาการแก้ไฟล์ขึ้นมาเป็นขั้นที่ 2 ชัด ๆ (เดิมเป็นบรรทัดจางใต้การ์ด) พร้อมรายชื่อคอลัมน์ที่แก้ได้/ห้ามแก้
+   · มีประวัติการนำเข้าล่าสุด (จาก audit log)
+   · ผลตรวจไฟล์: จัดกลุ่มตามชีต บอกเลขแถวใน Excel ตรงกับที่ต้องไปแก้ ค่าเดิม → ค่าใหม่เป็นตาราง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 90ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ===== แบบ A (ตัวย่อ nxbi-) ===== */
+.nxdm { container-type: inline-size; }
+.nxbi-stack { display: grid; gap: 16px; }
+.nxbi-last { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13.5px; color: var(--nx-muted); }
+.nxbi-last b { color: var(--nx-soft); font-weight: 500; }
+/* ขั้น */
+.nxbi-flow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.nxbi-step { padding: 20px 22px; display: grid; gap: 14px; min-width: 0; }
+.nxbi-sh { display: flex; gap: 12px; align-items: flex-start; }
+.nxbi-num { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-size: 14px; font-weight: 500; border: 1px solid var(--nx-line-hi); color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxbi-sh > div { min-width: 0; }
+.nxbi-step > * { min-width: 0; }
+.nxbi-sh h2 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.35; }
+.nxbi-sh p { margin: 2px 0 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.55; }
+/* เลือกหมวด */
+.nxbi-grp { display: grid; gap: 6px; }
+.nxbi-grphd { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 13.5px; color: var(--nx-soft); }
+.nxbi-grphd b { font-weight: 500; color: var(--nx-text); font-size: 14.5px; }
+.nasx .nxbi-link { min-height: 44px; padding: 0 4px; font: inherit; font-size: 13.5px; color: var(--nx-info); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.nxbi-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px; }
+.nasx .nxbi-cat { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--nx-line); text-align: left; font: inherit; color: var(--nx-soft); cursor: pointer; }
+.nasx .nxbi-cat[aria-checked="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nasx .nxbi-cat:disabled { opacity: .5; cursor: default; }
+.nxbi-box { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--nx-muted); display: grid; place-items: center; }
+.nxbi-cat[aria-checked="true"] .nxbi-box { background: var(--nx-text); border-color: var(--nx-text); }
+.nxbi-box svg { width: 13px; height: 13px; color: var(--page-bg); }
+.nxbi-cat span:nth-child(2) { font-size: 14px; overflow-wrap: anywhere; line-height: 1.35; }
+.nxbi-cat span:nth-child(2) small { display: block; font-size: 13px; color: var(--nx-muted); font-family: var(--font-geist-mono), monospace; }
+.nxbi-cat b { font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.nxbi-emp { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.nxbi-warn { font-size: 13.5px; color: var(--nx-warn); margin: 0; line-height: 1.55; }
+.nxbi-go { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding-top: 4px; border-top: 1px solid var(--nx-line); padding-top: 14px; }
+.nxbi-go span { font-size: 13.5px; color: var(--nx-muted); }
+.nxbi-go span b { color: var(--nx-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* กติกา */
+.nxbi-rules { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.nxbi-rules li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14px; line-height: 1.55; color: var(--nx-soft); }
+.nxbi-rules li:first-child { border-top: 0; }
+.nxbi-rules li svg { width: 18px; height: 18px; margin-top: 2px; }
+.nxbi-rules li b { color: var(--nx-text); font-weight: 500; }
+.nxbi-rules code, .nxbi-cols code { font-family: var(--font-geist-mono), monospace; font-size: 13px; padding: 1px 6px; border-radius: 6px; background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); white-space: nowrap; }
+.nxbi-ok { color: var(--nx-ok); } .nxbi-no { color: var(--nx-crit); } .nxbi-i { color: var(--nx-info); }
+.nasx .nxbi-more { justify-self: start; min-height: 44px; font: inherit; font-size: 13.5px; color: var(--nx-info); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.nxbi-more svg { width: 16px; height: 16px; transition: rotate .2s; }
+.nxbi-more[aria-expanded="true"] svg { rotate: 90deg; }
+.nxbi-cols { display: grid; gap: 10px; font-size: 13.5px; color: var(--nx-muted); }
+.nxbi-cols > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nxbi-cols code.lock { color: var(--nx-crit); background: color-mix(in srgb, var(--nx-crit) 12%, transparent); }
+/* นำเข้า */
+.nasx .nxbi-drop { display: grid; grid-template-columns: minmax(0, 1fr); box-sizing: border-box; justify-items: center; gap: 10px; text-align: center; padding: 26px 18px; border-radius: 16px; border: 1.5px dashed var(--nx-line-hi); font-size: 14px; color: var(--nx-soft); }
+.nxbi-drop svg.big { width: 30px; height: 30px; color: var(--nx-muted); }
+.nxbi-drop small { overflow-wrap: anywhere; font-size: 13px; color: var(--nx-muted); }
+.nxbi-hist { display: grid; gap: 0; }
+.nxbi-hist h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxbi-hrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxbi-hrow small { grid-column: 1 / -1; font-size: 13px; color: var(--nx-muted); }
+.nxbi-hrow time { font-variant-numeric: tabular-nums; color: var(--nx-muted); white-space: nowrap; }
+/* ผลตรวจ */
+.nxbi-file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 22px; }
+.nxbi-file > div { display: grid; gap: 2px; min-width: 0; }
+.nxbi-file b { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nxbi-file small { font-size: 13.5px; color: var(--nx-muted); }
+.nxbi-res { padding: 20px 22px; display: grid; gap: 14px; }
+.nxbi-res h2 { margin: 0; font-size: 20px; font-weight: 500; }
+.nxbi-res h2.bad { color: var(--nx-crit); }
+.nxbi-sheet { display: grid; gap: 0; border-top: 1px solid var(--nx-line); }
+.nasx .nxbi-sheethd { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; width: 100%; padding: 6px 0; font: inherit; text-align: left; color: var(--nx-text); cursor: pointer; }
+.nxbi-sheethd span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.nxbi-sheethd span b { font-size: 15px; font-weight: 500; font-family: var(--font-geist-mono), monospace; }
+.nxbi-sheethd svg { width: 18px; height: 18px; flex: none; color: var(--nx-muted); transition: rotate .2s; }
+.nxbi-sheethd[aria-expanded="true"] svg { rotate: 90deg; }
+.nxbi-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 14px; padding: 12px 0; border-top: 1px dashed var(--nx-line); }
+.nxbi-ln { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; padding-top: 3px; }
+.nxbi-rm { display: grid; gap: 6px; min-width: 0; }
+.nxbi-rt { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.nxbi-rt b { font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; }
+.nxbi-msg { font-size: 13.5px; color: var(--nx-soft); margin: 0; }
+.nxbi-msg.bad { color: var(--nx-crit); } .nxbi-msg.warn { color: var(--nx-warn); }
+.nxbi-dt { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; font-size: 13.5px; max-width: 760px; }
+.nxbi-dt > * { padding: 5px 0; border-top: 1px solid var(--nx-line); overflow-wrap: anywhere; }
+.nxbi-dt .h { color: var(--nx-muted); font-size: 13px; border-top: 0; }
+.nxbi-dt .f { color: var(--nx-muted); }
+.nxbi-dt .o { color: var(--nx-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--nx-crit) 60%, transparent); }
+.nxbi-dt .n { color: var(--nx-text); }
+.nxbi-dt .e { color: var(--nx-muted); font-style: italic; }
+@container (max-width: 980px) { .nxbi-flow { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 560px) {
+  .nxbi-step, .nxbi-res { padding: 18px 14px; } .nxbi-file { padding: 14px; }
+  .nxbi-row { grid-template-columns: minmax(0, 1fr); } .nxbi-ln { padding: 0; }
+  .nxbi-dt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .nxbi-dt .f { grid-column: 1 / -1; padding-bottom: 0; font-weight: 500; } .nxbi-dt .h.f { display: none; }
+  .nxbi-go .nxr-btn, .nxbi-drop .nxr-btn { width: 100%; justify-content: center; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.nxbi-toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 60; padding: 12px 18px; border-radius: 14px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); font-size: 14px; color: var(--nx-text); }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ใบงานไป-กลับ 3 ขั้น</b> — เลิกแท็บ ส่งออก | นำเข้า แล้ววางทั้งวงจรไว้หน้าเดียว ① เลือกหมวดที่จะส่งออก (เลือกรายหมวดได้) → ② กติกาการแก้ในไฟล์ → ③ วางไฟล์กลับ + ประวัตินำเข้า · ผลตรวจไฟล์จัดกลุ่มตามชีต พร้อม <b>เลขแถวใน Excel</b> และตาราง ค่าเดิม → ค่าใหม่ · จำนวนแถวต่อหมวด พนักงาน และประวัตินำเข้าเป็น<b>ของจริง ณ 6 พ.ย. 2569</b> · รายการในผลตรวจไฟล์เป็น<b>ตัวอย่างจำลอง</b> · กดปุ่มด้านขวาเพื่อดูแต่ละสถานะ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สถานะหน้า"><button type="button" data-st="start" aria-pressed="true">ก่อนเลือกไฟล์</button><button type="button" data-st="bad" aria-pressed="false">ไฟล์มีปัญหา</button><button type="button" data-st="ok" aria-pressed="false">ไฟล์พร้อมนำเข้า</button><button type="button" data-st="done" aria-pressed="false">นำเข้าเสร็จ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),dl:I('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),up:I('<path d="M12 15V3M7 8l5-5 5 5"/><path d="M20 16.6A4.5 4.5 0 0 0 17.5 8h-1.3A7 7 0 1 0 4 15.3"/>'),chk:I('<path d="m5 12 5 5 9-10"/>'),ok:I('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),no:I('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'),info:I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),file:I('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>')};
+
+/* จำนวนแถวจริงต่อหมวด ณ 6 พ.ย. 2569 (query asset.groupBy categoryId — ชุดเดียวกับที่ getBulkExportData ส่งออก) */
+const CATS=[["01","01-COMPUTER","เครื่องคอมพิวเตอร์",206],["02","02-MONITOR","จอมอนิเตอร์",96],["03","03-KEYBOARD, MOUSE","คีย์บอร์ด / เมาส์",85],["04","04-ACCESSIORIES","อุปกรณ์เสริม",212],["05","05-UPS","เครื่องสำรองไฟ",66],["06","06-PHONE","โทรศัพท์ตั้งโต๊ะ",28],["07","07-TABLET","แท็บเล็ต",33],["08","08-TV","โทรทัศน์",21],["09","09-MOBILE PHONE","โทรศัพท์มือถือ",37],["10","10-ACCESS CONTROL","ระบบควบคุมการเข้าออก",19],["11","11-ACCESS POINT","Access Point Wifi",31],["12","12-CCTV","กล้องวงจรปิด",12],["13","13-NETWORK ITEM","อุปกรณ์เครือข่าย",18],["14","14-PRINTER","เครื่องพิมพ์",76],["15","15-SOFTWARE","Software License",0]];
+const EMP=144;
+/* audit log จริง (summary ขึ้นต้น "bulk import") — 3 ครั้งล่าสุด รวมคู่อุปกรณ์+พนักงานที่เกิดในการนำเข้าครั้งเดียวกัน */
+const HIST=[["1 ก.ย. 2569 11:54","admin@semed.co.th","พนักงาน: แก้ไข 54 · อุปกรณ์: ไม่เปลี่ยน"],["1 ก.ย. 2569 11:54","admin@semed.co.th","พนักงาน: แก้ไข 54 · อุปกรณ์: ไม่เปลี่ยน"],["1 ก.ย. 2569 11:50","admin@semed.co.th","พนักงาน: แก้ไข 54 · ลบ 34"]];
+const ASSET_COLS=["ชื่ออุปกรณ์","ชนิด","ยี่ห้อ","รุ่น","Serial","แผนก","สถานที่","ผู้ใช้งาน","ผู้ขาย","วันที่ได้มา","วันหมดประกัน","ราคา","สถานะ"];
+const EMP_COLS=["รหัสพนักงาน","ชื่อ-นามสกุล","ชื่อเล่น","อีเมล","เบอร์โทร","ตำแหน่ง","แผนก","ลบ (พิมพ์ Y)"];
+
+const S={st:"start",sel:new Set(["01"]),emp:false,cols:false,open:new Set(["01-COMPUTER","พนักงาน"])};
+const nf=n=>n.toLocaleString("th-TH");
+
+/* ตัวอย่างจำลองของผลตรวจ: [ชีต, แถวใน Excel, ชนิด, ชื่อ, ข้อความ, diff[[ช่อง,เดิม,ใหม่]]] */
+const SAMPLE_BAD=[
+ ["01-COMPUTER",14,"err","11001014 · PC-50-14","ไม่พบแผนก \"สารสนเทส\" — สะกดให้ตรงกับชื่อแผนกในระบบ",null],
+ ["01-COMPUTER",37,"err","(แถวใหม่) · Notebook Dell","ตั้งสถานะ active ไม่ได้เพราะยังไม่มีผู้ใช้งาน",null],
+ ["01-COMPUTER",52,"upd","11001052 · NB-33-02","",[["ผู้ใช้งาน","สมชาย ใจดี","สมหญิง ใจดี"],["สถานที่","อาคาร 115 ชั้น 3","อาคาร 115 ชั้น 4"]]],
+ ["01-COMPUTER",88,"upd","11001088 · PC-21-01","มีคนแก้ในเว็บไปแล้วหลังส่งออกไฟล์นี้ — ตรวจสอบก่อนยืนยัน",[["วันหมดประกัน","2569-03-01","2570-03-01"]]],
+ ["01-COMPUTER",207,"new","(แถวใหม่) · Mini PC Lenovo","จะได้รหัสถัดไปของหมวดอัตโนมัติ",[["ยี่ห้อ","","Lenovo"],["สถานะ","","spare"]]],
+ ["02-MONITOR",9,"upd","11020009 · Dell 24\"","",[["สถานะ","active","retired"],["ผู้ใช้งาน","วิชัย มีสุข",""]]],
+];
+const SAMPLE_OK=SAMPLE_BAD.filter(r=>r[2]!=="err");
+const KIND={new:["เพิ่ม","ok"],upd:["แก้ไข","info"],del:["ลบ","bad"],err:["ต้องแก้","bad"],warn:["คำเตือน","warn"]};
+const tag=(t,tone)=>'<span class="nxdm-tag '+tone+'"><i></i>'+t+'</span>';
+
+function exportPanel(){
+ const rows=CATS.filter(c=>S.sel.has(c[0])).reduce((n,c)=>n+c[3],0)+(S.emp?EMP:0);
+ const sheets=S.sel.size+(S.emp?1:0);
+ const all=CATS.filter(c=>c[3]>0).every(c=>S.sel.has(c[0]));
+ const cats=CATS.map(([code,sheet,name,n])=>'<button type="button" class="nxbi-cat" role="checkbox" aria-checked="'+S.sel.has(code)+'" data-cat="'+code+'"'+(n?'':' disabled')+' aria-label="'+esc(name)+' '+n+' แถว"><span class="nxbi-box">'+(S.sel.has(code)?IC.chk:'')+'</span><span>'+esc(name)+'<small>'+esc(sheet)+'</small></span><b>'+(n?nf(n):'ว่าง')+'</b></button>').join("");
+ return '<section class="nx-card nx-still nxbi-step" aria-labelledby="s1"><div class="nxbi-sh"><span class="nxbi-num">1</span><div><h2 id="s1">เลือกสิ่งที่จะแก้ แล้วส่งออกเป็น Excel</h2><p>ส่งออกเฉพาะหมวดที่จะแก้ ไฟล์เล็ก เปิดเร็ว แก้พลาดน้อย — หมวดที่ไม่อยู่ในไฟล์จะไม่ถูกแตะตอนนำเข้า</p></div></div>'+
+  '<div class="nxbi-grp"><div class="nxbi-grphd"><b>อุปกรณ์</b><span>'+S.sel.size+' จาก '+CATS.filter(c=>c[3]).length+' หมวด<button type="button" class="nxbi-link" id="allc">'+(all?'ไม่เลือกทั้งหมด':'เลือกทุกหมวด')+'</button></span></div><div class="nxbi-cats" role="group" aria-label="หมวดอุปกรณ์ที่จะส่งออก">'+cats+'</div></div>'+
+  '<div class="nxbi-grp"><div class="nxbi-grphd"><b>พนักงาน</b></div><button type="button" class="nxbi-cat nxbi-emp" role="checkbox" aria-checked="'+S.emp+'" id="emp"><span class="nxbi-box">'+(S.emp?IC.chk:'')+'</span><span>ชีตพนักงาน<small>พนักงาน</small></span><b>'+nf(EMP)+'</b></button>'+
+  (S.emp?'<p class="nxbi-warn">ชีตนี้มีคอลัมน์ "ลบ (พิมพ์ Y)" — พิมพ์ Y แล้วนำเข้า = ลบพนักงานคนนั้น และอุปกรณ์ที่ถืออยู่ถูกคืนเข้าคลังอัตโนมัติ</p>':'<p class="nxbi-msg" style="color:var(--nx-muted)">เลือกเมื่อจะแก้ชื่อ ตำแหน่ง แผนก หรือเพิ่มพนักงานใหม่พร้อมจ่ายอุปกรณ์ให้ในไฟล์เดียวกัน</p>')+'</div>'+
+  '<div class="nxbi-go"><button type="button" class="nxr-btn pri" id="exp"'+(sheets?'':' disabled')+'>'+IC.dl+'ส่งออก '+sheets+' ชีต</button><span>'+(sheets?'<b>'+nf(rows)+'</b> แถว · bulk-export-2569-11-06.xlsx':'เลือกอย่างน้อย 1 หมวด')+'</span></div></section>';
+}
+function rulesPanel(){
+ return '<section class="nx-card nx-still nxbi-step" aria-labelledby="s2"><div class="nxbi-sh"><span class="nxbi-num">2</span><div><h2 id="s2">แก้ในไฟล์ตามกติกานี้</h2><p>ระบบตรวจทุกแถวก่อนเขียนเสมอ แต่รู้กติกาไว้ก่อนจะได้ไม่ต้องอัปโหลดซ้ำ</p></div></div>'+
+ '<ul class="nxbi-rules">'+
+ '<li><span class="nxbi-ok">'+IC.ok+'</span><span><b>แก้ค่าในช่องได้ตรง ๆ</b> แถวไหนไม่ได้แก้ก็ปล่อยไว้ ระบบนำเข้าเฉพาะแถวที่ค่าต่างจากในระบบ</span></li>'+
+ '<li><span class="nxbi-ok">'+IC.ok+'</span><span><b>เพิ่มอุปกรณ์ใหม่</b> = เพิ่มแถวท้ายชีตแล้ว<b>เว้นช่องรหัสอุปกรณ์ว่าง</b> ระบบออกรหัสถัดไปของหมวดให้</span></li>'+
+ '<li><span class="nxbi-i">'+IC.info+'</span><span><b>ลบแถวหรือชีตทิ้งได้</b> ของที่ไม่อยู่ในไฟล์จะไม่ถูกแตะ (ไม่ใช่ถูกลบ) · ลบคอลัมน์ทิ้ง = ช่องนั้นไม่ถูกแตะทั้งชีต</span></li>'+
+ '<li><span class="nxbi-i">'+IC.info+'</span><span><b>ชื่อแผนกและผู้ใช้งาน</b>ต้องสะกดตรงกับในระบบ · สถานะใช้ <code>active</code> <code>spare</code> <code>repair</code> <code>retired</code> <code>lost</code> · <code>active</code> ต้องมีผู้ใช้งาน</span></li>'+
+ '<li><span class="nxbi-no">'+IC.no+'</span><span><b>ห้ามแก้คอลัมน์ที่มีคำว่า (ห้ามแก้)</b> และ<b>รหัสอุปกรณ์ของแถวเดิม</b> — ใช้จับคู่กับข้อมูลเดิม ถ้าแก้จะกลายเป็นหาไม่เจอ</span></li>'+
+ '</ul><button type="button" class="nxbi-more" id="cols" aria-expanded="'+S.cols+'">'+IC.right+'คอลัมน์ในไฟล์</button>'+
+ (S.cols?'<div class="nxbi-cols"><div>ชีตอุปกรณ์ แก้ได้: '+ASSET_COLS.map(c=>'<code>'+c+'</code>').join("")+'</div><div>ห้ามแก้: <code class="lock">รหัสอุปกรณ์</code><code class="lock">แก้ล่าสุดเมื่อ (ห้ามแก้)</code></div><div>ชีตพนักงาน แก้ได้: '+EMP_COLS.map(c=>'<code>'+c+'</code>').join("")+'</div><div>ห้ามแก้: <code class="lock">รหัสอ้างอิงระบบ (ห้ามแก้)</code><code class="lock">แก้ล่าสุดเมื่อ (ห้ามแก้)</code></div></div>':'')+'</section>';
+}
+function importPanel(){
+ return '<section class="nx-card nx-still nxbi-step" aria-labelledby="s3"><div class="nxbi-sh"><span class="nxbi-num">3</span><div><h2 id="s3">นำไฟล์ที่แก้แล้วกลับเข้าระบบ</h2><p>ระบบตรวจไฟล์และแสดงสิ่งที่จะเปลี่ยนให้ดูก่อน ยังไม่มีอะไรถูกเขียนจนกว่าจะกดยืนยัน</p></div></div>'+
+  '<div class="nxbi-drop">'+IC.up.replace('aria-hidden','class="big" aria-hidden')+'<span>ลากไฟล์ Excel มาวางตรงนี้</span><label class="nxr-btn pri" style="cursor:pointer">'+IC.file+'เลือกไฟล์ .xlsx<input type="file" accept=".xlsx,.xls" class="sr-only" id="pick"></label><small>ใช้ไฟล์ที่ส่งออกจากหน้านี้เท่านั้น ชื่อชีตต้องคงเดิม</small></div>'+
+  '<div class="nxbi-hist"><h3>นำเข้าล่าสุด</h3>'+HIST.map(h=>'<div class="nxbi-hrow"><span>'+esc(h[2])+'</span><time>'+h[0]+'</time><small>'+esc(h[1])+'</small></div>').join("")+'<a class="nxbi-link" href="#" style="display:inline-flex;align-items:center;justify-self:start">ดูทั้งหมดในบันทึกการใช้งาน</a></div></section>';
+}
+function resultView(list,bad){
+ const bySheet={};list.forEach(r=>(bySheet[r[0]]=bySheet[r[0]]||[]).push(r));
+ const c=k=>list.filter(r=>r[2]===k).length;
+ const errs=c("err"),chg=c("new")+c("upd")+c("del");
+ const sum=[["err","ต้องแก้"],["new","เพิ่ม"],["upd","แก้ไข"]].filter(([k])=>c(k)>0).map(([k,t])=>'<span class="nxdm-chip" aria-pressed="false"><b'+(k==="err"?' style="color:var(--nx-crit)"':'')+'>'+c(k)+'</b>'+t+'</span>').join("");
+ const sheets=Object.entries(bySheet).map(([sh,rows])=>{const open=S.open.has(sh);const e=rows.filter(r=>r[2]==="err").length;
+  return '<div class="nxbi-sheet"><button type="button" class="nxbi-sheethd" data-sheet="'+esc(sh)+'" aria-expanded="'+open+'"><span><b>'+esc(sh)+'</b>'+(e?tag(e+' แถวต้องแก้','bad'):'')+tag((rows.length-e)+' แถวจะเปลี่ยน','info')+'</span>'+IC.right+'</button>'+
+  (open?rows.sort((a,b)=>(a[2]==="err"?0:1)-(b[2]==="err"?0:1)||a[1]-b[1]).map(r=>'<div class="nxbi-row"><span class="nxbi-ln">แถว '+r[1]+'</span><div class="nxbi-rm"><div class="nxbi-rt">'+tag(KIND[r[2]][0],KIND[r[2]][1])+'<b>'+esc(r[3])+'</b></div>'+
+   (r[4]?'<p class="nxbi-msg '+(r[2]==="err"?'bad':/มีคนแก้/.test(r[4])?'warn':'')+'">'+esc(r[4])+'</p>':'')+
+   (r[5]?'<div class="nxbi-dt"><span class="h f">ช่อง</span><span class="h">ค่าเดิม</span><span class="h">ค่าใหม่</span>'+r[5].map(([f,o,n])=>'<span class="f">'+esc(f)+'</span><span class="'+(o?'o':'e')+'">'+(o?esc(o):'ว่าง')+'</span><span class="'+(n?'n':'e')+'">'+(n?esc(n):'ว่าง')+'</span>').join("")+'</div>':'')+
+   '</div></div>').join(""):'')+'</div>'}).join("");
+ return '<section class="nx-card nx-still nxbi-file"><div><b>bulk-export-2569-11-06.xlsx</b><small>อุปกรณ์ 302 แถว ใน 2 ชีต · ตรวจเมื่อ 17:20</small></div><button type="button" class="nxr-btn" id="again">'+IC.up+'เลือกไฟล์อื่น</button></section>'+
+  '<section class="nx-card nx-still nxbi-res"><h2 class="'+(bad?'bad':'')+'">'+(bad?'ไฟล์นี้ยังนำเข้าไม่ได้ — แก้ '+errs+' แถวในไฟล์ แล้วอัปโหลดใหม่':'ไฟล์นี้จะเปลี่ยน '+chg+' รายการ')+'</h2><div class="nxdm-sum">'+sum+'</div>'+sheets+'</section>'+
+  '<div class="nxdm-foot"><p role="status">'+(bad?'แถวที่ต้องแก้ระบุเลขแถวใน Excel ไว้แล้ว':'เพิ่ม '+c("new")+' · แก้ไข '+c("upd")+' — ยังไม่มีอะไรถูกเขียน')+'</p><div><button type="button" class="nxr-btn" id="again2">เลือกไฟล์อื่น</button><button type="button" class="nxr-btn pri" id="apply"'+(bad?' disabled':'')+'>'+IC.chk+'ยืนยันนำเข้า '+chg+' รายการ</button></div></div>';
+}
+function doneView(){
+ return '<section class="nx-card nx-still nxbi-res"><h2>นำเข้าเสร็จแล้ว</h2><div class="nxdm-sum"><span class="nxdm-chip"><b>1</b>เพิ่มอุปกรณ์</span><span class="nxdm-chip"><b>3</b>แก้ไขอุปกรณ์</span></div><p class="nxbi-msg">บันทึกการเคลื่อนไหวของอุปกรณ์ทุกเครื่องที่เปลี่ยนผู้ใช้งานหรือสถานะแล้ว · อยากแก้ต่อให้ส่งออกไฟล์ใหม่ ไฟล์เดิมใช้ซ้ำไม่ได้เพราะ "แก้ล่าสุดเมื่อ" เปลี่ยนแล้ว</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="nxr-btn pri" id="again">'+IC.dl+'เริ่มรอบใหม่</button><a class="nxr-btn" href="#">ดูในบันทึกการใช้งาน</a></div></section>';
+}
+function render(){
+ let body;
+ if(S.st==="start") body='<div class="nxbi-flow"><div class="nxbi-stack">'+exportPanel()+'</div><div class="nxbi-stack">'+rulesPanel()+importPanel()+'</div></div>';
+ else if(S.st==="bad") body=resultView(SAMPLE_BAD,true);
+ else if(S.st==="ok") body=resultView(SAMPLE_OK,false);
+ else body=doneView();
+ $("page").innerHTML='<div class="nxrp-title"><div><h1>นำเข้า / ส่งออก อุปกรณ์และพนักงาน</h1><p>แก้ข้อมูลทีละมาก ๆ ใน Excel แล้วนำกลับเป็นการแก้ของเดิม</p></div><a class="nxr-btn" href="#">'+IC.left+'ตั้งค่า</a></div><div class="nxbi-stack">'+body+'</div>';
+ document.querySelectorAll("[data-st]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.st===S.st));
+}
+function toast(t){const d=document.createElement("div");d.className="nxbi-toast";d.setAttribute("role","status");d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
+document.addEventListener("click",e=>{const t=e.target.closest("button,a,label");if(!t)return;
+ if(t.tagName==="A"){e.preventDefault();return}
+ if(t.dataset.st){S.st=t.dataset.st;render();return}
+ if(t.dataset.cat){const c=t.dataset.cat;S.sel.has(c)?S.sel.delete(c):S.sel.add(c);render();document.querySelector('[data-cat="'+c+'"]').focus();return}
+ if(t.dataset.sheet){const s=t.dataset.sheet;S.open.has(s)?S.open.delete(s):S.open.add(s);render();return}
+ if(t.id==="allc"){const all=CATS.filter(c=>c[3]).every(c=>S.sel.has(c[0]));S.sel=new Set(all?[]:CATS.filter(c=>c[3]).map(c=>c[0]));render();return}
+ if(t.id==="emp"){S.emp=!S.emp;render();$("emp").focus();return}
+ if(t.id==="cols"){S.cols=!S.cols;render();$("cols").focus();return}
+ if(t.id==="exp"){toast("ดาวน์โหลดไฟล์แล้ว (จำลอง)");return}
+ if(t.id==="again"||t.id==="again2"){S.st="start";render();return}
+ if(t.id==="apply"){S.st="done";render();return}
+ if(t.id==="m-light"||t.id==="m-dark"){R.classList.toggle("dark",t.id==="m-dark");$("m-dark").setAttribute("aria-pressed",t.id==="m-dark");$("m-light").setAttribute("aria-pressed",t.id==="m-light");return}
+ if(t.id==="fr"){const on=t.getAttribute("aria-pressed")!=="true";t.setAttribute("aria-pressed",on);$("frame").classList.toggle("on",on)}
+});
+document.addEventListener("change",e=>{if(e.target.id==="pick"){S.st="ok";render()}});
+R.classList.add("dark");render();
+</script>
