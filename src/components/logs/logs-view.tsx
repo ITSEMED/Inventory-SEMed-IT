@@ -133,6 +133,10 @@ const VISITOR_CHIPS: { k: ClientKind; label: string; color: string }[] = [
 /** สัดส่วนอุปกรณ์ที่ใช้เข้าหน้าสาธารณะ (ค้นสถานะคำขอ + ล็อกอินไม่สำเร็จ) ในช่วงเวลาที่เลือก — ชิปกดกรองได้ */
 function VisitorPanel({ visitors, dev, onPick }: { visitors: { counts: Record<ClientKind, number>; unknownOld: number; total: number }; dev: string; onPick: (k: ClientKind) => void }) {
   const t = visitors.total;
+  // ยังไม่มีแถวที่เก็บอุปกรณ์ในช่วงนี้ — แถบ "ไม่ทราบ 100%" ไม่บอกอะไร แสดงเป็นหมายเหตุบรรทัดเดียวแทน
+  if (t - visitors.unknownOld === 0) {
+    return <p className="nxdm-note">อุปกรณ์ของผู้เข้าชมหน้าสาธารณะ (Android / iPhone / คอมพิวเตอร์) เริ่มเก็บตั้งแต่ 7 พ.ย. 2569 — ช่วงเวลานี้ยังไม่มีข้อมูล</p>;
+  }
   const pct = (n: number) => `${Math.round((n / t) * 100)}%`;
   const shown = VISITOR_CHIPS.filter((c) => visitors.counts[c.k] > 0);
   return (

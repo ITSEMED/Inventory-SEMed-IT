@@ -69,12 +69,14 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   const actionWhere: Prisma.AuditLogWhereInput =
     action === "all" ? {}
     : action === "login" ? { entity: LOGIN_FAIL_ENTITY }
-    : action === "view" ? { action: "view", NOT: { entity: LOGIN_FAIL_ENTITY } }
+    // ค้นสถานะจากหน้าสาธารณะ (track_lookup) ก็เก็บเป็น view — ไม่ใช่การเปิดดูความลับ นับแค่ใน "ทั้งหมด"
+    : action === "view" ? { action: "view", entity: { notIn: [LOGIN_FAIL_ENTITY, "track_lookup"] } }
     : { action: action as AuditAction };
 
-  const [countRows, loginCount, entityRows, logs, visitors, office, devOpts] = await Promise.all([
+  const [countRows, loginCount, lookupCount, entityRows, logs, visitors, office, devOpts] = await Promise.all([
     prisma.auditLog.groupBy({ by: ["action"], where: { AND: scope }, _count: { _all: true } }),
     prisma.auditLog.count({ where: { AND: [...scope, { entity: LOGIN_FAIL_ENTITY, action: "view" }] } }),
+    prisma.auditLog.count({ where: { AND: [...scope, { entity: "track_lookup", action: "view" }] } }),
     // ตัวเลือกของช่องกรอง — ทุกค่าที่มีในช่วงเวลา ไม่ใช่เฉพาะที่ติดมากับแถวที่แสดง
     prisma.auditLog.groupBy({ by: ["entity"], where: windowWhere }),
     prisma.auditLog.findMany({ where: { AND: [...scope, actionWhere] }, orderBy: { createdAt: "desc" }, take: ROW_CAP }),
@@ -96,7 +98,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   const counts: Record<LogActionFilter, number> = {
     all: countRows.reduce((s, c) => s + c._count._all, 0),
     create: n("create"), update: n("update"), delete: n("delete"),
-    view: Math.max(0, n("view") - loginCount), login: loginCount,
+    view: Math.max(0, n("view") - loginCount - lookupCount), login: loginCount,
   };
   const byOptions = emails.map((email) => ({ email, name: nameMap[email] ?? email })).sort((a, b) => a.name.localeCompare(b.name, "th"));
 
