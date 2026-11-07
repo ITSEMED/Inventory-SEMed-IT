@@ -1738,6 +1738,11 @@ export async function correctMovement(input: {
           toDepartmentId: input.toDepartmentId,
           toLocation: input.toLocation,
         });
+        // แก้ย้อนหลังจนเครื่องไปอยู่กับคนอื่น = ตั้งผู้ถือครองใหม่ ต้องผ่านด่านจองพนักงานใหม่เหมือน issueAsset
+        if (patch.assignedTo != null) {
+          const reserved = await reservationBlockedReason(tx, old.assetId, patch.assignedTo);
+          if (reserved) throw new Error(reserved);
+        }
         await tx.asset.update({
           where: { id: old.assetId },
           data: {

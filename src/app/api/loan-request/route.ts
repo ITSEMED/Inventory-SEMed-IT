@@ -7,6 +7,7 @@ import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } fr
 import { generateTrackToken } from "@/lib/track-token-server";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
+import { reservationBlockedReason } from "@/lib/onboarding/reserve-guard";
 import { loanDeviceLabel } from "@/lib/utils/loan-device-label";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { publicLoanRangeError } from "@/lib/loans/loan-request-limits";
@@ -38,7 +39,8 @@ async function createSingleLoan(params: {
     try {
       return await prisma.$transaction(async (tx) => {
         const conflict = await assetHasLoanConflict(tx, params.assetId, params.startDate, params.endDate);
-        if (conflict) throw new Error("LOAN_CONFLICT");
+        // เครื่องที่จองไว้ให้พนักงานใหม่ นับเป็นชนคิวเหมือนกัน (ไม่บอกชื่อพนักงานใหม่ให้คนนอกเห็น)
+        if (conflict || (await reservationBlockedReason(tx, params.assetId, null))) throw new Error("LOAN_CONFLICT");
         const latest = await tx.assetLoan.findFirst({
           where: { loanNo: { startsWith: `LN-${params.buddhistYear}-` } },
           orderBy: { loanNo: "desc" },

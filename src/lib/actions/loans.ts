@@ -7,6 +7,7 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
+import { reservationBlockedReason } from "@/lib/onboarding/reserve-guard";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { validateExtension } from "@/lib/loan-extension";
@@ -98,6 +99,9 @@ export async function createLoanDirect(input: {
             return await prisma.$transaction(async (tx) => {
               const conflict = await assetHasLoanConflict(tx, input.assetId, startDate, endDate);
               if (conflict) throw new Error("เครื่องนี้ถูกจองในช่วงเวลาที่เลือกแล้ว");
+              // ใบยืมไม่ผูกผู้ยืมกับ Employee → เครื่องที่จองไว้ให้พนักงานใหม่ ยืมไม่ได้เลย (ส่ง null)
+              const reserved = await reservationBlockedReason(tx, input.assetId, null);
+              if (reserved) throw new Error(reserved);
               const loanNo = await issueLoanNo(tx, startDate);
               const created = await tx.assetLoan.create({
                 data: {
@@ -210,9 +214,12 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
     const op = await requireCap("asset:update");
     const err = validateCustodyInput(input, "handover");
     if (err) return { success: false, error: err };
-    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
+    const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true, assetId: true } });
     if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
     if (existing.status !== "approved") return { success: false, error: "ใบนี้ต้องอนุมัติก่อนถึงจะส่งมอบได้" };
+    // ใบที่อนุมัติไว้ก่อนเครื่องถูกจองให้พนักงานใหม่ — ส่งมอบได้เฉพาะให้คนที่จองไว้เอง
+    const reserved = await reservationBlockedReason(prisma, existing.assetId, input.toEmployeeId);
+    if (reserved) return { success: false, error: reserved };
 
     const signaturePath = await uploadCustodySignature(id, "handover", input.signatureDataUrl);
     if (input.signatureDataUrl && !signaturePath) {
