@@ -141,15 +141,80 @@
 .nxs-btn svg, .nxs-ico svg, .nxs-search svg { width: 17px; height: 17px; }
 @media (min-width: 768px) { .nxs-btn, .nxs-ico, .nxs-search { height: 40px; min-width: 40px; } }
 .nxs-btn { padding: 0 16px; }
-.nxs-field { position: relative; display: none; }
-@media (min-width: 1024px) { .nxs-field { display: block; } }
-.nxs-field > svg:first-child { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--nx-muted); pointer-events: none; }
-.nxs-field input { width: clamp(220px, 24vw, 340px); height: 40px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); padding: 0 40px 0 40px; font: inherit; font-size: 14px; color: var(--nx-text); box-shadow: var(--nx-sh-btn); transition: background .15s, border-color .15s; }
-.nxs-field input::placeholder { color: var(--nx-muted); }
-.nxs-field input:hover { background: rgb(var(--nx-w) / 0.08); }
-.nxs-field input:focus { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 5px color-mix(in srgb, var(--nx-info) 20%, transparent); }
+/* ── ค้นหารวม (Ctrl+K) — แบบ A "ค้นแล้วได้คำตอบเลย" (docs/mockups/global-search-nx-a.src.html) · ตัวย่อ nxk- ──
+   หน้าต่างถูก portal ไป body (นอก .app-root) จึงใส่ .nxs ที่ตัวหน้าต่างเองเพื่อรับ token ของธีม */
+.nxs-field { position: relative; display: none; align-items: center; gap: 10px; width: clamp(220px, 26vw, 360px); height: 40px; padding: 0 8px 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-muted); font: inherit; font-size: 14px; text-align: left; box-shadow: var(--nx-sh-btn); cursor: text; transition: background .15s, border-color .15s; }
+@media (min-width: 1024px) { .nxs-field { display: flex; } }
+.nxs-field:hover { background: rgb(var(--nx-w) / 0.08); }
+.nxs-field:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 5px color-mix(in srgb, var(--nx-info) 20%, transparent); }
+.nxs-field > svg { width: 16px; height: 16px; flex: none; }
+.nxs-field > span:first-of-type { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxk-kbd { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.nxk-kbd kbd, .nxk-foot kbd { font: 500 12.5px/1 var(--font-geist-mono), ui-monospace, monospace; padding: 5px 7px; border-radius: 7px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); }
 .nxs-searchbtn { display: inline-flex; }
 @media (min-width: 1024px) { .nxs-searchbtn { display: none; } }
+
+.nxs.nxk.dialog-content { top: 8dvh; --tw-translate-y: 0px; max-width: 980px; width: calc(100% - 2rem); max-height: 84dvh; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); color: var(--nx-text); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; container-type: inline-size; }
+@media (max-width: 640px) { .nxs.nxk.dialog-content { top: 0; width: 100%; max-height: none; height: 100dvh; border-radius: 0; border: 0; } }
+.nxk button { font: inherit; cursor: pointer; }
+.nxk :is(button, [role="option"]):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxk-in { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--nx-line); flex: none; }
+.nxk-in > svg { width: 19px; height: 19px; color: var(--nx-muted); flex: none; }
+.nxk-in input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: 17px; color: var(--nx-text); outline: none; }
+.nxk-in input::placeholder { color: var(--nx-muted); }
+.nxk-in input::-webkit-search-cancel-button { display: none; }
+.nxk-in .nxk-spin { width: 16px; height: 16px; color: var(--nx-muted); flex: none; }
+.nxk-esc { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font-size: 13px; flex: none; }
+.nxk-chips { display: flex; gap: 6px; padding: 10px 14px; overflow-x: auto; border-bottom: 1px solid var(--nx-line); scrollbar-width: none; flex: none; }
+.nxk-chips button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font-size: 13.5px; white-space: nowrap; }
+.nxk-chips button b { font: 500 13px var(--font-geist-mono), ui-monospace, monospace; color: var(--nx-muted); }
+.nxk-chips button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxk-chips button[aria-pressed="true"] b { color: inherit; opacity: .7; }
+.nxk-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 760px) { .nxk-body.has-pane { grid-template-columns: minmax(0, 1fr) 340px; } }
+.nxk-list { padding: 6px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+@container (min-width: 760px) { .nxk-list { max-height: min(470px, 62dvh); } }
+.nxk-grp { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 4px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--nx-muted); }
+.nxk-grp a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px -10px; padding-inline: 6px; color: var(--nx-info); text-transform: none; letter-spacing: 0; font-size: 13px; text-decoration: none; }
+.nxk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 10px; border-radius: 14px; border: 0; background: none; color: var(--nx-text); text-align: left; cursor: pointer; }
+.nxk-row[aria-selected="true"] { background: rgb(var(--nx-w) / 0.075); box-shadow: inset 3px 0 0 var(--nx-info); }
+.nxk-row .ic { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; background: rgb(var(--nx-w) / 0.06); color: var(--nx-soft); }
+.nxk-row .ic svg { width: 16px; height: 16px; }
+.nxk-row .tx { flex: 1; min-width: 0; display: grid; }
+.nxk-row .tx b { font-weight: 500; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxk-row .tx b mark { background: color-mix(in srgb, var(--nx-info) 26%, transparent); color: inherit; border-radius: 4px; padding: 0 1px; }
+.nxk-row .tx span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxk-row .val { flex: none; font: 500 14px var(--font-geist-mono), ui-monospace, monospace; color: var(--nx-soft); }
+.nxk-row .val.crit { color: var(--nx-crit); }
+.nxk-row .val.ok { color: var(--nx-ok); }
+.nxk-row .cp { display: inline-flex; flex: none; width: 44px; height: 44px; border-radius: 12px; align-items: center; justify-content: center; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); }
+.nxk-row .cp svg { width: 16px; height: 16px; }
+@container (min-width: 760px) { .nxk-body.has-pane .nxk-row .cp { display: none; } }
+.nxk-tag { font-size: 12.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--nx-line); color: var(--nx-muted); white-space: nowrap; flex: none; }
+.nxk-pane { display: none; border-left: 1px solid var(--nx-line); padding: 20px; gap: 14px; align-content: start; background: rgb(var(--nx-w) / 0.02); overflow-y: auto; min-height: 0; }
+@container (min-width: 760px) { .nxk-body.has-pane .nxk-pane { display: grid; } }
+.nxk-pane .k { font-size: 13px; color: var(--nx-muted); }
+.nxk-pane h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.nxk-big { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); }
+.nxk-big span { font: 500 20px var(--font-geist-mono), ui-monospace, monospace; letter-spacing: -.01em; overflow-wrap: anywhere; min-width: 0; }
+.nxk-big button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
+.nxk-big button svg { width: 15px; height: 15px; }
+.nxk-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; margin: 0; font-size: 14px; }
+.nxk-dl dt { color: var(--nx-muted); }
+.nxk-dl dd { margin: 0; color: var(--nx-text); min-width: 0; overflow-wrap: anywhere; }
+.nxk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxk-acts a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); font-size: 13.5px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.nxk-acts a.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxk-lock { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); }
+.nxk-lock svg { width: 16px; height: 16px; flex: none; color: var(--nx-warn); }
+.nxk-recent { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 10px 8px; }
+.nxk-recent button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; }
+.nxk-recent button svg { width: 14px; height: 14px; color: var(--nx-muted); }
+.nxk-none { padding: 36px 16px; text-align: center; font-size: 14px; color: var(--nx-muted); }
+.nxk-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 18px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); flex: none; }
+.nxk-foot span { display: inline-flex; align-items: center; gap: 6px; }
+@container (max-width: 520px) { .nxk-foot { display: none; } }
+
 .nxs-badge { position: absolute; right: -4px; top: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--nx-crit); color: #fff; font-family: var(--nx-mono); font-size: 12px; display: grid; place-items: center; line-height: 1; border: 2px solid var(--nx-bg); }
 .nxs-badge::after { content: ""; position: absolute; inset: -4px; border-radius: 99px; border: 1px solid var(--nx-crit); opacity: 0; animation: nxs-ping 2.8s ease-out infinite; }
 @keyframes nxs-ping { 0% { opacity: .7; transform: scale(.8); } 70%, 100% { opacity: 0; transform: scale(1.5); } }
@@ -252,15 +317,6 @@
 .nxs-bell-all svg { width: 15px; height: 15px; }
 .nxs-pop :is(a, button):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
 
-.nxs-find-pop { left: 0; width: min(26rem, calc(100vw - 2rem)); padding: 6px; overflow: hidden; }
-.nxs-find-pop [role="listbox"] { max-height: 60dvh; overflow-y: auto; }
-.nxs-find-pop [role="group"] > p { position: sticky; top: 0; z-index: 1; padding: 8px 10px 4px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--nx-muted); background: var(--nx-surface); }
-.nxs-find-pop [role="option"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border-radius: 12px; border: 0; text-align: left; color: var(--nx-text); background: none; }
-.nxs-find-pop [role="option"]:hover, .nxs-find-pop [role="option"][aria-selected="true"] { background: rgb(var(--nx-w) / 0.07); }
-.nxs-find-pop [role="option"] svg { width: 15px; height: 15px; flex: none; color: var(--nx-muted); }
-.nxs-find-pop [role="option"] span span:first-child { font-size: 14px; font-weight: 500; }
-.nxs-find-pop [role="option"] span span + span { font-size: 13px; color: var(--nx-muted); }
-.nxs-find-empty { padding: 18px 12px; text-align: center; font-size: 13.5px; color: var(--nx-muted); }
 
 /* ───────── ป๊อปอัปคำร้อง/งานใหม่กลางจอ (center-alert-popup.tsx) — แบบ A docs/mockups/center-alert-nx-minimal.html ─────────
    วาดใต้ .app-root.nxs (ไม่ portal) จึงใช้ --nx-* และ --nxhb-* ได้ · สีของแต่ละใบ = การ์ดบริการบน /service

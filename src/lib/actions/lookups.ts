@@ -1,8 +1,10 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "./_session";
-import { scoreHit, rankHits, type SearchHit } from "@/lib/search-score";
+import { requireAuth, operatorCaps } from "./_session";
+import { scoreHit, rankHits, phoneDigits, type SearchHit } from "@/lib/search-score";
+import { deniedPrefixes } from "@/lib/nav-view-caps";
+import type { Capability } from "@/lib/permissions";
 import { getTechnicianNames, getHandedOverByNames, getLoanAccessoryNames, getTonerCartridgeModels, getRackLocations, getPortRoomLabels, getSoftwarePublishers, getVendorServiceTypes } from "@/lib/lookups";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import type { AssetHit } from "@/components/assets/asset-picker";
@@ -504,13 +506,22 @@ const COMPONENT_LABEL_TH = COMPONENT_TYPE_LABEL;
 export async function searchAll(query: string): Promise<SearchHit[]> {
   const q = query.trim();
   if (q.length < 1) return [];
-  await requireAuth();
+  const op = await requireAuth();
+  // ทุกหมวดกรองตามสิทธิ์ "ดู" ของโมดูลนั้น (ADR 0021) — เดิมเช็กแค่ล็อกอิน บทบาทไหนก็ค้นเห็นทุกหมวด (พบ 2569-11-07)
+  // ไม่มีสิทธิ์ = ไม่ยิง query เลย ไม่ใช่ยิงแล้วกรองทิ้ง
+  const caps = await operatorCaps(op);
+  const gate = <T,>(cap: Capability, run: () => Promise<T[]>): Promise<T[]> => (caps.has(cap) ? run() : Promise.resolve([]));
 
   const like = { contains: q, mode: "insensitive" as const };
   const TAKE = 8;
+  const qDigits = phoneDigits(q);
+  // ค้นเบอร์เมื่อพิมพ์ตัวเลขอย่างน้อย 3 หลัก (ต่อภายใน 3 หลัก) และส่วนที่ไม่ใช่ตัวเลขเป็นแค่ - ( ) ช่องว่าง
+  const phoneQuery = qDigits.length >= 3 && /^[\d\s()+-]+$/.test(q);
+  const ipQuery = /^[\d.]+$/.test(q) && q.includes(".");
 
-  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests, incidents, kpiMetrics, designRequests, budgetProjects, ideas, rcaCases] = await Promise.all([
-    prisma.asset.findMany({
+  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests, incidents, kpiMetrics, designRequests, budgetProjects, ideas, rcaCases,
+    ipAssets, ipHosts, deskPhones, sims, phoneEntries, wifis, stockItems, vendors, vendorPhones, softwares] = await Promise.all([
+    gate("asset:view", () => prisma.asset.findMany({
       where: {
         OR: [
           { assetId: like }, { serialNo: like }, { deviceName: like }, { brand: like },
@@ -520,26 +531,26 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       },
       include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
       take: TAKE,
-    }),
-    prisma.assetComponent.findMany({
+    })),
+    gate("asset:view", () => prisma.assetComponent.findMany({
       // ชิ้นที่ถอดออกแล้วไม่ควรโผล่ในผลค้นหาปกติ
       where: { status: "active", OR: [{ brand: like }, { model: like }, { serialNo: like }, { spec: like }] },
       include: { asset: { select: { assetId: true, deviceName: true, category: { select: { nameTh: true } } } } },
       take: TAKE,
-    }),
-    prisma.repairTicket.findMany({
+    })),
+    gate("repair:view", () => prisma.repairTicket.findMany({
       where: { deletedAt: null, OR: [{ ticketNo: like }, { symptom: like }, { vendorName: like }, { asset: { assetId: like } }] },
       select: { id: true, ticketNo: true, symptom: true, vendorName: true, createdAt: true, asset: { select: { assetId: true, deviceName: true } } },
       take: TAKE,
-    }),
-    prisma.repairRequest.findMany({
+    })),
+    gate("repair:view", () => prisma.repairRequest.findMany({
       where: { deletedAt: null, OR: [{ requestNo: like }, { reporterName: like }, { description: like }, { location: like }] },
       select: { id: true, requestNo: true, reporterName: true, description: true, location: true, createdAt: true, stream: { select: { code: true, name: true } } },
       take: TAKE,
-    }),
+    })),
     // deletedAt: null — เดิมไม่มี ใบที่ลบแล้วโผล่ในผลค้นหาแล้วกดเข้าไปเจอ 404
     // ค้นชื่อรายการ/แผนกได้ด้วย (เดิมได้แค่เลขที่กับชื่อผู้ขอ)
-    prisma.procurementRequest.findMany({
+    gate("procurement:view", () => prisma.procurementRequest.findMany({
       where: {
         deletedAt: null,
         OR: [
@@ -554,66 +565,121 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
         items: { select: { itemDescription: true }, orderBy: { lineNo: "asc" }, take: 3 },
       },
       take: TAKE,
-    }),
-    prisma.assetLoan.findMany({
+    })),
+    gate("asset:view", () => prisma.assetLoan.findMany({
       where: { OR: [{ loanNo: like }, { borrowerName: like }, { borrowerSurname: like }, { purpose: like }] },
       select: { loanNo: true, borrowerName: true, borrowerSurname: true, purpose: true, createdAt: true, asset: { select: { assetId: true } } },
       take: TAKE,
-    }),
-    prisma.employee.findMany({
+    })),
+    gate("masterdata:view", () => prisma.employee.findMany({
       where: {
         deletedAt: null,
         OR: [{ fullName: like }, { nickname: like }, { email: like }, { employeeCode: like }, { phone: like }],
       },
       select: { id: true, fullName: true, nickname: true, jobTitle: true, employeeCode: true, email: true, phone: true, department: { select: { name: true } } },
       take: TAKE,
-    }),
-    prisma.kbArticle.findMany({
+    })),
+    gate("kb:view", () => prisma.kbArticle.findMany({
       where: { deletedAt: null, OR: [{ articleCode: like }, { title: like }, { summary: like }] },
       select: { id: true, articleCode: true, title: true, summary: true, updatedAt: true },
       take: TAKE,
-    }),
-    prisma.contract.findMany({
+    })),
+    gate("contract:view", () => prisma.contract.findMany({
       where: { deletedAt: null, OR: [{ contractNo: like }, { title: like }, { vendorName: like }] },
       select: { id: true, contractNo: true, title: true, vendorName: true, createdAt: true, vendorId: true },
       take: TAKE,
-    }),
-    prisma.accessRequest.findMany({
+    })),
+    gate("access:view", () => prisma.accessRequest.findMany({
       where: { deletedAt: null, OR: [{ requestNo: like }, { firstName: like }, { lastName: like }, { employeeCode: like }] },
       select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, employeeCode: true, createdAt: true },
       take: TAKE,
-    }),
-    prisma.systemIncident.findMany({
+    })),
+    gate("kpi:view", () => prisma.systemIncident.findMany({
       where: { deletedAt: null, OR: [{ title: like }, { cause: like }] },
       select: { id: true, category: true, title: true, detectedAt: true, cause: true },
       take: TAKE,
-    }),
-    prisma.kpiMetric.findMany({
+    })),
+    gate("kpi:view", () => prisma.kpiMetric.findMany({
       where: { deletedAt: null, OR: [{ name: like }, { key: like }, { indicator: like }] },
       select: { key: true, name: true, role: true, cadence: true, indicator: true },
       take: TAKE,
-    }),
-    prisma.designRequest.findMany({
+    })),
+    gate("design:view", () => prisma.designRequest.findMany({
       where: { deletedAt: null, OR: [{ requestNo: like }, { requesterName: like }, { title: like }, { workType: like }] },
       select: { id: true, requestNo: true, requesterName: true, title: true, workType: true, createdAt: true },
       take: TAKE,
-    }),
-    prisma.budgetProject.findMany({
+    })),
+    gate("budget:view", () => prisma.budgetProject.findMany({
       where: { deletedAt: null, OR: [{ name: like }, { team: like }, { picEmail: like }] },
       select: { id: true, name: true, team: true, picEmail: true, createdAt: true },
       take: TAKE,
-    }),
-    prisma.improvementIdea.findMany({
+    })),
+    gate("idea:view", () => prisma.improvementIdea.findMany({
       where: { deletedAt: null, OR: [{ ideaNo: like }, { title: like }, { reporterName: like }] },
       select: { id: true, ideaNo: true, title: true, reporterName: true, createdAt: true },
       take: TAKE,
-    }),
-    prisma.rcaCase.findMany({
+    })),
+    gate("rca:view", () => prisma.rcaCase.findMany({
       where: { deletedAt: null, OR: [{ caseNo: like }, { title: like }, { rootCause: like }, { assetLabel: like }] },
       select: { id: true, caseNo: true, title: true, status: true, assetLabel: true, createdAt: true },
       take: TAKE,
-    }),
+    })),
+    // ── หมวดที่เพิ่ม 2569-11-07 ──
+    // IP ในทะเบียน (IPAM อ่านจาก AssetNetworkDetail) — ค้นด้วยป้ายได้ด้วย เช่น "A303"
+    gate("network:view", () => prisma.assetNetworkDetail.findMany({
+      where: { OR: [{ ipAddress: like }, { label: like }] },
+      select: { ipAddress: true, label: true, asset: { select: { assetId: true, deviceName: true, brand: true, createdAt: true, category: { select: { nameTh: true } } } } },
+      take: TAKE,
+    })),
+    // เครื่องที่ Agent สแกนเจอ — เฉพาะตอนพิมพ์รูปแบบ IP (ไม่งั้นคำทั่วไปไปชนชื่อเครื่องสุ่มเป็นร้อย)
+    ipQuery ? gate("network:view", () => prisma.ipScanHost.findMany({
+      where: { ip: { startsWith: q } },
+      select: { ip: true, hostname: true, label: true, alive: true, vlanId: true, lastSeenAt: true },
+      orderBy: { lastSeenAt: "desc" },
+      take: TAKE,
+    })) : Promise.resolve([]),
+    // เบอร์: ตัวเลขเก็บหลายรูปแบบ ("086-330-1206", "(02-199-2111) 110") จึงดึงทั้งชุด (หลักสิบแถว) แล้วเทียบตัวเลขล้วนในโค้ด
+    phoneQuery ? gate("network:view", () => prisma.asset.findMany({
+      where: { phoneDetails: { phoneNumber: { not: null } } },
+      select: { assetId: true, createdAt: true, location: true, phoneDetails: { select: { phoneNumber: true } }, department: { select: { name: true } }, assignedEmployee: { select: { fullName: true } } },
+    })) : Promise.resolve([]),
+    phoneQuery ? gate("network:view", () => prisma.sim.findMany({
+      where: { deletedAt: null },
+      select: { id: true, phoneNumber: true, carrier: true, createdAt: true, holderEmployee: { select: { fullName: true } } },
+    })) : Promise.resolve([]),
+    phoneQuery ? gate("network:view", () => prisma.phoneDirectoryEntry.findMany({
+      where: { deletedAt: null },
+      select: { id: true, number: true, kind: true, label: true, createdAt: true, department: { select: { name: true } } },
+    })) : Promise.resolve([]),
+    // WiFi — ไม่ select passwordEnc เด็ดขาด (ผลค้นหาไม่แสดงรหัส ต้องเปิดหน้า WiFi ซึ่งลงบันทึกการดูรหัส)
+    gate("network:view", () => prisma.wifiNetwork.findMany({
+      where: { OR: [{ ssid: like }, { note: like }] },
+      select: { id: true, ssid: true, security: true, isGuest: true, hidden: true, createdAt: true, site: { select: { name: true } } },
+      take: TAKE,
+    })),
+    gate("stock:view", () => prisma.stockItem.findMany({
+      where: { isActive: true, OR: [{ name: like }, { sku: like }, { barcode: like }, { brand: like }, { model: like }] },
+      select: { id: true, name: true, sku: true, brand: true, model: true, onHand: true, unit: true, reorderLevel: true, location: true, createdAt: true },
+      take: TAKE,
+    })),
+    gate("masterdata:view", () => prisma.vendor.findMany({
+      where: { OR: [{ name: like }, { serviceType: like }, { contacts: { some: { name: like } } }] },
+      select: { id: true, name: true, serviceType: true, status: true, createdAt: true, contacts: { select: { name: true, phone: true }, orderBy: [{ isPrimary: "desc" }, { id: "asc" }], take: 1 } },
+      take: TAKE,
+    })),
+    phoneQuery ? gate("masterdata:view", () => prisma.vendorContact.findMany({
+      where: { phone: { not: null } },
+      select: { name: true, phone: true, vendor: { select: { id: true, name: true, createdAt: true } } },
+    })) : Promise.resolve([]),
+    gate("software:view", () => prisma.softwareLicense.findMany({
+      where: { deletedAt: null, OR: [{ softwareName: like }, { publisher: like }, { vendorName: like }] },
+      select: { id: true, softwareName: true, publisher: true, licenseType: true, totalSeats: true, expiryDate: true, createdAt: true },
+      take: TAKE,
+    })),
   ]);
+
+  const phoneHit = (number: string) => phoneDigits(number).includes(qDigits);
+  const ipFromAssets = new Set(ipAssets.map((n) => n.ipAddress).filter(Boolean));
 
   const hits: SearchHit[] = [
     ...assets.map((r) => ({
@@ -754,9 +820,156 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       score: scoreHit(q, [r.caseNo, r.title, r.assetLabel]),
       recency: r.createdAt.getTime(),
     })),
+    ...ipAssets.filter((n) => n.ipAddress).map((n) => ({
+      type: "ip" as const,
+      href: `/assets/item/${n.asset.assetId}`,
+      title: n.ipAddress!,
+      sub: [n.label, n.asset.brand, n.asset.assetId].filter(Boolean).join(" · "),
+      score: scoreHit(q, [n.ipAddress, n.label]),
+      recency: n.asset.createdAt.getTime(),
+      copy: n.ipAddress!,
+      facts: [
+        ...(n.label ? [{ k: "ป้าย", v: n.label }] : []),
+        { k: "อุปกรณ์", v: [n.asset.assetId, n.asset.brand, n.asset.deviceName].filter(Boolean).join(" · ") },
+        { k: "ประเภท", v: n.asset.category.nameTh },
+      ],
+      alt: { label: "ดูใน IPAM", href: "/network/ipam" },
+    })),
+    ...ipHosts.filter((h) => h.ip && !ipFromAssets.has(h.ip)).map((h) => ({
+      type: "ip" as const,
+      href: "/tools/ip-scanner",
+      title: h.ip!,
+      sub: ["สแกนเจอ", `VLAN ${h.vlanId}`, h.label ?? h.hostname ?? "ยังไม่ผูกทะเบียน"].join(" · "),
+      score: scoreHit(q, [h.ip, h.hostname, h.label]),
+      recency: h.lastSeenAt.getTime(),
+      copy: h.ip!,
+      val: "ไม่รู้จัก",
+      facts: [
+        { k: "VLAN", v: String(h.vlanId) },
+        { k: "สถานะ", v: h.alive ? "ออนไลน์ตอนสแกนล่าสุด" : "ไม่ตอบในการสแกนล่าสุด" },
+        { k: "สแกนล่าสุด", v: formatDate(h.lastSeenAt) },
+        ...(h.hostname ? [{ k: "ชื่อเครื่อง", v: h.hostname }] : []),
+      ],
+    })),
+    ...deskPhones.filter((a) => a.phoneDetails?.phoneNumber && phoneHit(a.phoneDetails.phoneNumber)).slice(0, TAKE).map((a) => ({
+      type: "phone" as const,
+      href: `/assets/item/${a.assetId}`,
+      title: a.phoneDetails!.phoneNumber!,
+      sub: ["โทรตั้งโต๊ะ", `เครื่อง ${a.assetId}`, a.department?.name, a.assignedEmployee?.fullName].filter(Boolean).join(" · "),
+      score: scoreHit(qDigits, [phoneDigits(a.phoneDetails!.phoneNumber)]),
+      recency: a.createdAt.getTime(),
+      copy: a.phoneDetails!.phoneNumber!,
+      facts: [
+        { k: "ชนิด", v: "โทรตั้งโต๊ะ" },
+        { k: "เครื่อง", v: a.assetId },
+        { k: "แผนก", v: a.department?.name ?? "ยังไม่ระบุ" },
+        ...(a.location ? [{ k: "สถานที่", v: a.location }] : []),
+      ],
+      alt: { label: "ทะเบียนเบอร์", href: "/network/phone-directory" },
+    })),
+    ...sims.filter((s) => phoneHit(s.phoneNumber)).slice(0, TAKE).map((s) => ({
+      type: "phone" as const,
+      href: "/network/phone-directory",
+      title: s.phoneNumber,
+      sub: ["SIM", s.carrier, s.holderEmployee?.fullName].filter(Boolean).join(" · "),
+      score: scoreHit(qDigits, [phoneDigits(s.phoneNumber)]),
+      recency: s.createdAt.getTime(),
+      copy: s.phoneNumber,
+      facts: [
+        { k: "ชนิด", v: "SIM" },
+        { k: "เครือข่าย", v: s.carrier ?? "ไม่ระบุ" },
+        { k: "ผู้ถือ", v: s.holderEmployee?.fullName ?? "ไม่ระบุ" },
+      ],
+    })),
+    ...phoneEntries.filter((e) => phoneHit(e.number)).slice(0, TAKE).map((e) => ({
+      type: "phone" as const,
+      href: "/network/phone-directory",
+      title: e.number,
+      sub: [e.label, e.department?.name].filter(Boolean).join(" · "),
+      score: scoreHit(qDigits, [phoneDigits(e.number)]),
+      recency: e.createdAt.getTime(),
+      copy: e.number,
+      facts: [{ k: "ชื่อ", v: e.label }, { k: "แผนก", v: e.department?.name ?? "ไม่ระบุ" }],
+    })),
+    ...vendorPhones.filter((c) => c.phone && phoneHit(c.phone)).slice(0, TAKE).map((c) => ({
+      type: "phone" as const,
+      href: `/vendors/${c.vendor.id}`,
+      title: c.phone!,
+      sub: ["ร้าน", c.vendor.name, c.name !== c.vendor.name ? c.name : null].filter(Boolean).join(" · "),
+      score: scoreHit(qDigits, [phoneDigits(c.phone)]),
+      recency: c.vendor.createdAt.getTime(),
+      copy: c.phone!,
+      facts: [{ k: "ร้าน", v: c.vendor.name }, { k: "ผู้ติดต่อ", v: c.name }],
+    })),
+    ...wifis.map((w) => ({
+      type: "wifi" as const,
+      href: "/network/wifi",
+      title: w.ssid,
+      sub: [w.security, w.site.name, w.isGuest ? "วงแขก" : null, w.hidden ? "ซ่อนชื่อวง" : null].filter(Boolean).join(" · "),
+      score: scoreHit(q, [w.ssid]) || 30,
+      recency: w.createdAt.getTime(),
+      copy: w.ssid,
+      facts: [{ k: "ความปลอดภัย", v: w.security }, { k: "สาขา", v: w.site.name }],
+    })),
+    ...stockItems.map((s) => {
+      const low = s.onHand <= 0 || s.onHand < s.reorderLevel;
+      return {
+        type: "stock" as const,
+        href: `/stock/${s.id}`,
+        title: s.name,
+        sub: [s.brand, s.location ?? "ไม่ระบุที่เก็บ"].filter(Boolean).join(" · "),
+        score: scoreHit(q, [s.name, s.sku, s.brand, s.model]) || 30,
+        recency: s.createdAt.getTime(),
+        val: s.onHand <= 0 ? "หมด" : `${s.onHand} ${s.unit}`,
+        tone: low ? ("crit" as const) : ("ok" as const),
+        facts: [
+          { k: "คงเหลือ", v: `${s.onHand} ${s.unit}` },
+          { k: "จุดสั่งซื้อ", v: `${s.reorderLevel} ${s.unit}` },
+          { k: "ที่เก็บ", v: s.location ?? "ไม่ระบุ" },
+          ...(s.model ? [{ k: "รุ่น", v: s.model }] : []),
+          ...(s.sku ? [{ k: "SKU", v: s.sku }] : []),
+        ],
+      };
+    }),
+    ...vendors.map((v) => ({
+      type: "vendor" as const,
+      href: `/vendors/${v.id}`,
+      title: v.name,
+      sub: v.serviceType ?? (v.status === "active" ? "ผู้ให้บริการ" : "เลิกใช้แล้ว"),
+      score: scoreHit(q, [v.name, v.serviceType, v.contacts[0]?.name]) || 30,
+      recency: v.createdAt.getTime(),
+      copy: v.contacts[0]?.phone ?? undefined,
+      facts: [
+        ...(v.contacts[0] ? [{ k: "ผู้ติดต่อหลัก", v: v.contacts[0].name }] : []),
+        ...(v.contacts[0]?.phone ? [{ k: "เบอร์", v: v.contacts[0].phone }] : []),
+        ...(v.serviceType ? [{ k: "บริการ", v: v.serviceType }] : []),
+      ],
+    })),
+    ...softwares.map((s) => ({
+      type: "software" as const,
+      href: `/software/${s.id}`,
+      title: s.softwareName ?? "(ไม่มีชื่อ)",
+      sub: [s.publisher, s.licenseType, s.expiryDate ? `หมด ${formatDate(s.expiryDate)}` : null].filter(Boolean).join(" · "),
+      score: scoreHit(q, [s.softwareName, s.publisher]) || 30,
+      recency: s.createdAt.getTime(),
+      val: s.totalSeats != null ? `${s.totalSeats} ที่นั่ง` : undefined,
+      facts: [
+        ...(s.publisher ? [{ k: "ผู้ผลิต", v: s.publisher }] : []),
+        ...(s.licenseType ? [{ k: "ชนิด", v: s.licenseType }] : []),
+        ...(s.expiryDate ? [{ k: "หมดอายุ", v: formatDate(s.expiryDate) }] : []),
+      ],
+    })),
   ].filter((h) => h.score > 0);
 
-  return rankHits(hits).slice(0, 20);
+  // 40 ไม่ใช่ 20 — หน้าต่างใหม่มีชิปกรองหมวด ต้องมีผลพอให้แต่ละหมวดไม่เหลือ 1–2 แถวเพราะโดนตัดก่อน
+  return rankHits(hits).slice(0, 40);
+}
+
+/** prefix ของหน้าที่ผู้ใช้ไม่มีสิทธิ์ดู — ให้หน้าต่างค้นหากรอง "หน้าในระบบ" ตรงกับเมนูของคนนั้น (แหล่งเดียวกับ sidebar) */
+export async function searchDeniedPrefixes(): Promise<string[]> {
+  const op = await requireAuth();
+  const caps = await operatorCaps(op);
+  return deniedPrefixes((c) => caps.has(c));
 }
 
 /** หมวดคลังที่ตั้งไว้เก็บอะไหล่เปลี่ยนชิ้นส่วน (เพิ่ม 2569-08-24 — ดู CLAUDE.md "Asset Categories" #16)

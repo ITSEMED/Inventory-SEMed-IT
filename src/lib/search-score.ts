@@ -13,7 +13,9 @@ const ASSET_BONUS = 10;
 
 export type SearchHitType =
   | "asset" | "component" | "repair" | "request" | "procurement" | "loan" | "employee" | "kb" | "contract" | "access_request"
-  | "incident" | "kpi" | "design_request" | "budget_project" | "idea" | "rca_case";
+  | "incident" | "kpi" | "design_request" | "budget_project" | "idea" | "rca_case"
+  // เพิ่ม 2569-11-07 (ค้นหารวม แบบ A) — สิ่งที่ IT ค้นบ่อยที่สุดแต่เดิมค้นไม่เจอ
+  | "ip" | "stock" | "phone" | "wifi" | "vendor" | "software";
 
 export type SearchHit = {
   type: SearchHitType;
@@ -24,7 +26,21 @@ export type SearchHit = {
   score: number;
   /** ใช้ตัดสินตอนคะแนนเท่ากัน — ปกติคือ createdAt.getTime() */
   recency: number;
+  /** ค่าที่ปุ่ม "คัดลอก"/Ctrl+C คัดลอก (IP, เบอร์, ชื่อวง WiFi) — ไม่มี = ไม่มีปุ่มคัดลอก · ห้ามใส่รหัสผ่าน */
+  copy?: string;
+  /** ค่าเด่นท้ายแถว เช่น "15 ชิ้น" · tone crit = หมด/ต่ำกว่าจุดสั่งซื้อ */
+  val?: string;
+  tone?: "ok" | "crit";
+  /** แถวรายละเอียดในแผงขวา (จอกว้าง) */
+  facts?: { k: string; v: string }[];
+  /** ปุ่มรองในแผงขวา (ปุ่มหลัก = เปิด href) */
+  alt?: { label: string; href: string };
 };
+
+/** ตัวเลขล้วนของเบอร์โทร — ค้น "0863301206" ให้เจอ "086-330-1206" และ "(02-199-2111) 110" */
+export function phoneDigits(s: string | null | undefined): string {
+  return (s ?? "").replace(/\D/g, "");
+}
 
 /** คะแนนของคำค้นเทียบกับชุดข้อความของแถวหนึ่ง — เอาช่องที่ได้คะแนนสูงสุด */
 export function scoreHit(query: string, fields: (string | null | undefined)[]): number {

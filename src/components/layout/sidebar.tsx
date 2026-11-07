@@ -184,6 +184,12 @@ const navGroups = [
   },
 ];
 
+/** ทุกหน้าในเมนู (แหล่งเดียวกับ sidebar) — หน้าต่างค้นหารวม (global-search.tsx) ใช้ค้น "หน้าในระบบ" แล้วกรองด้วย deniedPrefixes ชุดเดียวกัน */
+export const NAV_PAGES: { href: string; label: string; group: string; icon: typeof LayoutDashboard }[] = [
+  { ...PINNED_TOP, group: "ภาพรวม" },
+  ...navGroups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, icon: i.icon, group: g.label }))),
+];
+
 /** เลือก item ที่ href ยาวที่สุดที่ match กับ pathname ปัจจุบัน (กัน parent route แอบ active ค้างตอนอยู่หน้าลูก) */
 /** หน้าในโมดูลเดียวกันที่อยู่คนละ URL prefix แต่ใช้เมนูเดียว — ไม่งั้นเปิดหน้านั้นแล้วเมนูไม่ไฮไลต์เลย
  *  (เช่น /contracts แยกจาก /vendors เมื่อ 2569-09-23 แต่เข้าผ่านแถบย่อยของเมนู "ผู้ให้บริการ / สัญญา") */

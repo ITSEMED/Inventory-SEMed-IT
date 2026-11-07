@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scoreHit, EXACT_SCORE, rankHits, shouldJumpDirectly } from "./search-score";
+import { scoreHit, EXACT_SCORE, rankHits, shouldJumpDirectly, phoneDigits } from "./search-score";
 
 test("scoreHit: ตรงเป๊ะได้เต็ม", () => {
   assert.equal(scoreHit("11001005", ["11001005"]), EXACT_SCORE);
@@ -61,4 +61,11 @@ test("กด Enter เด้งทันทีเฉพาะตอนตรง�
 
 test("กด Enter ไม่เด้ง ถ้ามีผลตรงเป๊ะมากกว่าหนึ่ง (เลือกให้ไม่ได้)", () => {
   assert.equal(shouldJumpDirectly([hit({ score: EXACT_SCORE }), hit({ score: EXACT_SCORE })]), false);
+});
+
+test("phoneDigits: search phone numbers regardless of dashes/brackets", () => {
+  assert.equal(phoneDigits("086-330-1206"), "0863301206");
+  assert.equal(phoneDigits("(02-199-2111) 110"), "021992111110");
+  assert.ok(phoneDigits("(02-199-2111) 110").includes(phoneDigits("110")));
+  assert.equal(phoneDigits(null), "");
 });
