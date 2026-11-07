@@ -387,7 +387,7 @@ const SYSTEM_LINKS: SystemLink[] = [
 
   // นิยาม KPI ทุกข้อ (ชื่อ/เป้าหมาย/ข้อความหัวใบ ISO/ช่วงบังคับใช้) อยู่ใน DB — หน้านี้แก้ได้โดยไม่ต้องแตะโค้ด
   { href: "/kpi/settings", label: "ตั้งค่า KPI แผนก IT", desc: "แก้เป้าหมาย/ชื่อ/ข้อความหัวใบ ISO/ช่วงที่บังคับใช้ ของ KPI แต่ละข้อ", icon: Target, category: "metrics" },
-  { href: "/settings/leave-quota", label: "โควตาวันลา (IT Performance Board)", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับ IT Performance Board", icon: Umbrella, category: "metrics" },
+  { href: "/settings/leave-quota", label: "โควตาวันลา (กระดานผลงานทีม IT)", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับกระดานผลงานทีม IT", icon: Umbrella, category: "metrics" },
 ];
 
 const SYSTEM_CATEGORY_ORDER: SystemLinkCategory[] = ["access", "servicedesk", "maintenance", "notify", "data", "asset", "metrics"];

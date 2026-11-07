@@ -8,7 +8,7 @@ import "@/styles/nx-theme.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="Dashboard" subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด — กำลังโหลด…" />
+      <TopBar title="แดชบอร์ด" subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด — กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nx-wrap" style={{ gap: 30 }}>

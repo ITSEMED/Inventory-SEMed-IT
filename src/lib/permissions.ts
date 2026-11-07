@@ -112,7 +112,7 @@ const MODULE_DEFS: { key: CapModule; label: string; category: CapabilityCategory
   { key: "agent", label: "Agent Computers (blacklist/EDR/ผูกเครื่อง)", category: "software_network", viewerCanView: false },
   { key: "masterdata", label: "พนักงาน/แผนก/ผู้ขาย/ตั้งค่าบริการ", category: "masterdata_system" },
   { key: "kb", label: "คลังความรู้ (KEDB)", category: "kb_alert" },
-  { key: "performance", label: "IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", category: "kb_alert", adminOnlyWrite: true, viewerCanView: false },
+  { key: "performance", label: "กระดานผลงานทีม IT (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", category: "kb_alert", adminOnlyWrite: true, viewerCanView: false },
   { key: "kpi", label: "KPI รายงวด + เหตุขัดข้องระบบ (การแก้นิยาม/ล็อกรอบใช้ kpi:admin)", category: "kb_alert" },
   { key: "design", label: "งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา)", category: "kb_alert", viewerCanView: false },
   { key: "idea", label: "ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ)", category: "kb_alert", viewerCanView: false },

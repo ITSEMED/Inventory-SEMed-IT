@@ -5,7 +5,7 @@ import { LEAVE_QUOTA_KEY, parseLeaveQuotaConfig, resolveLeaveQuotas } from "@/li
 import { PerformancePageClient } from "@/components/performance/performance-page-client";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "IT Performance Board" };
+export const metadata = { title: "กระดานผลงานทีม IT" };
 
 export default async function PerformancePage() {
   await requireCap("performance:view");

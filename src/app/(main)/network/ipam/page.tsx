@@ -16,7 +16,7 @@ export default async function IpamPage() {
 
   return (
     <PageShell
-      title="IPAM — แผนผัง IP Address"
+      title="แผนผัง IP (IPAM)"
       subtitle={withReg.length ? `${withReg.length} วง · ${withReg.reduce((n, s) => n + s.reg.length, 0)} เครื่องในทะเบียน` : "ยังไม่มีวงเครือข่าย"}
     >
       <div className={nxFontVars}>

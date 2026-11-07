@@ -62,7 +62,7 @@ export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[]
       { href: "/reports/access-requests", label: "คำขอสิทธิ์ใช้งานระบบ", desc: "แดชบอร์ด+ประวัติคำขอ/แก้ไข/ยกเลิกสิทธิ์ทั้งหมด — ปริ้นรวมทุกใบต่อคนได้", icon: "KeyRound" },
       { href: "/health", label: "สุขภาพข้อมูล", desc: "ช่องข้อมูลที่ยังว่าง/ขัดกันเอง — จุดที่ต้องไล่กรอก", icon: "HeartPulse" },
       { href: "/kpi", label: "ตัวชี้วัด KPI (FM-MR-16-1)", desc: "ใบบันทึก KPI ตามแบบฟอร์ม ISO — กรอก คำนวณ ส่งออก Excel", icon: "Target" },
-      { href: "/performance", label: "IT Performance Board", desc: "ตัวชี้วัดการทำงานของทีม IT", icon: "Radar" },
+      { href: "/performance", label: "กระดานผลงานทีม IT", desc: "ตัวชี้วัดการทำงานของทีม IT", icon: "Radar" },
     ],
   },
 ];

@@ -18,7 +18,7 @@ export default async function LeaveQuotaSettingsPage() {
   const rows: LeaveQuotaRow[] = LEAVE_TYPES.map((type) => ({ type, label: LEAVE_LABELS[type], current: quotas[type] ?? LEAVE_QUOTAS[type], def: LEAVE_QUOTAS[type] }));
 
   return (
-    <PageShell title="โควตาวันลา" subtitle="กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท — ใช้แสดงผลในหน้า IT Performance Board">
+    <PageShell title="โควตาวันลา" subtitle="กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท — ใช้แสดงผลในหน้ากระดานผลงานทีม IT">
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />

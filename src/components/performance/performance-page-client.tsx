@@ -93,7 +93,7 @@ export function PerformancePageClient({
   const art = focus ? portraitOf(focus) : null;
 
   return (
-    <PageShell title="IT Performance Board" subtitle={subtitle} className="p-0 md:p-0">
+    <PageShell title="กระดานผลงานทีม IT" subtitle={subtitle} className="p-0 md:p-0">
       <div className={`${nxFontVars} ${pbFontVars}`}>
         <div className="nasx nxpb-host">
           <div className="nxr nxdm nxpb" {...accentProps(focus, focusIndex)}>

@@ -6,7 +6,7 @@ import "@/styles/nx-theme.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="NAS — สถานะที่เก็บข้อมูล" subtitle="กำลังโหลด…" />
+      <TopBar title="ที่เก็บข้อมูล NAS" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nx-wrap">

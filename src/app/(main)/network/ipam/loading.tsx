@@ -7,7 +7,7 @@ import "@/components/network/nx-ipam.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="IPAM — แผนผัง IP Address" subtitle="กำลังโหลด…" />
+      <TopBar title="แผนผัง IP (IPAM)" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nxip">

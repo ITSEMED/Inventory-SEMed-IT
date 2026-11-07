@@ -90,7 +90,7 @@ export const LoanSubnav = () => <PageSubnav tabs={LOAN_TABS} ariaLabel="เม�
 export const RepairSubnav = () => <PageSubnav tabs={REPAIR_TABS} ariaLabel="เมนูงานซ่อม" />;
 export const StockSubnav = () => <PageSubnav tabs={STOCK_TABS} ariaLabel="เมนูคลังสิ้นเปลือง" />;
 export const SoftwareSubnav = () => <PageSubnav tabs={SOFTWARE_TABS} ariaLabel="เมนูซอฟต์แวร์" />;
-export const AgentSubnav = () => <PageSubnav tabs={AGENT_TABS} ariaLabel="เมนู Agent เก็บข้อมูลเครื่อง" />;
+export const AgentSubnav = () => <PageSubnav tabs={AGENT_TABS} ariaLabel="เมนูตัวเก็บข้อมูลเครื่อง (Agent)" />;
 export const RoomSubnav = () => <PageSubnav tabs={ROOM_TABS} ariaLabel="เมนูอุปกรณ์ตามห้อง" />;
 export const AccessSubnav = () => <PageSubnav tabs={ACCESS_TABS} ariaLabel="เมนูคำขอสิทธิ์ใช้งานระบบ" />;
 export const VendorSubnav = () => <PageSubnav tabs={VENDOR_TABS} ariaLabel="เมนูผู้ให้บริการและสัญญา" />;

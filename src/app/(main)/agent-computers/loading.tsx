@@ -8,7 +8,7 @@ import "@/components/agent-computers/nx-agent.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="Agent เก็บข้อมูลเครื่อง" subtitle="กำลังโหลด…" />
+      <TopBar title="ตัวเก็บข้อมูลเครื่อง (Agent)" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nxag">

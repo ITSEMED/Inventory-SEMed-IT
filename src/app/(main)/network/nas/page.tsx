@@ -33,7 +33,7 @@ export default async function NasPage({ searchParams }: { searchParams: Promise<
     : null;
 
   return (
-    <PageShell title="NAS — สถานะที่เก็บข้อมูล" subtitle="ดิสก์ทุกช่อง RAID พื้นที่ใช้/เหลือ และเตือนเมื่อพื้นที่ใกล้เต็ม">
+    <PageShell title="ที่เก็บข้อมูล NAS" subtitle="ดิสก์ทุกช่อง RAID พื้นที่ใช้/เหลือ และเตือนเมื่อพื้นที่ใกล้เต็ม">
       <div className="space-y-4">
         {devices.length > 1 && (
           <nav aria-label="เลือก NAS" className="flex flex-wrap gap-2">

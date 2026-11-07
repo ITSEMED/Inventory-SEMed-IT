@@ -49,7 +49,7 @@ export function RoomsNxView({ view, departments, canAssign }: { view: RoomsView;
           </div>
           <div className="nxrm-links">
             <Link className="nxrm-lk" href="/rooms/unassigned">รายการที่ยังไม่ระบุห้อง</Link>
-            <Link className="nxrm-lk" href="/network/floorplan">แผนผัง 3D อาคาร</Link>
+            <Link className="nxrm-lk" href="/network/floorplan">แผนผังอาคาร 3 มิติ</Link>
           </div>
         </header>
 
@@ -80,7 +80,7 @@ export function RoomsNxView({ view, departments, canAssign }: { view: RoomsView;
               <b>ยังไม่มีผังชั้นในระบบ</b>
               <p>เพิ่มชั้นและห้องก่อน จึงระบุห้องให้อุปกรณ์ได้</p>
               <div className="nxrm-acts">
-                <Link className="nxrm-go" href="/network/floorplan">เปิดแผนผัง 3D อาคาร</Link>
+                <Link className="nxrm-go" href="/network/floorplan">เปิดแผนผังอาคาร 3 มิติ</Link>
               </div>
             </div>
           </section>

@@ -63,7 +63,7 @@ export default async function MaintenancePage() {
   const vendorOptions: VendorOption[] = vendors;
 
   return (
-    <PageShell title="ช่างเข้าซ่อมบำรุง (on-site)" subtitle={`ทั้งหมด ${rows.length} รายการ`}>
+    <PageShell title="ช่างเข้าซ่อมบำรุงที่หน้างาน" subtitle={`ทั้งหมด ${rows.length} รายการ`}>
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />

@@ -124,7 +124,7 @@ function NoScanner({ site, isAdmin, onPickScanner }: { site: IpScannerSiteView; 
       </ol>
       <div className="nxsc-acts">
         {isAdmin && site.agents > 0 && <button type="button" className="nxsc-go" onClick={onPickScanner}>ตั้งเครื่องสแกน</button>}
-        <Link className="nx-chip" href="/agent-computers">ไปหน้า Agent เก็บข้อมูลเครื่อง</Link>
+        <Link className="nx-chip" href="/agent-computers">ไปหน้าตัวเก็บข้อมูลเครื่อง (Agent)</Link>
       </div>
     </section>
   );

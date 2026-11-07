@@ -36,7 +36,7 @@ export function LeaveQuotaConfigForm({ rows }: { rows: LeaveQuotaRow[] }) {
   }
 
   return (
-    <ConfigPage title="โควตาวันลา" sub="จำนวนวันลามาตรฐานต่อปี ต่อประเภท · ใช้แสดงในหน้า IT Performance Board">
+    <ConfigPage title="โควตาวันลา" sub="จำนวนวันลามาตรฐานต่อปี ต่อประเภท · ใช้แสดงในหน้ากระดานผลงานทีม IT">
       <div className="nxcfg-tiles">
         {rows.map((r) => {
           const days = daysOf(r.type);

@@ -110,7 +110,7 @@ export function MaintenanceOverviewNx({ visits, vendors, todayKey, nowHM }: {
       <div className="nxr-wrap">
         <header className="nxrp-title">
           <div>
-            <h1>ช่างเข้าซ่อมบำรุง (on-site)</h1>
+            <h1>ช่างเข้าซ่อมบำรุงที่หน้างาน</h1>
             <p>ช่างจากร้านภายนอกเข้ามาทำงานกับอุปกรณ์ของเรา เก็บรอบที่เข้า เวลาเข้า-ออก ลายเซ็น และค่าใช้จ่าย</p>
           </div>
           {createButton(true)}

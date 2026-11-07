@@ -27,7 +27,7 @@ export default async function AgentComputersOverviewPage() {
   const data = await getCachedAgentOverviewData();
 
   return (
-    <PageShell subnav={<AgentSubnav />} title="Agent เก็บข้อมูลเครื่อง"
+    <PageShell subnav={<AgentSubnav />} title="ตัวเก็บข้อมูลเครื่อง (Agent)"
       subtitle={`เครื่องคอมพิวเตอร์ที่รายงานตัวเข้าระบบเอง · ออนไลน์ = มี heartbeat ภายใน ${ONLINE_THRESHOLD_MINUTES} นาที`}>
       <div className={nxFontVars}>
         <div className="nasx">

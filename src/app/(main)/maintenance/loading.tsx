@@ -9,7 +9,7 @@ import "@/components/maintenance/nx-maintenance.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="ช่างเข้าซ่อมบำรุง (on-site)" subtitle="กำลังโหลด…" />
+      <TopBar title="ช่างเข้าซ่อมบำรุงที่หน้างาน" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nxr">

@@ -7,7 +7,7 @@ import "@/components/network/nx-racks.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="Visual Rack & Port Mapping" subtitle="กำลังโหลด…" />
+      <TopBar title="ตู้แร็กและพอร์ตสวิตช์" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nxrk">

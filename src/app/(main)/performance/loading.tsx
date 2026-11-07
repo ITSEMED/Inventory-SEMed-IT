@@ -7,7 +7,7 @@ import "@/components/service-desk/nx-requests.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="IT Performance Board" subtitle="กำลังโหลด…" />
+      <TopBar title="กระดานผลงานทีม IT" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nxr">

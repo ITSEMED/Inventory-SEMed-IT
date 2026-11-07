@@ -16,7 +16,7 @@ import {
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
   Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale, Radar,
-  HardDrive, DatabaseBackup, Cctv, FileStack, ShieldCheck, GitPullRequestArrow,
+  HardDrive, DatabaseBackup, Cctv, FileStack, ShieldCheck, ShieldAlert, GitPullRequestArrow,
   Compass, Headset, Monitor, Package, Network, SlidersHorizontal, MonitorPlay,
 } from "lucide-react";
 import "@/styles/nx-theme.css";
@@ -45,10 +45,11 @@ const BOTTOM_NAV = [
 ];
 
 /** ปักไว้เหนือกลุ่มพับ-กางทั้งหมด — จุดเริ่มต้นที่กดถึงได้เสมอโดยไม่ต้องกางกลุ่มใด ๆ ก่อน */
-const PINNED_TOP = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
+const PINNED_TOP = { href: "/dashboard", label: "แดชบอร์ด", icon: LayoutDashboard };
 
 /**
- * เมนูข้าง — 9 กลุ่ม / 29 ลิงก์ (เดิม 15 กลุ่ม / 71 ลิงก์)
+ * เมนูข้าง — 10 กลุ่ม (เดิม 15 กลุ่ม / 71 ลิงก์) · จัดกลุ่มใหม่ + ป้ายไทยล้วน 2569-11-07 (docs/mockups/nav-menu-nx-a.html —
+ * ส่วนปักหมุด/ใช้ล่าสุดใน mockup ผู้ใช้ไม่เอา)
  *
  * หลักการยุบ: **ย้ายทางเข้า ไม่ย้ายหน้า** — ไม่มี route ไหนถูกลบเลย ทุก URL/bookmark เดิมยังใช้ได้
  * หน้าลูกที่หายจากเมนูนี้ไปอยู่ที่:
@@ -72,7 +73,8 @@ const navGroups = [
     ],
   },
   {
-    label: "Service Desk",
+    // ป้ายเมนูเป็นภาษาไทยทั้งหมด ชื่อย่อที่คนใช้จริงอยู่ในวงเล็บ (ผู้ใช้เลือก 2569-11-07 — docs/mockups/nav-menu-nx-a.html)
+    label: "งานบริการ",
     icon: Headset,
     items: [
       { href: "/service-desk-overview", label: "ภาพรวมงานบริการ", icon: LayoutDashboard },
@@ -86,6 +88,9 @@ const navGroups = [
       { href: "/design",           label: "งานสั่งทำกราฟิก", icon: Palette },
       { href: "/access-requests",  label: "ขอ/ยกเลิกสิทธิ์ใช้งานระบบ", icon: KeyRound },
       { href: "/kb",               label: "คลังความรู้ (KEDB)", icon: BookOpen },
+      // จอประชาสัมพันธ์ (Digital Signage) — ทีวีตามสาขา สื่อ ตารางออกอากาศ โหมดแขก (สิทธิ์ signage:view)
+      // ย้ายมาจาก "เครือข่าย & ผัง" 2569-11-07: เป็นงานที่ IT ดูแลจอให้ฝ่ายอื่น ไม่ใช่งานเครือข่าย
+      { href: "/signage",          label: "จอประชาสัมพันธ์", icon: MonitorPlay },
     ],
   },
   {
@@ -96,11 +101,19 @@ const navGroups = [
       { href: "/repairs",     label: "งานซ่อม / เคลม",           icon: Wrench },
       { href: "/defects",     label: "อุปกรณ์ชำรุด / เสีย",       icon: TrendingDown },
       { href: "/incidents",   label: "เหตุขัดข้องของระบบ",        icon: Radio },
-      { href: "/changes",     label: "การเปลี่ยนแปลงระบบ",        icon: GitPullRequestArrow },
-      { href: "/rca",         label: "วิเคราะห์สาเหตุราก (RCA/CAPA)", icon: SearchCheck },
-      { href: "/maintenance", label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
+      { href: "/maintenance", label: "ช่างเข้าซ่อมบำรุงที่หน้างาน", icon: HardHat },
       // พิมพ์สติ๊กเกอร์ QR (/pm/labels) → ปุ่มในหน้า /pm
       { href: "/pm",          label: "แผนงานบำรุงรักษา (PM)",     icon: ClipboardCheck },
+    ],
+  },
+  {
+    // กลุ่มใหม่ 2569-11-07 (ผู้ใช้ตั้งชื่อ) — งานกำกับดูแลที่เดิมกระจายอยู่ใต้ "ซ่อมบำรุง" และ "รายงาน"
+    label: "ควบคุมความเสี่ยง",
+    icon: ShieldAlert,
+    items: [
+      { href: "/changes",     label: "การเปลี่ยนแปลงระบบ",        icon: GitPullRequestArrow },
+      { href: "/rca",         label: "วิเคราะห์สาเหตุราก (RCA/CAPA)", icon: SearchCheck },
+      { href: "/pdpa",        label: "ทะเบียน PDPA",              icon: ShieldCheck },
     ],
   },
   {
@@ -112,7 +125,7 @@ const navGroups = [
       { href: "/software",  label: "ลิขสิทธิ์ซอฟต์แวร์", icon: KeyRound },
       { href: "/rooms",     label: "อุปกรณ์ตามห้อง / แผนที่",  icon: DoorOpen },
       { href: "/stocktake", label: "ตรวจนับทรัพย์สินประจำปี",  icon: ListChecks },
-      { href: "/agent-computers", label: "Agent เก็บข้อมูลเครื่อง", icon: MonitorCog },
+      { href: "/agent-computers", label: "ตัวเก็บข้อมูลเครื่อง (Agent)", icon: MonitorCog },
     ],
   },
   {
@@ -129,12 +142,10 @@ const navGroups = [
     label: "เครือข่าย & ผัง",
     icon: Network,
     items: [
-      { href: "/network/ipam",            label: "IPAM — แผนผัง IP",     icon: Globe },
-      // จอประชาสัมพันธ์ (Digital Signage) — ทีวีตามสาขา สื่อ ตารางออกอากาศ โหมดแขก (สิทธิ์ signage:view)
-      { href: "/signage",                 label: "จอประชาสัมพันธ์",      icon: MonitorPlay },
-      { href: "/network/racks",           label: "Rack & Port Mapping",   icon: Server },
-      { href: "/network/nas",             label: "NAS — สถานะที่เก็บข้อมูล", icon: HardDrive },
-      { href: "/network/floorplan",       label: "แผนผัง 3D อาคาร",       icon: Layers },
+      { href: "/network/ipam",            label: "แผนผัง IP (IPAM)",      icon: Globe },
+      { href: "/network/racks",           label: "ตู้แร็กและพอร์ตสวิตช์", icon: Server },
+      { href: "/network/nas",             label: "ที่เก็บข้อมูล NAS",     icon: HardDrive },
+      { href: "/network/floorplan",       label: "แผนผังอาคาร 3 มิติ",    icon: Layers },
       { href: "/network/phone-directory", label: "ทะเบียนเบอร์โทรภายใน", icon: Phone },
       // รหัส WiFi ของแต่ละสาขา + user/รหัสเข้าอุปกรณ์เครือข่าย (ดูรหัสต้องมี secret:reveal)
       { href: "/network/wifi",            label: "WiFi และรหัสอุปกรณ์",   icon: Wifi },
@@ -177,9 +188,9 @@ const navGroups = [
       // ใบ KPI รายตัว (/kpi/[metricKey]) → กดจากตารางในหน้านี้ ไม่ใช่ลิงก์แยกในเมนู
       { href: "/kpi", label: "ตัวชี้วัด KPI", icon: Target },
       // เดิมเข้าได้แค่จากการ์ดในศูนย์รายงาน (/reports) ตั้งแต่ยุบเมนู 15→8 กลุ่ม — ผู้ใช้ขอคืนเป็นเมนูตรง 2569-10-29
-      { href: "/performance", label: "IT Performance Board", icon: Radar },
+      { href: "/performance", label: "กระดานผลงานทีม IT", icon: Radar },
       { href: "/reports", label: "ศูนย์รายงาน", icon: BarChart3 },
-      { href: "/pdpa", label: "ทะเบียน PDPA", icon: ShieldCheck },
+      // ทะเบียน PDPA ย้ายไปกลุ่ม "ควบคุมความเสี่ยง" 2569-11-07
     ],
   },
 ];
@@ -443,9 +454,9 @@ export function Sidebar({ isAdmin, isActive = true, roleNames = [], email, name,
         )}
         {/* ทางลัด "IT Services" (หน้ารวมบริการ IT สำหรับติด QR — /service) เปิดแท็บใหม่เพราะเป็นหน้าสาธารณะ
             คนละบริบทกับแดชบอร์ดที่ล็อกอินอยู่ ไม่ผูกเงื่อนไข role (ผู้ใช้ขอ 2569-08-28) */}
-        <a href="/service" target="_blank" rel="noopener noreferrer" data-tip="IT Services" className="nxs-item">
+        <a href="/service" target="_blank" rel="noopener noreferrer" data-tip="หน้าบริการ IT (สาธารณะ)" className="nxs-item">
           <QrCode aria-hidden="true" />
-          <span>IT Services</span>
+          <span>หน้าบริการ IT (สาธารณะ)</span>
         </a>
         {/* rail: เหลือแค่รูปโปรไฟล์ กดแล้วขยายเมนูกลับ (พฤติกรรมเดิม) */}
         <button

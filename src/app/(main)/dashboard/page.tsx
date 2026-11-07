@@ -179,7 +179,7 @@ export default async function DashboardPage() {
   };
 
   return (
-    <PageShell title="Dashboard" subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด">
+    <PageShell title="แดชบอร์ด" subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด">
       <div className={nxFontVars}>
         <NxDashboard data={data} />
       </div>

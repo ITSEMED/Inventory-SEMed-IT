@@ -14,7 +14,7 @@ export default async function NetworkRacksPage() {
   const [racks, sites] = await Promise.all([getRackViews(), getRackSites()]);
 
   return (
-    <PageShell title="Visual Rack & Port Mapping" subtitle="ผังตู้ Rack และพอร์ตสวิตช์ — ตามหาสาย LAN หน้างานได้เร็วขึ้น">
+    <PageShell title="ตู้แร็กและพอร์ตสวิตช์" subtitle="ผังตู้ Rack และพอร์ตสวิตช์ — ตามหาสาย LAN หน้างานได้เร็วขึ้น">
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
