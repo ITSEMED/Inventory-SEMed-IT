@@ -1,0 +1,161 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บันทึกการใช้งาน — ข้อมูลเครื่องและอุปกรณ์ผู้เข้าชม (แบบ A)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* ต่อยอดหน้า /logs แบบ A "สมุดเหตุการณ์" (ลงโค้ดแล้ว 2569-11-06) — เพิ่ม 2 อย่าง:
+   1) แถวของอุปกรณ์: บรรทัดที่สองบอกประเภท ชื่อเครื่อง สาขา ที่อยู่ แผนก ผู้ใช้ (สภาพตอนนี้) + ตัวกรองประเภทอุปกรณ์/สาขา
+   2) แถวหน้าสาธารณะและล็อกอินไม่สำเร็จ: อุปกรณ์ที่ใช้เข้ามา (Android/iPhone/คอมพิวเตอร์ · เบราว์เซอร์ · แอป LINE) + เมืองโดยประมาณ
+      + เครือข่ายบริษัท/ภายนอก · แถบสรุปสัดส่วนอุปกรณ์กดกรองได้ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-data.css__*/
+/*__CSS:src/components/settings/nx-settings-access.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 92ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.nxlg-pick { flex: 1 1 160px; min-width: 0; display: inline-flex; justify-content: space-between; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+.nxlg-pick svg { width: 16px; height: 16px; flex: none; color: var(--nx-muted); }
+.nasx .nxac .nxlg-picks { width: min(100%, 720px); }
+
+/* ===== ส่วนใหม่ (ตัวย่อ nxlg-) — ลงโค้ดจริงต่อท้าย nx-settings-access.css ===== */
+/* บรรทัดที่สองของแถว: ข้อมูลเครื่อง / อุปกรณ์ผู้เข้าชม */
+.nxlg-dev { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+.nxlg-dev > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.nxlg-dev svg { width: 14px; height: 14px; flex: none; }
+.nxlg-dev b { font-weight: 500; color: var(--nx-soft); }
+.nxlg-dev .now { font-size: 13px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--nx-line); color: var(--nx-muted); }
+.nxlg-dev .gone { color: var(--nx-warn); }
+.nxlg-dev .smp { font-size: 13px; padding: 0 7px; border-radius: 999px; border: 1px dashed var(--nx-warn); color: var(--nx-warn); }
+.nxlg-dev a { color: inherit; text-decoration: none; } .nxlg-dev a:hover b { text-decoration: underline; }
+/* แถบสรุปอุปกรณ์ของผู้เข้าชมหน้าสาธารณะ */
+.nxlg-vis { display: grid; gap: 12px; padding: 16px 20px; }
+.nxlg-vis h3 { margin: 0; font-size: 14.5px; font-weight: 500; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.nxlg-vis h3 small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxlg-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgb(var(--nx-w) / 0.06); }
+.nxlg-bar i { display: block; height: 100%; }
+.nxlg-bar i + i { border-left: 2px solid var(--nx-surface, #0b0d10); }
+.nxlg-vis .nxdm-sum { gap: 6px; }
+.nxlg-vis .nxdm-chip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · ต่อยอด <b>สมุดเหตุการณ์</b> — แถวของ<b>อุปกรณ์</b>มีบรรทัดที่สองบอก ประเภท · ชื่อเครื่อง · สาขา · ที่อยู่ · แผนก · ผู้ใช้ (ป้าย “ตอนนี้” = สภาพปัจจุบัน ไม่ใช่ตอนเกิดเหตุการณ์) + ตัวกรองประเภทอุปกรณ์และสาขา · แถว<b>หน้าสาธารณะ / ล็อกอินไม่สำเร็จ</b>บอกอุปกรณ์ที่ใช้เข้ามา เมืองโดยประมาณ และเครือข่าย + แถบสรุปสัดส่วน · <b>แถวและข้อมูลเครื่องเป็นของจริง</b> (ทะเบียนวันนี้) · <b style="color:var(--nx-warn)">อุปกรณ์ผู้เข้าชมเป็นตัวอย่าง</b> เพราะระบบยังไม่เคยเก็บ จะเริ่มมีหลังลงโค้ด</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxdm nxac"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+</div>
+
+<script>
+const RAW=[["2026-11-06T11:05:35.097Z","asset","delete",null,"15013","ลบถาวรจากถังขยะ: 15013","system:trash-auto-purge",null],["2026-11-06T11:05:35.031Z","asset","delete",null,"15012","ลบถาวรจากถังขยะ: 15012","system:trash-auto-purge",null],["2026-11-06T11:05:34.964Z","asset","delete",null,"15011","ลบถาวรจากถังขยะ: 15011","system:trash-auto-purge",null],["2026-11-06T11:05:34.897Z","asset","delete",null,"15010","ลบถาวรจากถังขยะ: 15010","system:trash-auto-purge",null],["2026-11-06T11:05:34.831Z","asset","delete",null,"15009","ลบถาวรจากถังขยะ: 15009","system:trash-auto-purge",null],["2026-11-06T06:09:47.834Z","login_fail","view",null,"183.88.x.x","เข้าสู่ระบบไม่สำเร็จ","รัชชานนท์ เสือสิงห์",null],["2026-11-06T00:46:51.526Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-05T17:04:20.574Z","login_fail","view",null,"124.122.x.x","เข้าสู่ระบบไม่สำเร็จ","รัชชานนท์ เสือสิงห์",null],["2026-11-05T13:53:28.206Z","login_fail","view",null,"183.88.x.x","เข้าสู่ระบบไม่สำเร็จ","รัชชานนท์ เสือสิงห์",null],["2026-11-05T11:14:44.891Z","track_lookup","view",null,"223.24.x.x",null,null,null],["2026-11-05T09:17:45.754Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-05T06:45:41.382Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-05T06:44:10.176Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-05T06:40:21.670Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-05T06:01:48.759Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-05T06:00:13.215Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-05T04:43:09.106Z","track_lookup","view",null,"171.103.x.x",null,null,null],["2026-11-03T08:08:30.297Z","asset","update",873,"16002013","คืนเข้า คลัง IT","รัชชานนท์ เสือสิงห์",["16002013","จอมอนิเตอร์",null,"ASUS VY249","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-11-03T08:08:26.561Z","asset","update",735,"16001004","คืนเข้า คลัง IT","รัชชานนท์ เสือสิงห์",["16001004","เครื่องคอมพิวเตอร์","PC-60-04","Lenovo","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-11-03T08:07:59.980Z","asset","update",739,"16001008","เบิกให้ ภรธิตา แก้วมณี (เมย์) · อาคาร 115 ชั้น 4","รัชชานนท์ เสือสิงห์",["16001008","เครื่องคอมพิวเตอร์","PC-60-08","Custom","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 4","ประมวลผลและวิเคราะห์ข้อมูล","ภรธิตา แก้วมณี (เมย์)",null]],["2026-11-03T08:06:46.102Z","asset","update",1863,"16002018","โอนให้ สุพัตรา วงษ์ราช · อาคาร 115 ชั้น 4","รัชชานนท์ เสือสิงห์",["16002018","จอมอนิเตอร์","จอภาพ","AOPEN 25CL1Q","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 4","ประมวลผลและวิเคราะห์ข้อมูล","สุพัตรา วงษ์ราช",null]],["2026-10-30T03:27:02.402Z","asset","create",null,"4254","เพิ่มอุปกรณ์ใหม่ (แปลงจากคลังวัสดุสิ้นเปลือง)","รัชชานนท์ เสือสิงห์",["4254","อุปกรณ์เสริม","Tp-link UE300","Tp-link UE300","โรงพยาบาลซีเมดลีฟวิ่งแคร์",null,"เทคโนโลยีสารสนเทศ","รัชชานนท์ เสือสิงห์",null]],["2026-10-27T04:24:34.734Z","asset","update",1871,null,"แก้ข้อมูลเครื่องพิมพ์: ชนิดเครื่องพิมพ์: —→Office Laser Printer","รัชชานนท์ เสือสิงห์",["14075","เครื่องพิมพ์","canon 8786","CANON iR-ADV 8786","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-27T04:24:34.113Z","asset","update",1871,null,"แก้ข้อมูลเครือข่าย: IP: —→192.168.x.x · Username: —→Administator · เปลี่ยนรหัสล็อกอิน","รัชชานนท์ เสือสิงห์",["14075","เครื่องพิมพ์","canon 8786","CANON iR-ADV 8786","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-27T04:24:33.426Z","asset","update",1871,"14075","แก้ไขข้อมูลอุปกรณ์","รัชชานนท์ เสือสิงห์",["14075","เครื่องพิมพ์","canon 8786","CANON iR-ADV 8786","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-27T04:23:52.490Z","asset","update",1872,null,"แก้ข้อมูลเครือข่าย: IP: 192.168.x.x→192.168.x.x","รัชชานนท์ เสือสิงห์",["14076","เครื่องพิมพ์","Canon 8986","CANON iR-ADV 8986","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-27T04:23:51.929Z","asset","update",1872,"14076","แก้ไขข้อมูลอุปกรณ์","รัชชานนท์ เสือสิงห์",["14076","เครื่องพิมพ์","Canon 8986","CANON iR-ADV 8986","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T08:32:18.442Z","asset","create",null,"3085","เพิ่มอุปกรณ์ใหม่ (แปลงจากคลังวัสดุสิ้นเปลือง)","รัชชานนท์ เสือสิงห์",["3085","คีย์บอร์ด / เมาส์","AOC KM230","AOC KM230","โรงพยาบาลซีเมดลีฟวิ่งแคร์",null,"การตลาด","สุภนิดา จงเพ็งกลาง",null]],["2026-10-26T08:24:28.966Z","asset","update",1784,null,"แก้คำสะกดประเภท: เมาส์ไร้สาย Signo WM-121→Mouse Wireless","itsemed@semed.co.th",["3084","คีย์บอร์ด / เมาส์","Signo WM-121","Signo WM-121","อาคาร 111",null,"วิทยาศาสตร์การแพทย์","เนติพงศ์ เพชรมณี",null]],["2026-10-26T08:24:28.489Z","asset","update",1503,null,"แก้คำสะกดประเภท: Office Laser Printer→Office Laser Printer Color","itsemed@semed.co.th",["14005","เครื่องพิมพ์","Kyocera 115","Kyocera TASKalfa 5054ci","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T08:24:27.829Z","asset","update",1502,null,"แก้คำสะกดประเภท: Office Laser Printer→Office Laser Printer Color","itsemed@semed.co.th",["14004","เครื่องพิมพ์","Kyocera 111","Kyocera TASKalfa 5054ci","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 4","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T08:24:27.232Z","asset","update",504,null,"แก้คำสะกดประเภท: Multifuntion Laser Printer→Multifunction Laser Printer","itsemed@semed.co.th",["14048","เครื่องพิมพ์",null,"Brother DCP-1610w","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","บัญชีและการเงิน",null,null]],["2026-10-26T08:24:26.660Z","asset","update",1551,null,"แก้คำสะกดประเภท: Multifuntion Laser Printer→Multifunction Laser Printer","itsemed@semed.co.th",["14053","เครื่องพิมพ์",null,"Brother DCP-1610w","โรงพยาบาลซีเมดลีฟวิ่งแคร์","หน้างาน","ทะเบียน",null,null]],["2026-10-26T08:24:26.027Z","asset","update",1550,null,"แก้คำสะกดประเภท: Multifuntion Laser Printer→Multifunction Laser Printer","itsemed@semed.co.th",["14052","เครื่องพิมพ์",null,"Brother DCP-1610w","โรงพยาบาลซีเมดลีฟวิ่งแคร์","หน้างาน","ทะเบียน",null,null]],["2026-10-26T04:38:22.203Z","asset","update",1872,"14076","แก้ไขข้อมูลอุปกรณ์","รัชชานนท์ เสือสิงห์",["14076","เครื่องพิมพ์","Canon 8986","CANON iR-ADV 8986","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T04:38:14.774Z","asset","update",1872,"14076","แก้ไข: ชนิด: Multifuntion Laser Printer→Office Laser Printer","รัชชานนท์ เสือสิงห์",["14076","เครื่องพิมพ์","Canon 8986","CANON iR-ADV 8986","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T04:37:54.708Z","asset","update",1871,"14075","แก้ไข: ชนิด: Multifuntion Laser Printer→Office Laser Printer","รัชชานนท์ เสือสิงห์",["14075","เครื่องพิมพ์","canon 8786","CANON iR-ADV 8786","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T04:37:23.223Z","asset","create",1872,"14076","เพิ่มอุปกรณ์ใหม่","รัชชานนท์ เสือสิงห์",["14076","เครื่องพิมพ์","Canon 8986","CANON iR-ADV 8986","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T04:29:03.830Z","asset","create",1871,"14075","เพิ่มอุปกรณ์ใหม่","รัชชานนท์ เสือสิงห์",["14075","เครื่องพิมพ์","canon 8786","CANON iR-ADV 8786","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T04:08:18.881Z","asset","update",1502,"14004","เบิกให้ แผนกประมวลผลและวิเคราะห์ข้อมูล · อาคาร 115 ชั้น 4","รัชชานนท์ เสือสิงห์",["14004","เครื่องพิมพ์","Kyocera 111","Kyocera TASKalfa 5054ci","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 4","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T04:08:04.840Z","asset","update",1502,"14004","แก้ไข: ชื่ออุปกรณ์: —→Kyocera 111 · S/N: —→W795603368 · วันที่ได้มา: —→2026-10-26 · สี: —→น้ำเงิน","รัชชานนท์ เสือสิงห์",["14004","เครื่องพิมพ์","Kyocera 111","Kyocera TASKalfa 5054ci","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 4","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T03:54:12.685Z","asset","update",1503,"14005","เบิกให้ แผนกประมวลผลและวิเคราะห์ข้อมูล · อาคาร 115 ชั้น 3","รัชชานนท์ เสือสิงห์",["14005","เครื่องพิมพ์","Kyocera 115","Kyocera TASKalfa 5054ci","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-26T03:53:52.529Z","asset","update",1503,"14005","แก้ไข: ชื่ออุปกรณ์: —→Kyocera 115 · S/N: —→W794802722 · สี: —→น้ำเงิน","รัชชานนท์ เสือสิงห์",["14005","เครื่องพิมพ์","Kyocera 115","Kyocera TASKalfa 5054ci","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","ประมวลผลและวิเคราะห์ข้อมูล",null,null]],["2026-10-20T08:59:23.594Z","asset","update",90,null,"แก้ไขสเปคเครื่อง","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:59:23.041Z","asset","update",90,"15001044","แก้ไข: สถานะ: active→spare","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:58:34.571Z","asset","update",1868,null,"แก้ไขสเปคเครื่อง","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:58:33.779Z","asset","update",1868,"15001045","แก้ไข: ราคา: —→20990 · ผู้ขาย: —→Advice · สี: —→น้ำเงิน · ติด Label แล้ว: ไม่มี→มี","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:57:41.488Z","asset","update",1868,"15001045","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: เมาส์ไร้สาย, กระเป๋า, สายชาร์จ, อะแดปเตอร์","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:57:38.958Z","asset","update",1868,"15001045","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: เมาส์ไร้สาย, กระเป๋า, สายชาร์จ","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:57:38.414Z","asset","update",1868,"15001045","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: เมาส์ไร้สาย, กระเป๋า","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:57:37.476Z","asset","update",1868,"15001045","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: เมาส์ไร้สาย","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:57:33.898Z","asset","update",1868,"15001045","เปิดให้ยืมได้","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:55:13.099Z","asset","update",1868,null,"แก้ไขสเปคเครื่อง","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:55:11.168Z","asset","create",1868,"15001045","เพิ่มอุปกรณ์ใหม่","รัชชานนท์ เสือสิงห์",["15001045","เครื่องคอมพิวเตอร์","NB-50-06","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T08:39:27.020Z","asset","update",90,"15001044","เปลี่ยนรหัส 17001020 → 15001044 · แผนก เทคโนโลยีสารสนเทศ · ชื่อเครื่อง NB-70-10 → NB-50-05 · ย้ายมาไว้แผนกไอที","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:46:25.583Z","asset","update",90,"17001020","เบิกให้ รัชชานนท์ เสือสิงห์ · คลัง IT","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:44:05.543Z","asset","update",29,"15001002","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, กระเป๋า, เมาส์ไร้สาย, อะแดปเตอร์","รัชชานนท์ เสือสิงห์",["15001002","เครื่องคอมพิวเตอร์","NB-50-02","Lenovo L13 Gen 2","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:44:04.069Z","asset","update",29,"15001002","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, กระเป๋า, เมาส์ไร้สาย","รัชชานนท์ เสือสิงห์",["15001002","เครื่องคอมพิวเตอร์","NB-50-02","Lenovo L13 Gen 2","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:44:03.322Z","asset","update",29,"15001002","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, กระเป๋า","รัชชานนท์ เสือสิงห์",["15001002","เครื่องคอมพิวเตอร์","NB-50-02","Lenovo L13 Gen 2","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:44:02.570Z","asset","update",29,"15001002","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ","รัชชานนท์ เสือสิงห์",["15001002","เครื่องคอมพิวเตอร์","NB-50-02","Lenovo L13 Gen 2","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:43:59.377Z","asset","update",29,"15001002","เปิดให้ยืมได้","รัชชานนท์ เสือสิงห์",["15001002","เครื่องคอมพิวเตอร์","NB-50-02","Lenovo L13 Gen 2","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:41:09.260Z","asset","update",90,"17001020","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, กระเป๋า, เมาส์ไร้สาย, อะแดปเตอร์","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:41:08.510Z","asset","update",90,"17001020","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, กระเป๋า, เมาส์ไร้สาย","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:41:08.022Z","asset","update",90,"17001020","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, กระเป๋า","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:41:07.380Z","asset","update",90,"17001020","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ","รัชชานนท์ เสือสิงห์",["15001044","เครื่องคอมพิวเตอร์","NB-50-05","ASUS vivobook 15","โรงพยาบาลซีเมดลีฟวิ่งแคร์","คลัง IT","เทคโนโลยีสารสนเทศ",null,null]],["2026-10-20T06:40:51.456Z","asset","update",611,"11001005","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, เมาส์ไร้สาย, อะแดปเตอร์, กระเป๋า, สาย HDMI, USB HUB","รัชชานนท์ เสือสิงห์",["11001005","เครื่องคอมพิวเตอร์","NB-10-05","Lenovo Ideapad Slim 5","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","บริหาร","พันธุ์สิทธิ์ ขลิบทอง",null]],["2026-10-20T06:40:38.573Z","asset","update",611,"11001005","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, เมาส์ไร้สาย, อะแดปเตอร์, กระเป๋า, สาย HDMI","รัชชานนท์ เสือสิงห์",["11001005","เครื่องคอมพิวเตอร์","NB-10-05","Lenovo Ideapad Slim 5","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","บริหาร","พันธุ์สิทธิ์ ขลิบทอง",null]],["2026-10-20T06:40:37.402Z","asset","update",611,"11001005","ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: สายชาร์จ, เมาส์ไร้สาย, อะแดปเตอร์, กระเป๋า","รัชชานนท์ เสือสิงห์",["11001005","เครื่องคอมพิวเตอร์","NB-10-05","Lenovo Ideapad Slim 5","โรงพยาบาลซีเมดลีฟวิ่งแคร์","อาคาร 115 ชั้น 3","บริหาร","พันธุ์สิทธิ์ ขลิบทอง",null]]];
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),dl:I('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),down:I('<path d="m6 9 6 6 6-6"/>'),
+ phone:I('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'),pc:I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),tab:I('<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/>'),
+ pin:I('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),net:I('<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>'),
+ box:I('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>'),bld:I('<path d="M4 21V5l8-3 8 3v16M9 21v-4h6v4M8 8h1m3 0h1m3 0h1M8 12h1m3 0h1m3 0h1"/>'),user:I('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')};
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const th=iso=>{const d=new Date(Date.parse(iso)+7*36e5);return{day:d.toISOString().slice(0,10),hm:d.toISOString().slice(11,16)}};
+const thDay=s=>{const[y,m,d]=s.split("-").map(Number);return d+" "+MON[m-1]+" "+(y+543)};
+const TODAY="2026-11-07";
+
+/* อุปกรณ์ผู้เข้าชม — ตัวอย่าง (ระบบยังไม่เก็บ) · IP เดียวกันใช้เครื่องเดียวกัน */
+const VIS={"171.103.x.x":["android","Android","Chrome","ในแอป LINE","นนทบุรี","ภายนอก"],"223.24.x.x":["ios","iPhone","Safari",null,"กรุงเทพฯ","เครือข่ายมือถือ"],"183.88.x.x":["pc","Windows","Edge",null,"กรุงเทพฯ","เครือข่ายบริษัท"],"124.122.x.x":["pc","macOS","Chrome",null,"ปทุมธานี","ภายนอก"]};
+const VIS_SUM=[["android","Android",41,"var(--nx-ok)"],["ios","iPhone / iPad",23,"var(--nx-info)"],["pc","คอมพิวเตอร์",14,"var(--nxr-violet, #a78bfa)"],["other","ไม่ทราบ",2,"var(--nx-muted)"]];
+
+const ROWS=RAW.map((r,i)=>({id:i,at:r[0],e:r[1],a:r[2],eid:r[3],ref:r[4],s:r[5]||"",by:r[6],dev:r[7]}));
+const CATS=[...new Set(ROWS.filter(x=>x.dev).map(x=>x.dev[1]))].sort((a,b)=>a.localeCompare(b,"th"));
+const SITES=[...new Set(ROWS.filter(x=>x.dev&&x.dev[4]).map(x=>x.dev[4]))];
+const TAG={create:["เพิ่ม","ok"],update:["แก้ไข","info"],delete:["ลบ","bad"],view:["เปิดดูความลับ","warn"],login:["เข้าสู่ระบบไม่สำเร็จ","bad"],public:["ค้นจากหน้าสาธารณะ",""]};
+const tagOf=x=>x.e==="login_fail"?"login":x.e==="track_lookup"?"public":x.a;
+const S={cat:"all",site:"all",vis:"all",page:0,catOpen:false};
+
+function devLine(x){
+  if(x.e==="asset"){
+    if(/^ลบถาวร/.test(x.s))return ""; // แถวบอกเองแล้วว่าลบ — หน้าจริงรวมเป็นกลุ่มอยู่แล้ว
+    if(!x.dev)return '<div class="nxlg-dev"><span class="gone">เครื่องนี้ไม่อยู่ในทะเบียนแล้ว (ลบถาวรหรือเปลี่ยนรหัส)</span></div>';
+    const [aid,cat,name,model,site,loc,dept,user,room]=x.dev;
+    const nm=[name,model&&model!==name?model:null].filter(Boolean).join(" · ");
+    return '<div class="nxlg-dev"><span class="now" title="ข้อมูลของเครื่องตอนนี้ ไม่ใช่ตอนเกิดเหตุการณ์">ตอนนี้</span>'+
+      '<span>'+IC.box+'<span><b>'+esc(cat)+'</b>'+(nm?' '+esc(nm):'')+'</span></span>'+
+      ((site||loc||room)?'<span>'+IC.bld+esc([site,loc,room].filter(Boolean).join(" · "))+'</span>':'')+
+      (dept?'<span>'+esc(dept)+'</span>':'')+
+      (user?'<span>'+IC.user+'ผู้ใช้ '+esc(user)+'</span>':'')+'</div>';
+  }
+  if(x.e==="track_lookup"||x.e==="login_fail"){
+    const v=VIS[x.ref];if(!v)return '<div class="nxlg-dev"><span>ไม่ทราบอุปกรณ์</span></div>';
+    const ic=v[0]==="pc"?IC.pc:v[0]==="ios"?IC.phone:IC.phone;
+    return '<div class="nxlg-dev"><span class="smp" title="ตัวอย่าง — ระบบยังไม่เก็บข้อมูลนี้">ตัวอย่าง</span><span>'+ic+'<b>'+v[1]+'</b> · '+v[2]+(v[3]?' · '+v[3]:'')+'</span><span>'+IC.pin+v[4]+' (โดยประมาณ)</span><span>'+IC.net+v[5]+'</span></div>';
+  }
+  return "";
+}
+function txt(x){
+  if(x.e==="login_fail")return 'ล็อกอินผิด จาก IP <code>'+esc(x.ref)+'</code>';
+  if(x.e==="track_lookup")return '<span class="ent">ค้นหาสถานะคำขอ (หน้าสาธารณะ) · </span>มีคนค้นสถานะคำขอ จาก IP <code>'+esc(x.ref)+'</code>';
+  const showRef=x.ref&&!x.s.includes(x.ref);
+  return '<span class="ent">อุปกรณ์ · </span>'+esc(x.s||"-")+(showRef?' <code>'+esc(x.ref)+'</code>':(x.dev&&!x.ref?' <code>'+esc(x.dev[0])+'</code>':''));
+}
+const whoOf=x=>x.by==="system:trash-auto-purge"?["ระบบ (ล้างถังขยะอัตโนมัติ)","sys"]:x.by?[esc(x.by),""]:x.e==="track_lookup"?["ผู้ใช้หน้าสาธารณะ","sys"]:x.e==="login_fail"?["ไม่ทราบผู้ใช้","sys"]:["ระบบ","sys"];
+
+function list(){return ROWS.filter(x=>{
+  if(S.cat!=="all"&&!(x.dev&&x.dev[1]===S.cat))return false;
+  if(S.site!=="all"&&!(x.dev&&x.dev[4]===S.site))return false;
+  if(S.vis!=="all"){const v=VIS[x.ref];if(!(x.e==="track_lookup"||x.e==="login_fail")||!v||v[0]!==S.vis)return false}
+  return true})}
+
+function render(focusSel){
+  const L=list(),PER=30,pages=Math.max(1,Math.ceil(L.length/PER));if(S.page>=pages)S.page=pages-1;
+  const show=L.slice(S.page*PER,S.page*PER+PER);
+  const perDay={};L.forEach(x=>{const d=th(x.at).day;perDay[d]=(perDay[d]||0)+1});
+  let last="";
+  const rows=show.map(x=>{const d=th(x.at).day,head=d!==last;last=d;const [tl,tone]=TAG[tagOf(x)],[w,wc]=whoOf(x);
+    return (head?'<h3 class="nxac-day"><span>'+(d===TODAY?"วันนี้ · ":d==="2026-11-06"?"เมื่อวาน · ":"")+thDay(d)+'</span><span>'+perDay[d]+' รายการ</span></h3>':"")+
+     '<div class="nxlg-row"><time>'+th(x.at).hm+'</time><span class="nxlg-who'+(wc?" "+wc:"")+'" title="'+w+'">'+w+'</span><span class="nxdm-tag'+(tone?" "+tone:"")+'"><i></i>'+tl+'</span><div class="nxlg-txt"><p style="margin:0">'+txt(x)+'</p>'+devLine(x)+'</div></div>'}).join("");
+  const total=VIS_SUM.reduce((s,v)=>s+v[2],0);
+  const vis='<section class="nx-card nx-still nxlg-vis" aria-label="อุปกรณ์ของผู้เข้าชมหน้าสาธารณะ"><h3>อุปกรณ์ที่ใช้เข้าหน้าสาธารณะ <small>ค้นสถานะคำขอ + ล็อกอินไม่สำเร็จ · ย้อนหลัง 3 เดือน · '+total+' ครั้ง</small><span class="nxlg-dev" style="margin:0"><span class="smp">ตัวอย่าง</span></span></h3>'+
+    '<div class="nxlg-bar" role="img" aria-label="'+VIS_SUM.map(v=>v[1]+" "+Math.round(v[2]/total*100)+"%").join(" · ")+'">'+VIS_SUM.map(v=>'<i style="width:'+(v[2]/total*100)+'%;background:'+v[3]+'"></i>').join("")+'</div>'+
+    '<div class="nxdm-sum" role="group" aria-label="กรองตามอุปกรณ์ผู้เข้าชม">'+[["all","ทั้งหมด",total,null]].concat(VIS_SUM.map(v=>[v[0],v[1],v[2],v[3]])).map(([k,l,n,c])=>'<button type="button" class="nxdm-chip" data-vis="'+k+'" aria-pressed="'+(S.vis===k)+'">'+(c?'<i style="background:'+c+'"></i>':'')+'<b>'+n+'</b>'+l+(k!=="all"?' · '+Math.round(n/total*100)+'%':'')+'</button>').join("")+'</div>'+
+    '<p class="nxdm-note">แยกจากข้อมูลที่เบราว์เซอร์ส่งมา (User-Agent) — บอกได้ระดับ Android / iPhone / iPad / คอมพิวเตอร์ ระบบปฏิบัติการ เบราว์เซอร์ และแอป LINE / Facebook · บอกรุ่นเครื่องไม่ได้ (Android รุ่นใหม่ซ่อนรุ่น) · เมืองมาจาก IP ของผู้ให้บริการเน็ต คลาดได้ โดยเฉพาะเน็ตมือถือ</p></section>';
+  const sel=(id,label,val,opts)=>'<label class="nxdm-in nxlg-pick" style="position:relative">'+(val==="all"?label:esc(val))+IC.down+'<select id="'+id+'" aria-label="'+label+'" style="position:absolute;inset:-1px;opacity:0;cursor:pointer"><option value="all">'+label+'</option>'+opts.map(o=>'<option'+(o===val?' selected':'')+'>'+esc(o)+'</option>').join("")+'</select></label>';
+  $("page").innerHTML=
+   '<div class="nxrp-title"><div><h1>บันทึกการใช้งาน</h1><p>ใครทำอะไร เมื่อไร · ย้อนหลัง 3 เดือน</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="nxr-btn">'+IC.dl+'ส่งออก CSV</button><a class="nxr-btn" href="#">'+IC.left+'ตั้งค่า</a></div></div>'+
+   '<div class="nxlg-stack" style="display:grid;gap:14px">'+
+   '<div class="nxdm-sum" role="group" aria-label="กรองตามการกระทำ">'+[["2,934","ทั้งหมด"],["302","เพิ่ม"],["2,287","แก้ไข"],["182","ลบ"],["93","เปิดดูความลับ"],["70","เข้าสู่ระบบไม่สำเร็จ"]].map(([n,l],i)=>'<button type="button" class="nxdm-chip" aria-pressed="'+(i===0)+'"><b'+(i===3||i===5?' style="color:var(--nx-crit)"':'')+'>'+n+'</b>'+l+'</button>').join("")+'</div>'+
+   '<div class="nxlg-when"><div class="nx-seg" role="group" aria-label="ช่วงเวลา">'+["วันนี้","7 วัน","30 วัน","3 เดือน","6 เดือน","1 ปี","2 ปี","กำหนดช่วง"].map(l=>'<button type="button" aria-pressed="'+(l==="3 เดือน")+'">'+l+'</button>').join("")+'</div></div>'+
+   '<div class="nxdm-tools"><label class="nxr-search">'+IC.search+'<input type="search" placeholder="ค้นหารายละเอียด เลขอ้างอิง หรือชื่อผู้ใช้" aria-label="ค้นหาบันทึก"></label>'+
+    '<div class="nxlg-picks">'+'<button type="button" class="nxdm-in nxlg-pick" aria-label="กรองตามประเภท">ทุกประเภท'+IC.down+'</button><button type="button" class="nxdm-in nxlg-pick" aria-label="กรองตามผู้ใช้">ทุกคน'+IC.down+'</button>'+
+    sel("f-cat","ทุกประเภทอุปกรณ์",S.cat,CATS)+sel("f-site","ทุกสาขา",S.site,SITES)+'</div></div>'+
+   vis+
+   '<section class="nx-card nx-still nxdm-card">'+(show.length?rows+'<div class="nxdm-pager"><span>'+(S.page*PER+1)+'–'+Math.min(L.length,S.page*PER+PER)+' จาก '+L.length+' แถวในตัวอย่างนี้</span><div><button type="button" class="nxr-btn" id="prev" '+(S.page===0?"disabled":"")+'>'+IC.left+'ก่อนหน้า</button><button type="button" class="nxr-btn" id="next" '+(S.page>=pages-1?"disabled":"")+'>ถัดไป'+IC.right+'</button></div></div>':'<div class="nxdm-empty"><b>ไม่พบบันทึกตามตัวกรอง</b>ลองเลือกประเภทอื่น หรือกด “ทั้งหมด”</div>')+'</section>'+
+   '<p class="nxdm-note">ข้อมูลเครื่องในบรรทัดที่สองเป็นสภาพ<b>ตอนนี้</b>ของเครื่อง (ย้ายแล้วจะขึ้นที่ใหม่) · ตัวกรองประเภทอุปกรณ์และสาขาเลือกเฉพาะแถวที่ผูกกับเครื่อง · ตัวอย่างนี้มีแถวจริง '+ROWS.length+' แถว (อุปกรณ์ 56 · หน้าสาธารณะ/ล็อกอิน 12) ไม่ใช่ทั้งหมด · ตัวเลขบนชิปการกระทำเป็นของจริงจากหน้าเมื่อวาน</p></div>';
+  if(focusSel){const el=document.querySelector(focusSel);if(el)el.focus()}
+}
+$("page").addEventListener("change",e=>{if(e.target.id==="f-cat"){S.cat=e.target.value;S.page=0;render("#f-cat")}if(e.target.id==="f-site"){S.site=e.target.value;S.page=0;render("#f-site")}});
+$("page").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.vis){S.vis=S.vis===b.dataset.vis&&b.dataset.vis!=="all"?"all":b.dataset.vis;S.page=0;render('[data-vis="'+S.vis+'"]')}
+  else if(b.id==="prev"){S.page--;render("#prev")}else if(b.id==="next"){S.page++;render("#next")}});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

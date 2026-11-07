@@ -94,3 +94,21 @@
   .nxlg-row time { grid-area: t; } .nxlg-who { grid-area: w; } .nxlg-row > .nxdm-tag { grid-area: g; justify-self: end; } .nxlg-txt { grid-area: x; }
   .nxlg-list { grid-area: l; } .nxlg-hint { grid-area: h; }
 }
+
+/* ===== /logs: ข้อมูลเครื่องและอุปกรณ์ผู้เข้าชม (2569-11-07, mockup docs/mockups/logs-device-nx-a.src.html) ===== */
+.nxlg-txt p { margin: 0; }
+.nxlg-dev { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+.nxlg-dev > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.nxlg-dev svg { width: 14px; height: 14px; flex: none; }
+.nxlg-dev b { font-weight: 500; color: var(--nx-soft); }
+.nxlg-dev .now { font-size: 13px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--nx-line); }
+.nxlg-dev .gone { color: var(--nx-warn); }
+.nxlg-vis { display: grid; gap: 12px; padding: 16px 20px; }
+.nxlg-vis h3 { margin: 0; font-size: 14.5px; font-weight: 500; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.nxlg-vis h3 small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxlg-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgb(var(--nx-w) / 0.06); }
+.nxlg-bar i { display: block; height: 100%; }
+.nxlg-bar i + i { box-shadow: inset 2px 0 0 var(--nx-bg, #060709); }
+.nxlg-vis .nxdm-sum { gap: 6px; }
+.nxlg-vis .nxdm-chip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.nasx .nxac .nxlg-picks { width: min(100%, 760px); }

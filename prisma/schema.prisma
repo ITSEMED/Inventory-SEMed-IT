@@ -2936,6 +2936,8 @@ model AuditLog {
   action    AuditAction
   summary   String?
   byEmail   String?     @map("by_email") @db.VarChar(120)
+  /// อุปกรณ์ของผู้เข้าชม "ชนิด|ระบบ|เบราว์เซอร์|แอป|เมือง|ภาค|ประเทศ" (lib/client-info.pure.ts) — เฉพาะ track_lookup/login_fail · ล้างทิ้งเมื่อเก่ากว่า 12 เดือน
+  client    String?     @db.VarChar(160)
   createdAt DateTime    @default(now()) @map("created_at")
 
   @@index([entity])

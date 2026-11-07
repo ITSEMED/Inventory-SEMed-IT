@@ -15,7 +15,10 @@ import {
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";
 import "@/components/settings/nx-settings-access.css";
 import { LOGIN_FAIL_ENTITY, LOG_RANGES, LOG_RANGE_DEFAULT, isoDaysBack, logRangeLabel, type LogActionFilter, type LogRange, type LogRangeKey } from "@/lib/logs-filter";
-import { groupLogRows, humanizeLogSummary, logItemDetail, logTag, logVerb, showLogRef, type LogTagKey } from "@/lib/logs-display.pure";
+import { CLIENT_KIND_LABEL, clientInfoLabel, type ClientInfo, type ClientKind, type OfficeIp } from "@/lib/client-info.pure";
+import { OfficeIpsDialog } from "@/components/logs/office-ips-dialog";
+import { Box, Building2 as BuildingIcon, Laptop, MapPinned, Smartphone, Tablet, UserRound, Wifi } from "lucide-react";
+import { groupLogRows, humanizeLogSummary, logItemDetail, logTag, logVerb, showLogRef, type AssetBrief, type LogTagKey } from "@/lib/logs-display.pure";
 
 export type LogRow = {
   id: number;
@@ -26,6 +29,10 @@ export type LogRow = {
   summary: string | null;
   byEmail: string | null;
   createdAt: string;
+  /** แถวของอุปกรณ์: ข้อมูลเครื่องตอนนี้ · null = หาเครื่องไม่เจอแล้ว (ลบถาวร/เปลี่ยนรหัส) · ไม่มี key = ไม่ใช่แถวอุปกรณ์ */
+  dev?: AssetBrief | null;
+  /** แถวหน้าสาธารณะ/ล็อกอินไม่สำเร็จ: อุปกรณ์ผู้เข้าชม (null = บันทึกก่อนเริ่มเก็บ) + เครือข่าย (null = ยังไม่ตั้ง IP ของบริษัท) */
+  visitor?: { client: ClientInfo | null; net: string | null };
 };
 
 const TAG: Record<LogTagKey, { label: string; tone?: "ok" | "info" | "bad" | "warn" }> = {
@@ -105,13 +112,93 @@ const ENTITY_MORE: Record<string, string> = {
 const entityLabel = (e: string) => ENTITY[e]?.label ?? ENTITY_MORE[e] ?? e;
 
 const PER_PAGE = 30;
-const CSV_HEADER = ["วันเวลา", "ผู้ใช้", "การกระทำ", "ประเภท", "รายละเอียด", "อ้างอิง"];
+const CSV_HEADER = ["วันเวลา", "ผู้ใช้", "การกระทำ", "ประเภท", "รายละเอียด", "อ้างอิง", "เครื่อง / อุปกรณ์ผู้เข้าชม"];
+
+/** ข้อความเครื่องสำหรับ CSV */
+function deviceText(r: LogRow): string {
+  if (r.dev) return [r.dev.cat, r.dev.name, r.dev.model, r.dev.site, r.dev.loc, r.dev.dept, r.dev.user && `ผู้ใช้ ${r.dev.user}`].filter(Boolean).join(" · ");
+  if (r.dev === null) return "ไม่อยู่ในทะเบียนแล้ว";
+  if (r.visitor) return [r.visitor.client ? clientInfoLabel(r.visitor.client) : "ไม่ทราบอุปกรณ์", r.visitor.net].filter(Boolean).join(" · ");
+  return "";
+}
+
+const VISITOR_CHIPS: { k: ClientKind; label: string; color: string }[] = [
+  { k: "android", label: "Android", color: "var(--nx-ok)" },
+  { k: "ios", label: "iPhone", color: "var(--nx-info)" },
+  { k: "ipad", label: "iPad", color: "var(--nx-warn)" },
+  { k: "pc", label: "คอมพิวเตอร์", color: "var(--nxr-violet, #a78bfa)" },
+  { k: "other", label: "ไม่ทราบ", color: "var(--nx-muted)" },
+];
+
+/** สัดส่วนอุปกรณ์ที่ใช้เข้าหน้าสาธารณะ (ค้นสถานะคำขอ + ล็อกอินไม่สำเร็จ) ในช่วงเวลาที่เลือก — ชิปกดกรองได้ */
+function VisitorPanel({ visitors, dev, onPick }: { visitors: { counts: Record<ClientKind, number>; unknownOld: number; total: number }; dev: string; onPick: (k: ClientKind) => void }) {
+  const t = visitors.total;
+  const pct = (n: number) => `${Math.round((n / t) * 100)}%`;
+  const shown = VISITOR_CHIPS.filter((c) => visitors.counts[c.k] > 0);
+  return (
+    <section className="nx-card nx-still nxlg-vis" aria-label="อุปกรณ์ของผู้เข้าชมหน้าสาธารณะ">
+      <h3>อุปกรณ์ที่ใช้เข้าหน้าสาธารณะ <small>ค้นสถานะคำขอ + ล็อกอินไม่สำเร็จ · {t.toLocaleString("th-TH")} ครั้งในช่วงนี้</small></h3>
+      <div className="nxlg-bar" role="img" aria-label={shown.map((c) => `${c.label} ${pct(visitors.counts[c.k])}`).join(" · ")}>
+        {shown.map((c) => <i key={c.k} style={{ width: `${(visitors.counts[c.k] / t) * 100}%`, background: c.color }} />)}
+      </div>
+      <div className="nxdm-sum" role="group" aria-label="กรองตามอุปกรณ์ผู้เข้าชม">
+        {shown.map((c) => (
+          <button key={c.k} type="button" className="nxdm-chip" aria-pressed={dev === c.k} onClick={() => onPick(c.k)}>
+            <i style={{ background: c.color }} aria-hidden="true" /><b>{visitors.counts[c.k].toLocaleString("th-TH")}</b>{c.label} · {pct(visitors.counts[c.k])}
+          </button>
+        ))}
+      </div>
+      <p className="nxdm-note">
+        แยกจากข้อมูลที่เบราว์เซอร์ส่งมา บอกได้ระดับชนิดเครื่อง ระบบ เบราว์เซอร์ และแอป LINE/Facebook · บอกรุ่นเครื่องไม่ได้ · iPad รุ่นใหม่แสดงตัวเป็นคอมพิวเตอร์ · เมืองมาจาก IP คลาดได้
+        {visitors.unknownOld > 0 && <> · “ไม่ทราบ” รวม {visitors.unknownOld.toLocaleString("th-TH")} ครั้งที่บันทึกก่อนเริ่มเก็บ (7 พ.ย. 2569)</>}
+        {" "}· ข้อมูลอุปกรณ์เก็บ 12 เดือนแล้วล้างทิ้งอัตโนมัติ
+      </p>
+    </section>
+  );
+}
 
 const dayKey = (iso: string) => todayISOInThailand(new Date(iso));
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 
 /** ผู้ทำ — แถวที่ไม่มีอีเมล บอกให้ชัดว่ามาจากไหน แทนคำว่า "ระบบ" ทุกแถว */
+const SYSTEM_ACTOR: Record<string, string> = { "system:trash-auto-purge": "ระบบ (ล้างถังขยะอัตโนมัติ)" };
+
+/** บรรทัดที่สองของแถว — ข้อมูลเครื่อง (แถวอุปกรณ์) หรืออุปกรณ์ผู้เข้าชม (แถวหน้าสาธารณะ/ล็อกอินไม่สำเร็จ) */
+function DeviceLine({ r }: { r: LogRow }) {
+  if (r.dev !== undefined) {
+    if ((r.summary ?? "").startsWith("ลบถาวร")) return null; // แถวบอกเองแล้วว่าลบ
+    if (r.dev === null) return <div className="nxlg-dev"><span className="gone">เครื่องนี้ไม่อยู่ในทะเบียนแล้ว (ลบถาวรหรือเปลี่ยนรหัส)</span></div>;
+    const d = r.dev;
+    const nm = [d.name, d.model && d.model !== d.name ? d.model : null].filter(Boolean).join(" · ");
+    const where = [d.site, d.loc, d.room].filter(Boolean).join(" · ");
+    return (
+      <div className="nxlg-dev">
+        <span className="now" title="ข้อมูลของเครื่องตอนนี้ ไม่ใช่ตอนเกิดเหตุการณ์">ตอนนี้</span>
+        <span><Box aria-hidden="true" /><b>{d.cat}</b>{nm && <> {nm}</>}</span>
+        {where && <span><BuildingIcon aria-hidden="true" />{where}</span>}
+        {d.dept && <span>{d.dept}</span>}
+        {d.user && <span><UserRound aria-hidden="true" />ผู้ใช้ {d.user}</span>}
+      </div>
+    );
+  }
+  if (r.visitor) {
+    const c = r.visitor.client;
+    const Icon = !c ? Smartphone : c.kind === "pc" ? Laptop : c.kind === "ipad" ? Tablet : Smartphone;
+    return (
+      <div className="nxlg-dev">
+        {c ? <span><Icon aria-hidden="true" /><b>{c.kind === "pc" && c.os ? `คอมพิวเตอร์ ${c.os}` : CLIENT_KIND_LABEL[c.kind]}</b>{(c.inApp || c.browser) && <> · {c.inApp ? `ในแอป ${c.inApp}` : c.browser}</>}</span>
+          : <span>ไม่ทราบอุปกรณ์ (บันทึกก่อนเริ่มเก็บ 7 พ.ย. 2569)</span>}
+        {c?.city && <span><MapPinned aria-hidden="true" />{c.city}{c.country && c.country !== "TH" ? `, ${c.country}` : ""} (โดยประมาณ)</span>}
+        {r.visitor.net && <span><Wifi aria-hidden="true" />{r.visitor.net}</span>}
+      </div>
+    );
+  }
+  return null;
+}
+
 function whoOf(r: LogRow, nameOf: (e: string) => string): { text: string; sys: boolean } {
+  // ตัวทำงานของระบบเขียน byEmail เป็น "system:<งาน>" — ไม่ใช่อีเมลคน
+  if (r.byEmail?.startsWith("system:")) return { text: SYSTEM_ACTOR[r.byEmail] ?? "ระบบ", sys: true };
   if (r.byEmail) return { text: nameOf(r.byEmail), sys: false };
   if (r.entity === LOGIN_FAIL_ENTITY) return { text: "ไม่ทราบผู้ใช้", sys: true };
   if (r.entity === "track_lookup") return { text: "ผู้ใช้หน้าสาธารณะ", sys: true };
@@ -138,9 +225,14 @@ function RefCode({ r }: { r: LogRow }) {
  * บันทึกการใช้งาน (แบบ A "สมุดเหตุการณ์", mockup docs/mockups/logs-nx-a.src.html): แถวเรียงเป็นวัน อ่านเป็นประโยค เวลา → ใคร → ทำอะไร → กับอะไร
  * แถวที่คนเดียวทำเรื่องเดียวซ้ำติดกันรวมเป็นแถวเดียวกางดูได้ (groupLogRows) · ช่วงเวลาชุดเดียว · ทุกตัวกรองรวมคำค้นอยู่ใน URL (server กรองให้)
  */
-export function LogsView({ logs, todayIso, range, action, entity, by, q, entityOptions, byOptions, counts, truncatedAt }: {
+export function LogsView({ logs, todayIso, range, action, entity, by, q, cat, site, dev, devOpts, visitors, office, myIp, entityOptions, byOptions, counts, truncatedAt }: {
   logs: LogRow[]; todayIso: string; range: LogRange;
   action: LogActionFilter; entity: string; by: string; q: string;
+  /** ตัวกรองแถวอุปกรณ์ (รหัสหมวด / รหัสสาขา) และอุปกรณ์ผู้เข้าชม (ClientKind) — "all" = ไม่กรอง */
+  cat: string; site: string; dev: string;
+  devOpts: { cats: { value: string; label: string }[]; sites: { value: string; label: string }[] };
+  visitors: { counts: Record<ClientKind, number>; unknownOld: number; total: number };
+  office: OfficeIp[]; myIp: string;
   entityOptions: string[]; byOptions: { email: string; name: string }[];
   counts: Record<LogActionFilter, number>;
   /** ไม่ใช่ 0 = แถวถูกตัดที่จำนวนนี้ (ยังมีแถวเก่ากว่านี้ที่ไม่ได้โหลด) */
@@ -153,8 +245,9 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
   // "กำหนดช่วง" ยังไม่ส่งคำขอจนกว่าจะเลือกวันที่ — แค่เปิดช่องวันที่ให้กรอก
   const [customOpen, setCustomOpen] = useState(range.key === "custom");
 
-  const go = (next: { range?: LogRange; action?: LogActionFilter; entity?: string; by?: string; q?: string }, replace = false) => {
+  const go = (next: { range?: LogRange; action?: LogActionFilter; entity?: string; by?: string; q?: string; cat?: string; site?: string; dev?: string }, replace = false) => {
     const r = next.range ?? range, a = next.action ?? action, en = next.entity ?? entity, b = next.by ?? by, qq = (next.q ?? q).trim();
+    const c = next.cat ?? cat, s = next.site ?? site, dv = next.dev ?? dev;
     const p = new URLSearchParams();
     if (r.key !== LOG_RANGE_DEFAULT) p.set("range", r.key);
     if (r.key === "custom") { if (r.from) p.set("from", r.from); if (r.to) p.set("to", r.to); }
@@ -162,6 +255,9 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
     if (en !== "all") p.set("entity", en);
     if (b !== "all") p.set("by", b);
     if (qq) p.set("q", qq);
+    if (c !== "all") p.set("cat", c);
+    if (s !== "all") p.set("site", s);
+    if (dv !== "all") p.set("dev", dv);
     setPage(1);
     setOpen(new Set());
     const url = p.size ? `/logs?${p.toString()}` : "/logs";
@@ -195,7 +291,7 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
 
   const exportCsv = () => downloadCsv(
     `audit-log-${range.key}-${todayIso}`, CSV_HEADER,
-    logs.map((r) => [formatDateTime(r.createdAt), whoOf(r, nameOf).text, tagOf(r).label, entityLabel(r.entity), humanizeLogSummary(r), r.entityRef ?? ""]),
+    logs.map((r) => [formatDateTime(r.createdAt), whoOf(r, nameOf).text, tagOf(r).label, entityLabel(r.entity), humanizeLogSummary(r), r.entityRef ?? "", deviceText(r)]),
   );
 
   // ค่าที่มากับลิงก์แต่ไม่อยู่ในตัวเลือก (เช่น "budget_project*" หรือผู้ใช้ที่ไม่มีบันทึกในช่วงนี้) ต้องโชว์ ไม่งั้นช่องเลือกว่าง
@@ -214,7 +310,7 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
   let lastDay = "";
   return (
     <DataPage className="nxac" title="บันทึกการใช้งาน" sub={`ใครทำอะไร เมื่อไร · ${logRangeLabel(range)}`}
-      actions={<button type="button" className="nxr-btn" disabled={logs.length === 0} onClick={exportCsv}><Download aria-hidden="true" />ส่งออก CSV</button>}>
+      actions={<><OfficeIpsDialog office={office} myIp={myIp} /><button type="button" className="nxr-btn" disabled={logs.length === 0} onClick={exportCsv}><Download aria-hidden="true" />ส่งออก CSV</button></>}>
       <div className="nxdm-sum" role="group" aria-label="กรองตามการกระทำ">
         {chips.map(([k, label]) => (
           <button key={k} type="button" className="nxdm-chip" aria-pressed={action === k} onClick={() => go({ action: action === k ? "all" : k })}>
@@ -255,8 +351,18 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
             <option value="all">ทุกคน</option>
             {byList.map((o) => <option key={o.email} value={o.email}>{o.name}</option>)}
           </Select>
+          <Select className="nxdm-in" style={{ flex: "1 1 180px", minWidth: 0 }} value={cat} onChange={(e) => go({ cat: e.target.value })} aria-label="กรองตามประเภทอุปกรณ์">
+            <option value="all">ทุกประเภทอุปกรณ์</option>
+            {devOpts.cats.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+          <Select className="nxdm-in" style={{ flex: "1 1 180px", minWidth: 0 }} value={site} onChange={(e) => go({ site: e.target.value })} aria-label="กรองตามสาขาของอุปกรณ์">
+            <option value="all">ทุกสาขา</option>
+            {devOpts.sites.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
         </div>
       </div>
+
+      {visitors.total > 0 && <VisitorPanel visitors={visitors} dev={dev} onPick={(k) => go({ dev: dev === k ? "all" : k })} />}
 
       <section className="nx-card nx-still nxdm-card">
         {show.length === 0 ? (
@@ -280,8 +386,8 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
                 <time dateTime={l.createdAt} title={formatDateTime(l.createdAt)}>{t1}</time>
                 <span className={`nxlg-who${who.sys ? " sys" : ""}`} title={l.byEmail ?? who.text}>{who.text}</span>
                 <Tag tone={tag.tone}>{tag.label}</Tag>
-                <p className="nxlg-txt">
-                  {n === 1 ? <LogText r={l} /> : (
+                <div className="nxlg-txt">
+                  {n === 1 ? <><p><LogText r={l} /></p><DeviceLine r={l} /></> : (
                     <>
                       <span className="ent">{entityLabel(l.entity)} · </span>
                       {humanizeLogSummary({ entity: l.entity, summary: logVerb(l.summary) })} <span className="n">{th(n)} รายการ</span>
@@ -293,7 +399,7 @@ export function LogsView({ logs, todayIso, range, action, entity, by, q, entityO
                       </button>
                     </>
                   )}
-                </p>
+                </div>
                 {n > 1 && isOpen && (
                   <>
                     <ul className="nxlg-list">

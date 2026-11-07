@@ -23,6 +23,9 @@ export function isoDateLabelTh(iso: string): string {
   return `${d} ${TH_MONTH_SHORT[m - 1]} ${y + 543}`;
 }
 
+/** ข้อมูลเครื่องของแถว log อุปกรณ์ — สภาพตอนนี้ ไม่ใช่ตอนเกิดเหตุการณ์ (โหลดที่ logs-devices.server.ts) */
+export type AssetBrief = { assetId: string; cat: string; name: string | null; model: string | null; site: string | null; loc: string | null; dept: string | null; user: string | null; room: string | null };
+
 export type LogLike = {
   id: number;
   entity: string;

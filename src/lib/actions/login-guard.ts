@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
+import { clientInfoFromHeaders, encodeClientInfo } from "@/lib/client-info.pure";
 import { prisma } from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
 import { REMEMBER_COOKIE, REMEMBER_COOKIE_OPTIONS, makeRememberCookie, sessionIdFromClaims } from "@/lib/idle-cookie";
@@ -81,7 +82,8 @@ async function recordLoginFailure(email: string): Promise<void> {
     const ip = await clientIp();
     const em = email.trim().toLowerCase().slice(0, 120) || null;
     await prisma.auditLog.create({
-      data: { entity: "login_fail", entityRef: ip, action: "view", byEmail: em, summary: "เข้าสู่ระบบไม่สำเร็จ" },
+      // อุปกรณ์ที่ใช้ล็อกอิน (หน้า /logs) — ล้างทิ้งเมื่อเก่ากว่า 12 เดือน (storage-gc)
+      data: { entity: "login_fail", entityRef: ip, action: "view", byEmail: em, summary: "เข้าสู่ระบบไม่สำเร็จ", client: encodeClientInfo(clientInfoFromHeaders(await headers())) },
     });
   } catch {
     /* ignore */

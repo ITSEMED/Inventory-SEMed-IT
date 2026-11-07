@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { getClientIp } from "@/lib/client-ip";
+import { clientInfoFromHeaders, encodeClientInfo } from "@/lib/client-info.pure";
 
 export type TrackKind = "repair" | "procurement" | "loan" | "access" | "design" | "idea";
 
@@ -24,14 +25,15 @@ export async function resolveTrackToken(raw: string): Promise<{ kind: TrackKind 
   const token = normalizeTrackToken(raw);
   if (token.length !== TRACK_TOKEN_LENGTH) return { kind: null };
 
-  const ip = getClientIp(await headers());
+  const h = await headers();
+  const ip = getClientIp(h);
   const recent = await prisma.auditLog.count({
     where: { entity: "track_lookup", entityRef: ip, createdAt: { gte: new Date(Date.now() - WINDOW_MS) } },
   });
   if (recent >= MAX_PER_WINDOW) return { kind: null };
   // ตัวนับ rate-limit เอง — เขียนไม่สำเร็จก็ไม่บล็อกการค้นหา แค่ลด effectiveness ของเพดานลง
   await prisma.auditLog
-    .create({ data: { entity: "track_lookup", entityRef: ip.slice(0, 60), action: "view" } })
+    .create({ data: { entity: "track_lookup", entityRef: ip.slice(0, 60), action: "view", client: encodeClientInfo(clientInfoFromHeaders(h)) } })
     .catch((e) => console.error("track_lookup audit log failed (rate-limit counter degraded):", (e as Error).message));
 
   const [repair, procurement, loan, access, design, idea] = await Promise.all([

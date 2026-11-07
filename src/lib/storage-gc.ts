@@ -5,12 +5,15 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
 /** เก็บ audit log ย้อนหลังกี่เดือนก่อนลบอัตโนมัติ (คุมขนาด DB) */
 const AUDIT_RETENTION_MONTHS = 24;
+const AUDIT_CLIENT_RETENTION_MONTHS = 12; // audit_logs.client (อุปกรณ์ผู้เข้าชม) — ข้อมูลส่วนบุคคล เก็บสั้นกว่าตัวแถว
 /** ลบรูปแจ้งปัญหาที่ค้าง (อัปแล้วไม่กดส่ง) ที่เก่ากว่ากี่วัน */
 const ORPHAN_TICKET_UPLOAD_DAYS = 7;
 
 type GcResult = {
   orphanTicketFilesRemoved: number;
   auditLogsPruned: number;
+  /** แถวที่ล้างข้อมูลอุปกรณ์ผู้เข้าชม (audit_logs.client) เพราะเก่ากว่า 12 เดือน — PDPA */
+  auditClientCleared: number;
   externalApiCallsPruned: number;
   ranAt: string;
 };
@@ -76,9 +79,14 @@ export async function runStorageGc(nowMs: number): Promise<GcResult> {
   auditCutoff.setMonth(auditCutoff.getMonth() - AUDIT_RETENTION_MONTHS);
   const { count: auditLogsPruned } = await prisma.auditLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } });
 
+  // ── 2b) ข้อมูลอุปกรณ์ของผู้เข้าชม (User-Agent + เมืองโดยประมาณ) เก็บแค่ 12 เดือน แถวยังอยู่จนครบ 24 เดือนตามข้อ 2 ──
+  const clientCutoff = new Date(nowMs);
+  clientCutoff.setMonth(clientCutoff.getMonth() - AUDIT_CLIENT_RETENTION_MONTHS);
+  const { count: auditClientCleared } = await prisma.auditLog.updateMany({ where: { createdAt: { lt: clientCutoff }, client: { not: null } }, data: { client: null } });
+
   // ── 3) log การเรียก API ภายนอกเก่ากว่า 90 วัน (AK3) — งานนี้ piggyback บน GC รายสัปดาห์เดิม ห้ามเพิ่ม cron ตัวที่ 3 ──
   const apiCallCutoff = new Date(nowMs - EXTERNAL_API_CALL_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const { count: externalApiCallsPruned } = await prisma.externalApiCall.deleteMany({ where: { createdAt: { lt: apiCallCutoff } } });
 
-  return { orphanTicketFilesRemoved, auditLogsPruned, externalApiCallsPruned, ranAt: new Date(nowMs).toISOString() };
+  return { orphanTicketFilesRemoved, auditLogsPruned, auditClientCleared, externalApiCallsPruned, ranAt: new Date(nowMs).toISOString() };
 }
