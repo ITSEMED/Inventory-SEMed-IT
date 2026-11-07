@@ -1,0 +1,301 @@
+<title>ค้นหารวม + Ctrl+K — แบบ A "ค้นแล้วได้คำตอบเลย"</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* UX กลุ่ม ก. ข้อ 1 — ค้นหารวม + Ctrl+K (nxk-) · ข้อมูลจริงอ่านจากฐานข้อมูล 2569-11-07:
+   IP ของเครื่องสแกนนิ้ว ZKTeco (AssetNetworkDetail 41 แถว), ของในคลัง (เมาส์ 3 รายการ + จำนวนคงเหลือจริง),
+   เบอร์ตั้งโต๊ะ 28 เครื่อง (6001 = 02-199-2111 ต่อ 110), SIM 66 เบอร์, WiFi 3 วง (SEMed_Guest), ร้าน 17 ร้าน (Powermatic 02-952-4400),
+   ซอฟต์แวร์ 4 รายการ (Microsoft 365 123 ที่นั่ง หมด 2 เม.ย. 2570) · ส่วน "ค้นล่าสุด/เปิดล่าสุด" = สมมติ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto 18px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxr-btn { min-height: 44px; padding-inline: 16px; font-size: 13.5px; text-decoration: none; background: none; color: var(--nx-text); cursor: pointer; }
+.mk-part { max-width: 1200px; margin: 0 auto 40px; display: grid; gap: 12px; }
+.mk-part > header { display: grid; gap: 4px; padding: 0 4px; }
+.mk-part > header h2 { margin: 0; font-size: 19px; font-weight: 400; }
+.mk-part > header p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 84ch; }
+.mk-fake { color: var(--nx-warn); }
+.mk-stage { border-radius: 22px; padding: clamp(10px, 4vw, 48px) clamp(0px, 3vw, 40px); background: rgb(var(--nx-w) / 0.035); border: 1px dashed var(--nx-line-hi); }
+
+/* ── แถบบนของแอป (เดิม .nxs-field) + ป้ายปุ่มลัด ── */
+.nxk-top { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: var(--nx-surface); }
+.nxk-top .crumb { font-size: 14px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.nxk-field { position: relative; display: flex; align-items: center; gap: 10px; width: clamp(220px, 30vw, 380px); min-height: 44px; padding: 0 8px 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-muted); font-size: 14px; cursor: text; }
+.nxk-field svg { width: 16px; height: 16px; flex: none; }
+.nxk-field span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxk-kbd { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.nxk-kbd kbd { font: 500 12.5px/1 var(--font-geist-mono), monospace; padding: 5px 7px; border-radius: 7px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); }
+.nxk-ico { display: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--nx-line-hi); align-items: center; justify-content: center; color: var(--nx-text); background: none; }
+.nxk-ico svg { width: 18px; height: 18px; }
+@media (max-width: 640px) { .nxk-field { display: none; } .nxk-ico { display: inline-flex; } }
+
+/* ── หน้าต่างค้นหา (Ctrl+K) ── */
+.nxk { container-type: inline-size; max-width: 980px; margin: 0 auto; border-radius: 24px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); overflow: hidden; }
+.nxk-in { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--nx-line); }
+.nxk-in svg { width: 19px; height: 19px; color: var(--nx-muted); flex: none; }
+.nxk-in input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: 17px; color: var(--nx-text); outline: none; }
+.nxk-in input::placeholder { color: var(--nx-muted); }
+.nxk-in .nxk-esc { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font-size: 13px; }
+.nxk-chips { display: flex; gap: 6px; padding: 10px 14px; overflow-x: auto; border-bottom: 1px solid var(--nx-line); scrollbar-width: none; }
+.nxk-chips button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font-size: 13.5px; white-space: nowrap; }
+.nxk-chips button b { font: 500 13px var(--font-geist-mono), monospace; color: var(--nx-muted); }
+.nxk-chips button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxk-chips button[aria-pressed="true"] b { color: inherit; opacity: .7; }
+.nxk-body { display: grid; grid-template-columns: 1fr; min-height: 300px; }
+@container (min-width: 760px) { .nxk-body { grid-template-columns: minmax(0, 1fr) 340px; } }
+.nxk-list { padding: 6px; max-height: 470px; overflow-y: auto; }
+.nxk-grp { padding: 12px 12px 4px; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--nx-muted); display: flex; justify-content: space-between; gap: 8px; }
+.nxk-grp { align-items: center; }
+.nxk-grp a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px -10px; padding-inline: 6px; color: var(--nx-info); text-transform: none; letter-spacing: 0; font-size: 13px; text-decoration: none; }
+.nxk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 10px; border-radius: 14px; border: 0; background: none; color: var(--nx-text); text-align: left; cursor: pointer; }
+.nxk-row[aria-selected="true"] { background: rgb(var(--nx-w) / 0.075); box-shadow: inset 3px 0 0 var(--nx-info); }
+.nxk-row .ic { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; background: rgb(var(--nx-w) / 0.06); color: var(--nx-soft); }
+.nxk-row .ic svg { width: 16px; height: 16px; }
+.nxk-row .tx { flex: 1; min-width: 0; display: grid; }
+.nxk-row .tx b { font-weight: 500; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxk-row .tx b mark { background: color-mix(in srgb, var(--nx-info) 26%, transparent); color: inherit; border-radius: 4px; padding: 0 1px; }
+.nxk-row .tx span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxk-row .val { flex: none; font: 500 14px var(--font-geist-mono), monospace; color: var(--nx-soft); }
+.nxk-row .val.crit { color: var(--nx-crit); }
+.nxk-row .val.ok { color: var(--nx-ok); }
+/* จอแคบ: ไม่มีแผงคำตอบ → ปุ่มคัดลอกอยู่ในแถว */
+.nxk-row .cp { display: inline-flex; flex: none; width: 44px; height: 44px; border-radius: 12px; align-items: center; justify-content: center; border: 1px solid var(--nx-line); color: var(--nx-soft); }
+.nxk-row .cp svg { width: 16px; height: 16px; }
+@container (min-width: 760px) { .nxk-row .cp { display: none; } }
+.nxk-pane { display: none; border-left: 1px solid var(--nx-line); padding: 20px; gap: 14px; align-content: start; background: rgb(var(--nx-w) / 0.02); }
+@container (min-width: 760px) { .nxk-pane { display: grid; } }
+.nxk-pane .k { font-size: 13px; color: var(--nx-muted); }
+.nxk-pane h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4; }
+.nxk-big { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); }
+.nxk-big span { font: 500 22px var(--font-geist-mono), monospace; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.nxk-big span.th { font-family: inherit; font-size: 19px; }
+.nxk-big button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
+.nxk-big button svg { width: 15px; height: 15px; }
+.nxk-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; font-size: 14px; }
+.nxk-dl dt { color: var(--nx-muted); }
+.nxk-dl dd { margin: 0; color: var(--nx-text); min-width: 0; overflow-wrap: anywhere; }
+.nxk-dl dd .mono { font-family: var(--font-geist-mono), monospace; }
+.nxk-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxk-acts .pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxk-note { font-size: 13px; color: var(--nx-muted); line-height: 1.55; margin: 0; }
+.nxk-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 18px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxk-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.nxk-foot kbd { font: 500 12.5px/1 var(--font-geist-mono), monospace; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--nx-line); color: var(--nx-soft); }
+@container (max-width: 520px) { .nxk-foot { display: none; } }
+/* สถานะว่าง */
+.nxk-empty { display: grid; gap: 4px; padding: 6px; }
+.nxk-recent { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 10px 8px; }
+.nxk-recent button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; }
+.nxk-recent button svg { width: 14px; height: 14px; color: var(--nx-muted); }
+.nxk-tag { font-size: 12.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--nx-line); color: var(--nx-muted); white-space: nowrap; flex: none; }
+.nxk-lock { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); }
+.nxk-lock svg { width: 16px; height: 16px; flex: none; color: var(--nx-warn); }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-radar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 19 5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-lap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+  <symbol id="i-sim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><rect x="9" y="11" width="6" height="6" rx="1"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+
+<div class="nasx">
+<div class="mk-bar">
+  <p><b>แบบ A · ค้นแล้วได้คำตอบเลย</b> — เปิดได้ทุกหน้าด้วย <b>Ctrl+K</b> หรือ <b>/</b> · ค้นได้เพิ่มอีก 6 หมวด (IP · ของในคลัง · เบอร์โทร/SIM · WiFi · ร้าน · ลิขสิทธิ์ซอฟต์แวร์) และชื่อหน้าในเมนู · แผงขวาโชว์ค่าที่ต้องการพร้อมปุ่มคัดลอก ไม่ต้องเปิดเข้าหน้า · ทุกหมวดกรองตามสิทธิ์ดูของโมดูลนั้น (ตอนนี้ยังไม่กรอง)</p>
+  <button class="nxr-btn" id="theme" type="button">สลับโหมดสี</button>
+</div>
+
+<section class="mk-part">
+  <header><h2>1 · แถบบน — บอกปุ่มลัดในช่องค้นหา</h2><p>จอกว้างเห็นป้าย Ctrl K ในช่อง · จอมือถือเป็นปุ่มแว่นขยายเหมือนเดิม เปิดหน้าต่างเดียวกันแบบเต็มจอ</p></header>
+  <div class="nxk-top">
+    <div class="crumb">ทะเบียนอุปกรณ์ › คอมพิวเตอร์</div>
+    <div class="nxk-field" role="button" tabindex="0" aria-label="ค้นหาทั้งระบบ (Ctrl+K)"><svg><use href="#i-search"/></svg><span>ค้นหาทุกอย่าง…</span><span class="nxk-kbd" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
+    <button class="nxk-ico" type="button" aria-label="ค้นหาทั้งระบบ"><svg><use href="#i-search"/></svg></button>
+  </div>
+</section>
+
+<section class="mk-part">
+  <header><h2>2 · กด Ctrl+K ยังไม่พิมพ์ — ค้นล่าสุด · เปิดล่าสุด · ทางลัด</h2><p>จำไว้ในเบราว์เซอร์ของแต่ละคน (ไม่เก็บลงฐานข้อมูล) · ปุ่มทางลัดขึ้นเฉพาะที่บัญชีนั้นมีสิทธิ์ <span class="mk-fake">· รายการในตัวอย่างนี้สมมติ</span></p></header>
+  <div class="mk-stage">
+    <div class="nxk">
+      <div class="nxk-in"><svg><use href="#i-search"/></svg><input aria-label="ค้นหาทั้งระบบ" placeholder="รหัสเครื่อง, IP, เบอร์, ชื่อคน, เลขใบ, ชื่อหน้า…"><button class="nxk-esc" type="button">Esc</button></div>
+      <div class="nxk-empty">
+        <div class="nxk-grp">ค้นล่าสุด</div>
+        <div class="nxk-recent">
+          <button type="button"><svg><use href="#i-clock"/></svg>192.168.1.8</button>
+          <button type="button"><svg><use href="#i-clock"/></svg>เมาส์</button>
+          <button type="button"><svg><use href="#i-clock"/></svg>Powermatic</button>
+          <button type="button"><svg><use href="#i-clock"/></svg>11001005</button>
+        </div>
+        <div class="nxk-grp">เปิดล่าสุด</div>
+        <button class="nxk-row" type="button" aria-selected="true"><span class="ic"><svg><use href="#i-lap"/></svg></span><span class="tx"><b>1002 · ZKTeco A303</b><span>ระบบควบคุมการเข้าออก · 192.168.1.84</span></span><span class="nxk-tag">อุปกรณ์</span></button>
+        <button class="nxk-row" type="button"><span class="ic"><svg><use href="#i-box"/></svg></span><span class="tx"><b>SET Mouse + Keyboard AOC KM230</b><span>คลังสิ้นเปลือง · ห้องเซิฟเวอร์ IT</span></span><span class="nxk-tag">คลัง</span></button>
+        <div class="nxk-grp">ทางลัด</div>
+        <button class="nxk-row" type="button"><span class="ic"><svg><use href="#i-plus"/></svg></span><span class="tx"><b>เพิ่มอุปกรณ์</b><span>ทะเบียนอุปกรณ์</span></span></button>
+        <button class="nxk-row" type="button"><span class="ic"><svg><use href="#i-plus"/></svg></span><span class="tx"><b>เปิดใบซ่อม</b><span>งานซ่อม / เคลม</span></span></button>
+        <button class="nxk-row" type="button"><span class="ic"><svg><use href="#i-plus"/></svg></span><span class="tx"><b>สร้างใบยืม</b><span>ยืม-คืนอุปกรณ์</span></span></button>
+      </div>
+      <div class="nxk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> เลือก</span><span><kbd>Enter</kbd> เปิด</span><span><kbd>Tab</kbd> เปลี่ยนหมวด</span><span><kbd>Esc</kbd> ปิด</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="mk-part">
+  <header><h2>3 · พิมพ์ IP — "192.168.1.8"</h2><p>รวม IP จากทะเบียนอุปกรณ์ (IPAM) กับเครื่องที่สแกนเจอแต่ยังไม่รู้จัก · ข้อมูลจริง: เครื่องสแกนนิ้ว ZKTeco 6 ตัวในช่วงนี้ + ที่สแกนเจออีก 2 IP · <b>กด Ctrl+C = คัดลอก IP ของแถวที่เลือก</b></p></header>
+  <div class="mk-stage">
+    <div class="nxk">
+      <div class="nxk-in"><svg><use href="#i-search"/></svg><input aria-label="ค้นหาทั้งระบบ" value="192.168.1.8"><button class="nxk-esc" type="button">Esc</button></div>
+      <div class="nxk-chips" role="toolbar" aria-label="กรองหมวด">
+        <button type="button" aria-pressed="true">ทั้งหมด <b>8</b></button>
+        <button type="button" aria-pressed="false">IP / เครือข่าย <b>8</b></button>
+        <button type="button" aria-pressed="false">อุปกรณ์ <b>6</b></button>
+      </div>
+      <div class="nxk-body">
+        <div class="nxk-list" role="listbox" aria-label="ผลการค้นหา">
+          <div class="nxk-grp">IP / เครือข่าย <a href="#">เปิด IPAM ›</a></div>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-globe"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>0</b><span>A101 · ZKTeco · 1007</span></span><span class="cp" aria-label="คัดลอก"><svg><use href="#i-copy"/></svg></span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-globe"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>1</b><span>A102 · ZKTeco · 1008</span></span><span class="cp" aria-label="คัดลอก"><svg><use href="#i-copy"/></svg></span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-globe"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>2</b><span>A305 · ZKTeco · 1003</span></span><span class="cp" aria-label="คัดลอก"><svg><use href="#i-copy"/></svg></span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-globe"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>3</b><span>A306 · ZKTeco · 1006</span></span><span class="cp" aria-label="คัดลอก"><svg><use href="#i-copy"/></svg></span></button>
+          <button class="nxk-row" role="option" aria-selected="true" type="button"><span class="ic"><svg><use href="#i-globe"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>4</b><span>A303 · ZKTeco · 1002</span></span><span class="cp" aria-label="คัดลอก"><svg><use href="#i-copy"/></svg></span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-globe"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>5</b><span>A304 · ZKTeco · 1004</span></span><span class="cp" aria-label="คัดลอก"><svg><use href="#i-copy"/></svg></span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-radar"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>8</b><span>สแกนเจอ · VLAN 1 · ยังไม่ผูกทะเบียน</span></span><span class="nxk-tag">ไม่รู้จัก</span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-radar"/></svg></span><span class="tx"><b><mark>192.168.1.8</mark>9</b><span>สแกนเจอ · VLAN 1 · ยังไม่ผูกทะเบียน</span></span><span class="nxk-tag">ไม่รู้จัก</span></button>
+        </div>
+        <aside class="nxk-pane" aria-label="รายละเอียด">
+          <span class="k">IP / เครือข่าย</span>
+          <div class="nxk-big"><span>192.168.1.84</span><button type="button"><svg><use href="#i-copy"/></svg>คัดลอก</button></div>
+          <dl class="nxk-dl"><dt>ป้าย</dt><dd>A303</dd><dt>อุปกรณ์</dt><dd><span class="mono">1002</span> · ZKTeco</dd><dt>ประเภท</dt><dd>ระบบควบคุมการเข้าออก</dd><dt>สแกนล่าสุด</dt><dd>ออนไลน์ · VLAN 1</dd></dl>
+          <div class="nxk-acts"><button class="nxr-btn pri" type="button">เปิดหน้าเครื่อง</button><button class="nxr-btn" type="button">ดูใน IPAM</button></div>
+        </aside>
+      </div>
+      <div class="nxk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> เลือก</span><span><kbd>Enter</kbd> เปิดหน้าเครื่อง</span><span><kbd>Ctrl</kbd><kbd>C</kbd> คัดลอก IP</span><span><kbd>Tab</kbd> เปลี่ยนหมวด</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="mk-part">
+  <header><h2>4 · พิมพ์ "เมาส์" — ของในคลังโชว์จำนวนคงเหลือ</h2><p>ข้อมูลจริง: เมาส์ในคลังสิ้นเปลือง 3 รายการ (คงเหลือ 15 / 1 / 0) · เลขแดง = หมดหรือต่ำกว่าจุดสั่งซื้อ · ปุ่ม "จ่ายออก" เปิดหน้าต่างจ่ายตัวเดียวกับหน้าคลัง</p></header>
+  <div class="mk-stage">
+    <div class="nxk">
+      <div class="nxk-in"><svg><use href="#i-search"/></svg><input aria-label="ค้นหาทั้งระบบ" value="เมาส์"><button class="nxk-esc" type="button">Esc</button></div>
+      <div class="nxk-chips" role="toolbar" aria-label="กรองหมวด">
+        <button type="button" aria-pressed="false">ทั้งหมด <b>3</b></button>
+        <button type="button" aria-pressed="true">ของในคลัง <b>3</b></button>
+      </div>
+      <div class="nxk-body">
+        <div class="nxk-list" role="listbox" aria-label="ผลการค้นหา">
+          <div class="nxk-grp">ของในคลัง <a href="#">เปิดคลัง ›</a></div>
+          <button class="nxk-row" role="option" aria-selected="true" type="button"><span class="ic"><svg><use href="#i-box"/></svg></span><span class="tx"><b>SET Mouse + Keyboard AOC KM230</b><span>AOC · ห้องเซิฟเวอร์ IT</span></span><span class="val ok">15 ชิ้น</span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-box"/></svg></span><span class="tx"><b><mark>เมาส์</mark> RAPOO X130PRO</b><span>RAPOO · ไม่ระบุที่เก็บ</span></span><span class="val">1 ชิ้น</span></button>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-box"/></svg></span><span class="tx"><b><mark>เมาส์</mark>ไร้สาย Signo WM-121</b><span>Signo · ไม่ระบุที่เก็บ</span></span><span class="val crit">หมด</span></button>
+        </div>
+        <aside class="nxk-pane" aria-label="รายละเอียด">
+          <span class="k">ของในคลังสิ้นเปลือง</span>
+          <h3>SET Mouse + Keyboard AOC KM230</h3>
+          <div class="nxk-big"><span class="th">คงเหลือ 15 ชิ้น</span></div>
+          <dl class="nxk-dl"><dt>จุดสั่งซื้อ</dt><dd>5 ชิ้น</dd><dt>ที่เก็บ</dt><dd>ห้องเซิฟเวอร์ IT</dd><dt>รุ่น</dt><dd>KM230</dd></dl>
+          <div class="nxk-acts"><button class="nxr-btn pri" type="button">จ่ายออก</button><button class="nxr-btn" type="button">เปิดรายการ</button></div>
+        </aside>
+      </div>
+      <div class="nxk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> เลือก</span><span><kbd>Enter</kbd> เปิดรายการ</span><span><kbd>Tab</kbd> เปลี่ยนหมวด</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="mk-part">
+  <header><h2>5 · พิมพ์เบอร์ "110" — เบอร์ตั้งโต๊ะ · SIM · ร้าน รวมที่เดียว</h2><p>ข้อมูลจริง: เครื่องโทรตั้งโต๊ะ 6001 = (02-199-2111) 110 · ค้นเบอร์ได้ทั้งเบอร์ตั้งโต๊ะ 28 เครื่อง SIM 66 เบอร์ เบอร์ในทะเบียนเบอร์โทร เบอร์ของร้าน และเบอร์พนักงาน · ไม่สนขีดกลาง/วงเล็บ</p></header>
+  <div class="mk-stage">
+    <div class="nxk">
+      <div class="nxk-in"><svg><use href="#i-search"/></svg><input aria-label="ค้นหาทั้งระบบ" value="110"><button class="nxk-esc" type="button">Esc</button></div>
+      <div class="nxk-chips" role="toolbar" aria-label="กรองหมวด">
+        <button type="button" aria-pressed="true">ทั้งหมด <b>2</b></button>
+        <button type="button" aria-pressed="false">เบอร์โทร <b>1</b></button>
+        <button type="button" aria-pressed="false">อุปกรณ์ <b>1</b></button>
+      </div>
+      <div class="nxk-body">
+        <div class="nxk-list" role="listbox" aria-label="ผลการค้นหา">
+          <div class="nxk-grp">เบอร์โทร <a href="#">เปิดทะเบียนเบอร์ ›</a></div>
+          <button class="nxk-row" role="option" aria-selected="true" type="button"><span class="ic"><svg><use href="#i-phone"/></svg></span><span class="tx"><b>(02-199-2111) <mark>110</mark></b><span>โทรตั้งโต๊ะ · เครื่อง 6001</span></span><span class="cp" aria-label="คัดลอก"><svg><use href="#i-copy"/></svg></span></button>
+          <div class="nxk-grp">อุปกรณ์</div>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-lap"/></svg></span><span class="tx"><b>6001</b><span>โทรศัพท์ตั้งโต๊ะ · ต่อ 110</span></span><span class="nxk-tag">อุปกรณ์</span></button>
+        </div>
+        <aside class="nxk-pane" aria-label="รายละเอียด">
+          <span class="k">เบอร์โทร · โทรตั้งโต๊ะ</span>
+          <div class="nxk-big"><span>110</span><button type="button"><svg><use href="#i-copy"/></svg>คัดลอก</button></div>
+          <dl class="nxk-dl"><dt>เบอร์ตรง</dt><dd class="mono">02-199-2111</dd><dt>เครื่อง</dt><dd><span class="mono">6001</span></dd><dt>แผนก</dt><dd>ยังไม่ระบุ</dd></dl>
+          <div class="nxk-acts"><button class="nxr-btn pri" type="button">เปิดหน้าเครื่อง</button><button class="nxr-btn" type="button">ทะเบียนเบอร์</button></div>
+        </aside>
+      </div>
+      <div class="nxk-foot"><span><kbd>Enter</kbd> เปิดหน้าเครื่อง</span><span><kbd>Ctrl</kbd><kbd>C</kbd> คัดลอกเบอร์</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="mk-part">
+  <header><h2>6 · พิมพ์ "guest" — WiFi ไม่โชว์รหัสในผลค้นหา · "power" — ร้าน + ซอฟต์แวร์</h2><p>รหัส WiFi เป็นข้อมูลเข้ารหัส — ผลค้นหาบอกแค่ว่ามี ต้องกดเปิดหน้า WiFi (ซึ่งลงบันทึกการดูรหัสอยู่แล้ว) · ข้อมูลจริง: SEMed_Guest WPA2 สาขา HOSPITAL · ร้าน Powermatic 02-952-4400</p></header>
+  <div class="mk-stage">
+    <div class="nxk">
+      <div class="nxk-in"><svg><use href="#i-search"/></svg><input aria-label="ค้นหาทั้งระบบ" value="guest"><button class="nxk-esc" type="button">Esc</button></div>
+      <div class="nxk-body">
+        <div class="nxk-list" role="listbox" aria-label="ผลการค้นหา">
+          <div class="nxk-grp">WiFi</div>
+          <button class="nxk-row" role="option" aria-selected="true" type="button"><span class="ic"><svg><use href="#i-wifi"/></svg></span><span class="tx"><b>SEMed_<mark>Guest</mark></b><span>WPA2 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · วงแขก</span></span><span class="cp" aria-label="คัดลอกชื่อวง"><svg><use href="#i-copy"/></svg></span></button>
+          <div class="nxk-grp">หน้าในระบบ</div>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-page"/></svg></span><span class="tx"><b>WiFi และรหัสอุปกรณ์</b><span>เครือข่าย & ผัง</span></span><span class="nxk-tag">หน้า</span></button>
+        </div>
+        <aside class="nxk-pane" aria-label="รายละเอียด">
+          <span class="k">WiFi</span>
+          <div class="nxk-big"><span>SEMed_Guest</span><button type="button"><svg><use href="#i-copy"/></svg>คัดลอก</button></div>
+          <dl class="nxk-dl"><dt>ความปลอดภัย</dt><dd>WPA2</dd><dt>สาขา</dt><dd>โรงพยาบาลซีเมดลีฟวิ่งแคร์</dd></dl>
+          <div class="nxk-lock"><svg><use href="#i-lock"/></svg>รหัสผ่านไม่แสดงในผลค้นหา — เปิดหน้า WiFi เพื่อดูหรือพิมพ์ QR</div>
+          <div class="nxk-acts"><button class="nxr-btn pri" type="button">เปิดหน้า WiFi</button></div>
+        </aside>
+      </div>
+    </div>
+    <div style="height:28px"></div>
+    <div class="nxk">
+      <div class="nxk-in"><svg><use href="#i-search"/></svg><input aria-label="ค้นหาทั้งระบบ" value="power"><button class="nxk-esc" type="button">Esc</button></div>
+      <div class="nxk-body">
+        <div class="nxk-list" role="listbox" aria-label="ผลการค้นหา">
+          <div class="nxk-grp">ผู้ให้บริการ</div>
+          <button class="nxk-row" role="option" aria-selected="true" type="button"><span class="ic"><svg><use href="#i-store"/></svg></span><span class="tx"><b><mark>Power</mark>matic</b><span>ผลิตและค้าจำหน่ายเครื่องสำรองไฟฟ้า</span></span><span class="cp" aria-label="คัดลอกเบอร์"><svg><use href="#i-copy"/></svg></span></button>
+          <div class="nxk-grp">ลิขสิทธิ์ซอฟต์แวร์ <span class="mk-fake" style="text-transform:none;letter-spacing:0">(ตัวอย่างการแสดงผล — คำว่า power ไม่ตรงซอฟต์แวร์จริง)</span></div>
+          <button class="nxk-row" role="option" aria-selected="false" type="button"><span class="ic"><svg><use href="#i-key"/></svg></span><span class="tx"><b>Microsoft 365</b><span>Microsoft · Subscription · หมด 2 เม.ย. 2570</span></span><span class="val">123 ที่นั่ง</span></button>
+        </div>
+        <aside class="nxk-pane" aria-label="รายละเอียด">
+          <span class="k">ผู้ให้บริการ</span>
+          <h3>Powermatic</h3>
+          <div class="nxk-big"><span>02-952-4400</span><button type="button"><svg><use href="#i-copy"/></svg>คัดลอก</button></div>
+          <dl class="nxk-dl"><dt>ผู้ติดต่อหลัก</dt><dd>Powermatic</dd><dt>บริการ</dt><dd>ผลิตและค้าจำหน่ายเครื่องสำรองไฟฟ้า เครื่องจ่ายไฟฟ้าแนบต่อเนื่อง</dd></dl>
+          <div class="nxk-acts"><button class="nxr-btn pri" type="button">เปิดหน้าร้าน</button></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<script>
+const R = document.documentElement;
+document.getElementById("theme").onclick = () => R.classList.toggle("dark");
+const dt = R.getAttribute("data-theme"); if (dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) R.classList.add("dark");
+document.querySelectorAll(".nxk-chips").forEach((g) => g.querySelectorAll("button").forEach((b) => b.onclick = () => g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)))));
+document.querySelectorAll(".nxk-list").forEach((l) => l.querySelectorAll(".nxk-row").forEach((r) => r.addEventListener("mouseenter", () => l.querySelectorAll(".nxk-row").forEach((x) => x.setAttribute("aria-selected", String(x === r))))));
+</script>
