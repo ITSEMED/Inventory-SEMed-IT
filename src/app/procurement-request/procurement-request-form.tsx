@@ -177,6 +177,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         requestNo={requestNo}
         keepNote={<><b>แคปหน้าจอนี้เก็บไว้</b> ถ้าทำรหัสหาย แจ้งเลขที่คำร้องกับฝ่าย IT ทางไลน์ได้</>}
         trackHref={trackToken ? `/track-request/${trackToken}` : undefined}
+        remember="procurement"
         again={{ label: "ขอเพิ่มอีกรายการ", onClick: resetForm }}
       />
     );

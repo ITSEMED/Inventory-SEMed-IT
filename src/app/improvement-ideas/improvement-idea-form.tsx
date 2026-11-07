@@ -78,6 +78,7 @@ export function ImprovementIdeaForm({
         requestNoLabel="เลขที่ไอเดีย"
         trackHref={result.trackToken ? `/track-idea/${result.trackToken}` : undefined}
         trackCta="ดูสถานะไอเดีย"
+        remember="idea"
         again={{ label: "ส่งไอเดียอื่นอีก", onClick: onReset }}
       />
     );

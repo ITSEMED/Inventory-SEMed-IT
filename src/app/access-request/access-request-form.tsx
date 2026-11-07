@@ -175,6 +175,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         keepNote={<><b>แคปหน้าจอนี้เก็บไว้</b> ถ้าทำรหัสหาย แจ้งเลขที่คำขอกับฝ่าย IT ทางไลน์ได้</>}
         trackHref={trackToken ? `/track-access/${trackToken}` : undefined}
         trackCta="ดูสถานะคำขอ"
+        remember="access"
         again={{ label: "ยื่นคำขออีกใบ", onClick: resetForm }}
       />
     );

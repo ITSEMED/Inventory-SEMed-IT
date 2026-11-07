@@ -263,6 +263,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
         requestNo={requestNo}
         keepNote={<><b>แคปหน้าจอนี้เก็บไว้</b> ถ้าทำรหัสหาย แจ้งเลขที่คำร้องกับ{responderLabel}ทางไลน์ได้</>}
         trackHref={trackToken ? `/track/${trackToken}` : undefined}
+        remember="repair"
         // เดินสำรวจตึกรอบเดียวแล้วเจอของเสียหลายจุด ต้องแจ้งซ้ำได้โดยไม่ต้องกลับไปหน้า /service เอง
         again={{ label: "แจ้งปัญหาอื่นเพิ่ม", onClick: resetForm }}
       />

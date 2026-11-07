@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Copy } from "lucide-react";
 import { formatTrackToken } from "@/lib/track-token";
+import { addMySent, parseMySent, MY_SENT_KEY, type MySentKind } from "@/lib/my-sent.pure";
 
 /**
  * หน้าจอ "ส่งสำเร็จ" ของฟอร์มสาธารณะ (ธีม nx · nxsf-done) — แบบ docs/mockups/service-form-nx-minimal.html
@@ -22,6 +23,7 @@ export function ServiceDone({
   trackHref,
   trackCta = "ดูสถานะคำร้อง",
   again,
+  remember,
   children,
 }: {
   heading: React.ReactNode;
@@ -34,14 +36,31 @@ export function ServiceDone({
   trackHref?: string;
   trackCta?: string;
   again?: { label: string; onClick: () => void };
+  /** จำรหัสติดตามไว้ในเบราว์เซอร์นี้ ให้หน้า /service โชว์ใน "เรื่องที่ส่งจากเครื่องนี้" (lib/my-sent.pure.ts) */
+  remember?: MySentKind;
   children?: React.ReactNode;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState<"no" | "code" | null>(null);
 
+  const [saved, setSaved] = useState(false);
+
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
+
+  // จำหลัง mount เท่านั้น (localStorage ไม่มีฝั่ง server) · โหมดไม่ระบุตัวตน/บล็อกที่เก็บข้อมูล = เขียนไม่ได้ ไม่ขึ้นบรรทัด "จำไว้แล้ว"
+  useEffect(() => {
+    if (!remember || !trackToken) return;
+    try {
+      const next = addMySent(parseMySent(localStorage.getItem(MY_SENT_KEY)), { k: remember, t: trackToken }, Date.now());
+      localStorage.setItem(MY_SENT_KEY, JSON.stringify(next));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- ผลของการเขียน localStorage (มีหลัง mount เท่านั้น)
+      setSaved(true);
+    } catch {
+      /* เก็บไม่ได้ — ผู้แจ้งยังมีรหัสบนจอนี้ */
+    }
+  }, [remember, trackToken]);
 
   async function copy(text: string, which: "no" | "code") {
     try {
@@ -85,6 +104,12 @@ export function ServiceDone({
             </dd>
           </div>
         </dl>
+      )}
+
+      {saved && (
+        <p className="nxsf-saved">
+          จำเรื่องนี้ไว้ในเครื่องนี้แล้ว กลับมาดูสถานะได้ที่หน้า IT Services โดยไม่ต้องพิมพ์รหัส (ถ้าใช้เครื่องร่วมกับคนอื่น จดรหัสไว้ด้วย)
+        </p>
       )}
 
       {children}

@@ -183,6 +183,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
         keepNote={<><b>แคปหน้าจอนี้เก็บไว้</b> ถ้าทำรหัสหาย แจ้งเลขที่คำร้องกับฝ่ายกราฟิกทางไลน์ได้</>}
         // งานกราฟิกต้องไป /track-design/[token] (/track/[token] เป็นของคำร้องแจ้งซ่อม IT เท่านั้น)
         trackHref={trackToken ? `/track-design/${trackToken}` : undefined}
+        remember="design"
         again={{ label: "แจ้งงานอื่นเพิ่ม", onClick: resetForm }}
       />
     );

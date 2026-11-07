@@ -179,6 +179,9 @@
 .nasx .nxsf-kv dd { margin: 0; display: flex; align-items: center; gap: 4px; font-family: var(--nx-mono); font-size: 15px; }
 .nasx .nxsf-keep { color: var(--nx-soft); font-size: 14.5px; line-height: 1.6; }
 .nasx .nxsf-keep b { color: var(--nx-text); font-weight: 500; }
+/* "จำไว้ในเครื่องนี้แล้ว" — คู่กับรายการ "เรื่องที่ส่งจากเครื่องนี้" บน /service (service-hub-nx.css · nxmy-) */
+.nasx .nxsf-saved { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--nx-line-hi); font-size: 14px; color: var(--nx-soft); line-height: 1.55; }
+.nasx .nxsf-saved::before { content: "✓"; color: var(--nx-ok); font-weight: 600; }
 .nasx .nxsf-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .nasx .nxsf-acts .nxsf-send { text-decoration: none; flex: 1 1 200px; }
 .nasx .nxsf-alt { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 160px; min-height: 52px; padding: 0 20px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 15.5px; }

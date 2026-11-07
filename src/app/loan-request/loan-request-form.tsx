@@ -130,6 +130,7 @@ export function LoanRequestForm({ assets, departments, employees, today }: { ass
         trackLabel="รหัสติดตาม เก็บไว้ใช้ดูสถานะทุกเครื่องในคำขอนี้"
         trackHref={result.requestGroupToken ? `/track-loan/${result.requestGroupToken}` : undefined}
         trackCta="ดูสถานะคำขอยืม"
+        remember="loan"
       >
         <ul className="grid gap-1 text-sm text-muted-foreground">
           {result.created.map((c) => (

@@ -10,6 +10,7 @@ import { LeaveNoticeBanner } from "@/components/service/leave-notice";
 import { serviceHubHours } from "@/lib/service-hub-hours.pure";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { CombinedTrackLookup } from "./combined-track-lookup";
+import { MySentList } from "./my-sent-list";
 import "@/styles/nx-theme.css";
 import "./service-hub-nx.css";
 
@@ -59,6 +60,7 @@ export default async function ServicePortalPage() {
                 </header>
                 <LeaveNoticeBanner notices={notices} label={(n) => (n.streamCode === "it_support" ? "เจ้าหน้าที่ IT" : `ผู้ดูแล${n.streamName}`)} />
                 <CombinedTrackLookup />
+                <MySentList />
                 {hours && (
                   <section className="nxhb-hours nx-rv" style={rv(3)} aria-label="เวลาทำการของฝ่าย IT">
                     <span className={`nxhb-st ${HOURS_TONE[hours.state]}`}>{hours.statusText}</span>
