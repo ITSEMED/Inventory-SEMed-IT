@@ -121,7 +121,9 @@ export function penWidths(pts: Px[], baseWidth: number, W: number, H: number): n
     const a = pts[i - 1], b = pts[i];
     const dt = Math.max(1, b.t - a.t);
     const v = Math.hypot(b.x - a.x, b.y - a.y) / dt / scale;
-    const target = baseWidth * Math.max(0.45, Math.min(1.5, 1.5 - v * 0.9));
+    // 0.5 (ไม่ใช่ 0.9 ของ mockup): ความเร็วเขียนปกติ ~1 px/ms ได้ราว 1× ของความหนาฐาน — ค่า 0.9 ทำให้
+    // ลายเซ็นทั้งเส้นบางเหลือ ~0.6× เพราะความหนาฐานของกล่องจริง (0.008) บางกว่าของ mockup (0.012)
+    const target = baseWidth * Math.max(0.45, Math.min(1.5, 1.5 - v * 0.5));
     prev = prev * 0.8 + target * 0.2;
     out.push(prev);
   }
