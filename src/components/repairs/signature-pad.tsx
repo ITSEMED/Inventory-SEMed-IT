@@ -4,6 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { Eraser, Check, Undo2, Maximize2, X, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  DEFAULT_SIGNATURE_STYLE, drawInk, parseSignatureStyle,
+  type InkPoint, type InkStroke, type SignatureStyle,
+} from "@/lib/signature-ink.pure";
 
 interface SignaturePadProps {
   onSave: (dataUrl: string) => void;
@@ -20,32 +24,67 @@ interface SignaturePadProps {
 /**
  * จุดในเส้นลายเซ็น เก็บเป็นสัดส่วน 0..1 ของกรอบวาด (ไม่ใช่พิกเซล)
  * เพื่อให้ย้ายไปวาดบนกรอบขนาดอื่น (เต็มจอ / หมุนจอ / ปรับขนาดหน้าต่าง) แล้วเส้นไม่หาย
+ * t = เวลาที่จุดนั้นเกิด (ms) ใช้คิดเส้นหนาบางตามความเร็ว
  */
-type Point = { x: number; y: number };
-export type Stroke = Point[];
+export type Stroke = InkStroke;
 
 const INK = "#0f172a";
 /** ความหนาเส้นคิดจากด้านที่สั้นกว่าของกรอบ — กรอบเล็กเส้นบาง กรอบใหญ่เส้นหนาขึ้นตามสัดส่วน */
 const strokeWidthFor = (w: number, h: number) => Math.max(2, Math.min(w, h) * 0.008);
+/** เวลาที่เส้นใช้จัดตัวเป็นเส้นเนียนหลังยกนิ้ว */
+const SETTLE_MS = 220;
+
+/**
+ * ค่าการปรับเส้นทั้งระบบ (แอดมินตั้งที่ /settings/signature-style) — โหลดครั้งเดียวต่อการเปิดหน้า
+ * ผ่าน /api/signature-style (กล่องเซ็นของฟอร์มสาธารณะไม่มี session จึงใช้ server action ไม่ได้)
+ * โหลดไม่สำเร็จ = ค่าเริ่มต้น · ผู้เซ็นเปลี่ยนค่าเองไม่ได้ (ผู้ใช้สั่ง 2569-11-07)
+ */
+let loadedStyle: SignatureStyle = { ...DEFAULT_SIGNATURE_STYLE };
+let stylePromise: Promise<SignatureStyle> | null = null;
+function loadSignatureStyle(): Promise<SignatureStyle> {
+  stylePromise ??= fetch("/api/signature-style", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((v) => { loadedStyle = parseSignatureStyle(v ? JSON.stringify(v) : null); return loadedStyle; })
+    .catch(() => loadedStyle);
+  return stylePromise;
+}
+/** override = หน้าตั้งค่าใช้พรีวิวค่าที่ยังไม่บันทึก */
+function useSignatureStyle(override?: SignatureStyle): SignatureStyle {
+  const [style, setStyle] = useState<SignatureStyle>(loadedStyle);
+  useEffect(() => {
+    if (override) return;
+    let alive = true;
+    loadSignatureStyle().then((s) => { if (alive) setStyle(s); });
+    return () => { alive = false; };
+  }, [override]);
+  return override ?? style;
+}
 
 /** พื้นที่วาดจริง — ปรับขนาดตามกล่องแม่ × devicePixelRatio และวาดเส้นใหม่ทุกครั้งที่ขนาดเปลี่ยน
- *  (export ให้ components/public/signature-field.tsx ของฟอร์มสาธารณะใช้ตัวเดียวกัน) */
+ *  (export ให้ components/public/signature-field.tsx ของฟอร์มสาธารณะใช้ตัวเดียวกัน)
+ *  ระหว่างลาก = เส้นดิบตามนิ้ว · ยกนิ้ว = เส้นนั้นจัดตัวเป็นเส้นเนียนใน SETTLE_MS (signature-ink.pure.ts) */
 export function SignatureCanvas({
   strokes,
   onStrokesChange,
   className,
+  styleOverride,
 }: {
   strokes: Stroke[];
   onStrokesChange: (next: Stroke[]) => void;
   className?: string;
+  styleOverride?: SignatureStyle;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const currentRef = useRef<Stroke>([]);
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
+  const style = useSignatureStyle(styleOverride);
+  const styleRef = useRef(style);
+  styleRef.current = style;
+  const settlingRef = useRef<{ stroke: Stroke; f: number } | null>(null);
 
-  /** วาดทุกเส้นใหม่ทั้งหมด (ใช้ตอน resize / undo / clear) */
+  /** วาดทุกเส้นใหม่ทั้งหมด (ใช้ตอน resize / undo / clear / ระหว่างจัดตัว) */
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -56,22 +95,11 @@ export function SignatureCanvas({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const dpr = canvas.width / width;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = strokeWidthFor(width, height);
-    for (const stroke of [...strokesRef.current, currentRef.current]) {
-      if (stroke.length === 0) continue;
-      ctx.beginPath();
-      ctx.moveTo(stroke[0].x * width, stroke[0].y * height);
-      if (stroke.length === 1) {
-        // แตะจุดเดียว — ลากสั้นมากเพื่อให้ lineCap วาดเป็นจุดกลม ไม่งั้นจะไม่เห็นอะไรเลย
-        ctx.lineTo(stroke[0].x * width + 0.01, stroke[0].y * height);
-      } else {
-        for (let i = 1; i < stroke.length; i++) ctx.lineTo(stroke[i].x * width, stroke[i].y * height);
-      }
-      ctx.stroke();
-    }
+    drawInk(ctx, strokesRef.current, width, height, strokeWidthFor(width, height), styleRef.current, {
+      live: drawingRef.current ? currentRef.current : null,
+      settling: settlingRef.current,
+      ink: INK,
+    });
   }, []);
 
   // ปรับ bitmap ให้ตรงกับขนาดจริง × dpr — เดิม canvas ตายตัว 500×200 แต่ CSS ยืดเต็มความกว้าง
@@ -99,13 +127,13 @@ export function SignatureCanvas({
 
   useEffect(() => {
     redraw();
-  }, [strokes, redraw]);
+  }, [strokes, style, redraw]);
 
-  function pointFrom(e: React.PointerEvent<HTMLCanvasElement>): Point {
-    const rect = e.currentTarget.getBoundingClientRect();
+  function pointFrom(e: { clientX: number; clientY: number; timeStamp: number }, rect: DOMRect): InkPoint {
     return {
       x: (e.clientX - rect.left) / rect.width,
       y: (e.clientY - rect.top) / rect.height,
+      t: e.timeStamp,
     };
   }
 
@@ -113,14 +141,34 @@ export function SignatureCanvas({
     // ปากกา/นิ้ว/เมาส์ ใช้เส้นทางเดียวกัน · setPointerCapture กันเส้นขาดตอนลากออกนอกกรอบ
     e.currentTarget.setPointerCapture(e.pointerId);
     drawingRef.current = true;
-    currentRef.current = [pointFrom(e)];
+    currentRef.current = [pointFrom(e, e.currentTarget.getBoundingClientRect())];
     redraw();
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!drawingRef.current) return;
-    currentRef.current.push(pointFrom(e));
+    const rect = e.currentTarget.getBoundingClientRect();
+    // coalesced events = จุดย่อยระหว่างเฟรม (มือถือส่งมาถี่กว่าที่วาด) — ได้เส้นละเอียดขึ้น ความเร็วแม่นขึ้น
+    const native = e.nativeEvent;
+    const evs = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+    for (const ev of evs.length > 0 ? evs : [native]) currentRef.current.push(pointFrom(ev, rect));
     redraw();
+  }
+
+  function settle(stroke: Stroke) {
+    if (styleRef.current.smooth <= 0) return;
+    settlingRef.current = { stroke, f: 0 };
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const s = settlingRef.current;
+      if (!s || s.stroke !== stroke) return;
+      const x = Math.min(1, (now - t0) / SETTLE_MS);
+      s.f = 1 - Math.pow(1 - x, 3);
+      if (x >= 1) settlingRef.current = null;
+      redraw();
+      if (x < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   function handlePointerUp() {
@@ -128,7 +176,10 @@ export function SignatureCanvas({
     drawingRef.current = false;
     const stroke = currentRef.current;
     currentRef.current = [];
-    if (stroke.length > 0) onStrokesChange([...strokesRef.current, stroke]);
+    if (stroke.length > 0) {
+      settle(stroke);
+      onStrokesChange([...strokesRef.current, stroke]);
+    }
   }
 
   return (
@@ -145,29 +196,22 @@ export function SignatureCanvas({
   );
 }
 
-/** แปลงเส้นเป็น PNG ขนาดคงที่ เพื่อให้ไฟล์ที่บันทึกมีขนาดเท่ากันเสมอไม่ว่าเซ็นบนจอไหน */
-export function strokesToDataUrl(strokes: Stroke[], width = 1000, height = 400): string | null {
+/**
+ * แปลงเส้นเป็น PNG ขนาดคงที่ เพื่อให้ไฟล์ที่บันทึกมีขนาดเท่ากันเสมอไม่ว่าเซ็นบนจอไหน
+ * ใช้การปรับเส้นชุดเดียวกับที่เห็นบนจอ (ค่าทั้งระบบที่โหลดแล้ว หรือ style ที่ส่งมา)
+ */
+export function strokesToDataUrl(strokes: Stroke[], width = 1000, height = 400, style: SignatureStyle = loadedStyle): string | null {
   if (strokes.length === 0) return null;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = INK;
   // ขั้นต่ำ 6px (ไม่ใช่ 3.2 ที่ strokeWidthFor คืนให้ที่ 1000×400) — ภาพนี้ถูกย่อไปโชว์ในกล่องพรีวิว
   // กว้างราว 112px ด้วย object-contain เส้น 3.2px จึงเหลือ ~0.36 CSS px คือจางจนแทบมองไม่เห็น
   // (ส่วนหนึ่งของอาการ "เซ็นแล้วลายเซ็นหาย" ที่ผู้ใช้แจ้ง 2569-08-30 — อีกส่วนคือพื้นหลังการ์ดสีเข้ม)
-  ctx.lineWidth = Math.max(6, strokeWidthFor(width, height));
-  for (const stroke of strokes) {
-    if (stroke.length === 0) continue;
-    ctx.beginPath();
-    ctx.moveTo(stroke[0].x * width, stroke[0].y * height);
-    if (stroke.length === 1) ctx.lineTo(stroke[0].x * width + 0.01, stroke[0].y * height);
-    else for (let i = 1; i < stroke.length; i++) ctx.lineTo(stroke[i].x * width, stroke[i].y * height);
-    ctx.stroke();
-  }
+  // เส้นหนาบางลดได้ถึง 0.45× → ช่วงบางสุดยังราว 2.7px ซึ่งตั้งใจให้เห็นน้ำหนักเส้นแบบปากกา
+  drawInk(ctx, strokes, width, height, Math.max(6, strokeWidthFor(width, height)), style, { ink: INK });
   return canvas.toDataURL("image/png");
 }
 

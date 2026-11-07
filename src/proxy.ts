@@ -111,6 +111,8 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/improvement-ideas") ||
     request.nextUrl.pathname.startsWith("/api/improvement-ideas") ||
 
+    // ค่าการปรับเส้นลายเซ็น — กล่องเซ็นของฟอร์มสาธารณะ (ยืม/ขอสิทธิ์) ต้องอ่านได้โดยไม่มี session · อ่านอย่างเดียว ค่าไม่ลับ
+    request.nextUrl.pathname === "/api/signature-style" ||
     request.nextUrl.pathname.startsWith("/api/health") ||
     request.nextUrl.pathname.startsWith("/api/cron/") ||
     // API ให้ระบบภายนอกดึงข้อมูล (พนักงาน/แผนก/สาขา) — ยืนยันตัวตนด้วย api key ของตัวเอง

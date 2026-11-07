@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — ปรับเส้นลายเซ็นให้เนียน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --fg: #0f172a; --muted: #5b6474; --line: #c9ced8;
+    --primary: #0f766e; --primary-soft: #e6f3f1; --raw: #e11d48;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 "IBM Plex Sans Thai", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+  .tab[aria-selected="true"] { border-color: var(--primary); color: var(--fg); background: var(--primary-soft); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .pad { position: relative; height: 200px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+  .pad canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  .pad .hint { position: absolute; inset: auto 0 12px; text-align: center; color: #94a3b8; font-size: 13px; pointer-events: none; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .btn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { border-color: rgba(15,118,110,.6); background: var(--primary-soft); color: var(--fg); font-weight: 600; }
+  .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; display: block; }
+  /* แบบ A — ชิป 5 ระดับ */
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { min-height: 44px; min-width: 64px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+  .seg button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: #fff; font-weight: 600; }
+  /* แบบ B — แถบเลื่อน */
+  .slider { display: flex; align-items: center; gap: 12px; }
+  .slider input { flex: 1; min-width: 0; accent-color: var(--primary); height: 44px; }
+  .slider output { min-width: 64px; font-weight: 600; font-size: 14px; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--fg); cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--primary); }
+  .note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  .paper { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff; }
+  .paper .slot { height: 96px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px dashed #94a3b8; }
+  .paper img { max-height: 92px; max-width: 100%; }
+  .paper .who { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+  ul.spec { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); }
+  ul.spec li { margin: 4px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ปรับเส้นลายเซ็นให้เนียน — ลองเซ็นได้จริง</h1>
+  <p class="lead">ระหว่างลาก เส้นตามนิ้วตรง ๆ — <b>ยกนิ้วเมื่อไร เส้นนั้นจัดตัวเป็นเส้นสวยเอง</b> เปลี่ยนระดับย้อนหลังได้โดยไม่ต้องเซ็นซ้ำ ช่องขวาแสดงผลตอนพิมพ์ลงเอกสาร</p>
+
+  <div class="tabs" role="tablist" aria-label="เลือกแบบ">
+    <button class="tab" role="tab" id="tab-a" aria-selected="true" data-v="a">แบบ A — ปุ่ม 5 ระดับ</button>
+    <button class="tab" role="tab" id="tab-b" aria-selected="false" data-v="b">แบบ B — แถบเลื่อน + เส้นหนาบางแบบปากกา</button>
+  </div>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="pad-title">
+      <h2 id="pad-title">กล่องเซ็นชื่อ (หน้าตาเดียวกับในหน้าต่างส่งมอบ / รับคืน / PM)</h2>
+      <div class="pad">
+        <canvas id="cv" aria-label="พื้นที่เซ็นชื่อ" role="img"></canvas>
+        <p class="hint" id="hint">เซ็นชื่อในกรอบนี้</p>
+      </div>
+
+      <div id="ctl-a">
+        <span class="label" id="lbl-a">ความเนียนของเส้น</span>
+        <div class="seg" role="group" aria-labelledby="lbl-a" id="seg"></div>
+      </div>
+
+      <div id="ctl-b" hidden>
+        <label class="label" for="rng">ความเนียนของเส้น</label>
+        <div class="slider">
+          <input type="range" id="rng" min="0" max="100" step="1" value="50">
+          <output id="rng-out" for="rng">50%</output>
+        </div>
+        <label class="check"><input type="checkbox" id="pen"> เส้นหนาบางตามความเร็ว (เหมือนปากกาหมึกซึม)</label>
+      </div>
+
+      <label class="check"><input type="checkbox" id="ghost"> แสดงเส้นเดิมที่เซ็นจริงเทียบ (สีแดงจาง)</label>
+
+      <div class="row">
+        <button class="btn" id="undo" disabled>เลิกทำ</button>
+        <button class="btn" id="clear" disabled>ล้าง</button>
+        <button class="btn primary" id="save" disabled>บันทึกลายเซ็น</button>
+      </div>
+      <p class="note">ระบบจำระดับที่เลือกไว้ในเครื่องนี้ ครั้งหน้าเปิดกล่องเซ็นจะใช้ระดับเดิม</p>
+    </section>
+
+    <section class="card" aria-labelledby="paper-title">
+      <h2 id="paper-title">ผลบนเอกสารที่พิมพ์</h2>
+      <div class="paper">
+        <div class="slot" id="slot"><span style="color:#94a3b8;font-size:13px;padding-bottom:8px">ยังไม่ได้เซ็น</span></div>
+        <div class="who">( ผู้รับอุปกรณ์ )</div>
+      </div>
+      <div class="legend">
+        <span><i style="background:#0f172a"></i>เส้นหลังปรับ</span>
+        <span><i style="background:rgba(225,29,72,.45)"></i>เส้นเดิม (เมื่อเปิดเทียบ)</span>
+      </div>
+      <h2 style="margin-top:18px">ทำงานอย่างไร</h2>
+      <ul class="spec">
+        <li>เก็บจุดที่เซ็นจริงไว้ครบ ปรับเฉพาะตอนวาด จึงเปลี่ยนระดับย้อนหลังได้</li>
+        <li>จุดเริ่มและจุดจบของแต่ละเส้นอยู่ที่เดิม ลายเซ็นไม่หดหรือเลื่อน</li>
+        <li>"ปิด" = เหมือนตอนนี้ทุกประการ</li>
+        <li>ใช้กับกล่องเซ็นทุกจุด: ส่งมอบ/รับคืนใบยืม · ใบซ่อม · PM · ฟอร์มสาธารณะ · ลายเซ็นในโปรไฟล์</li>
+        <li>ระดับสูงมากทำให้มุมแหลม (เช่นหัวตัวอักษร) มนลง จึงตั้งค่าเริ่มต้นไว้ที่ "กลาง"</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  const LEVELS = [
+    { label: "ปิด", s: 0 }, { label: "น้อย", s: 25 }, { label: "กลาง", s: 50 },
+    { label: "มาก", s: 75 }, { label: "สูงสุด", s: 100 },
+  ];
+  const KEY = "sig-smooth-mock";
+  let variant = "a";
+  let smooth = 50;
+  let pen = false;
+  let ghost = false;
+  try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v) { smooth = v.smooth ?? 50; pen = !!v.pen; } } catch {}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ smooth, pen })); } catch {} };
+
+  /** strokes: [{x,y,t}] เป็นสัดส่วน 0..1 ของกรอบ เหมือนของจริง */
+  let strokes = [];
+  let current = null;
+
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+
+  // ---------- smoothing ----------
+  // 1) resample ตามระยะทางจริงให้จุดห่างเท่ากัน  2) Gaussian เฉลี่ยรอบข้าง โดยหน้าต่างหดลงที่ปลายเส้น
+  //    (ปลายทั้งสองจึงอยู่ที่เดิม)  3) วาดเป็นเส้นโค้ง quadratic ผ่านจุดกึ่งกลาง
+  function resample(pts, W, H, step) {
+    const px = pts.map(p => ({ x: p.x * W, y: p.y * H, t: p.t }));
+    if (px.length < 2) return px;
+    const out = [px[0]];
+    let carry = 0;
+    for (let i = 1; i < px.length; i++) {
+      const a = px[i - 1], b = px[i];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d === 0) continue;
+      let pos = step - carry;
+      while (pos <= d) {
+        const r = pos / d;
+        out.push({ x: a.x + (b.x - a.x) * r, y: a.y + (b.y - a.y) * r, t: a.t + (b.t - a.t) * r });
+        pos += step;
+      }
+      carry = d - (pos - step);
+    }
+    const last = px[px.length - 1];
+    const tail = out[out.length - 1];
+    if (tail.x !== last.x || tail.y !== last.y) out.push(last);
+    return out;
+  }
+  function gaussian(pts, sigma) {
+    if (sigma <= 0 || pts.length < 3) return pts;
+    const n = pts.length, K = Math.ceil(sigma * 2.5);
+    const w = []; for (let k = 0; k <= K; k++) w.push(Math.exp(-(k * k) / (2 * sigma * sigma)));
+    return pts.map((p, i) => {
+      const r = Math.min(K, i, n - 1 - i);
+      let sx = 0, sy = 0, sw = 0;
+      for (let k = -r; k <= r; k++) { const ww = w[Math.abs(k)]; sx += pts[i + k].x * ww; sy += pts[i + k].y * ww; sw += ww; }
+      return { x: sx / sw, y: sy / sw, t: p.t };
+    });
+  }
+  /** f = สัดส่วนการปรับ 0..1 — เส้นที่เพิ่งยกนิ้วจะไล่ f จาก 0 → 1 ให้เห็นเส้น "จัดตัว" เป็นเส้นสวย */
+  function process(stroke, W, H, f = 1) {
+    const scale = Math.min(W, H) / 200;            // ความเนียนคิดตามขนาดกรอบ — กรอบเล็ก/ใหญ่ได้ผลเท่ากัน
+    if (smooth === 0) return stroke.map(p => ({ x: p.x * W, y: p.y * H, t: p.t }));
+    const step = 1.5 * scale;
+    const sigma = (smooth / 100) * 12;             // ในหน่วยจุดที่ resample แล้ว
+    const base = resample(stroke, W, H, step);
+    const sm = gaussian(base, sigma);
+    if (f >= 1) return sm;
+    return base.map((p, i) => ({ x: p.x + (sm[i].x - p.x) * f, y: p.y + (sm[i].y - p.y) * f, t: p.t }));
+  }
+
+  function baseWidth(W, H) { return Math.max(2, Math.min(W, H) * 0.012); }
+
+  function drawPath(c, pts, width, color, curved) {
+    c.strokeStyle = color; c.lineWidth = width; c.lineCap = "round"; c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    if (pts.length === 1) { c.lineTo(pts[0].x + 0.01, pts[0].y); c.stroke(); return; }
+    if (!curved || pts.length < 3) { for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y); c.stroke(); return; }
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+      c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const L = pts[pts.length - 1]; c.lineTo(L.x, L.y);
+    c.stroke();
+  }
+  // แบบปากกา: เร็ว = บาง ช้า = หนา (ค่อย ๆ เปลี่ยน ไม่กระโดด)
+  function drawPen(c, pts, width, color) {
+    if (pts.length < 2) return drawPath(c, pts, width, color, false);
+    c.strokeStyle = color; c.lineCap = "round"; c.lineJoin = "round";
+    let wPrev = width;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const dt = Math.max(1, (b.t ?? 0) - (a.t ?? 0));
+      const v = Math.hypot(b.x - a.x, b.y - a.y) / dt;          // px/ms
+      const target = width * Math.max(0.45, Math.min(1.5, 1.5 - v * 0.9));
+      const wNow = wPrev * 0.8 + target * 0.2;
+      c.lineWidth = wNow;
+      c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+      wPrev = wNow;
+    }
+  }
+
+  function render(c, W, H, list, { showGhost }) {
+    c.clearRect(0, 0, W, H);
+    const bw = baseWidth(W, H);
+    if (showGhost) for (const s of list) if (s.length) drawPath(c, s.map(p => ({ x: p.x * W, y: p.y * H })), bw, "rgba(225,29,72,.45)", false);
+    for (const s of list) {
+      if (!s.length) continue;
+      // เส้นที่กำลังลากอยู่ = วาดตามนิ้วตรง ๆ ไม่ปรับ (ไม่หน่วง ไม่วิ่งตามหลังนิ้ว)
+      if (s === current) { drawPath(c, s.map(p => ({ x: p.x * W, y: p.y * H })), bw, "#0f172a", false); continue; }
+      const f = s === settling ? settleF : 1;
+      const pts = process(s, W, H, f);
+      if (pen && variant === "b") drawPen(c, pts, bw, "#0f172a");
+      else drawPath(c, pts, bw, "#0f172a", smooth > 0);
+    }
+  }
+  // ยกนิ้วแล้ว: ไล่ให้เส้นจัดตัวเป็นเส้นสวยใน ~220ms (ease-out)
+  let settling = null, settleF = 1;
+  function settle(stroke) {
+    settling = stroke; settleF = 0;
+    const t0 = performance.now(), D = 220;
+    const tick = (now) => {
+      if (settling !== stroke) return;
+      const x = Math.min(1, (now - t0) / D);
+      settleF = 1 - Math.pow(1 - x, 3);
+      redraw();
+      if (x < 1) requestAnimationFrame(tick); else { settling = null; paper(); }
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- canvas ----------
+  function size() {
+    const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+    redraw();
+  }
+  function redraw() {
+    const r = cv.getBoundingClientRect(), d = cv.width / (r.width || 1);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    render(ctx, r.width, r.height, current ? [...strokes, current] : strokes, { showGhost: ghost });
+    document.getElementById("hint").hidden = strokes.length > 0 || !!current;
+  }
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: e.timeStamp }; };
+  cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); current = [pt(e)]; redraw(); });
+  cv.addEventListener("pointermove", (e) => {
+    if (!current) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ce of evs) current.push(pt(ce));
+    redraw();
+  });
+  const end = () => { if (!current) return; const s = current; strokes.push(s); current = null; settle(s); sync(); };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  new ResizeObserver(size).observe(cv);
+
+  // ---------- PNG ที่จะบันทึก (1000×400 เท่าของจริง) ----------
+  function paper() {
+    const slot = document.getElementById("slot");
+    if (!strokes.length) { slot.innerHTML = '<span style="color:#94a3b8;font-size:13px;padding-bottom:8px">ยังไม่ได้เซ็น</span>'; return; }
+    const off = document.createElement("canvas"); off.width = 1000; off.height = 400;
+    const c = off.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, 1000, 400);
+    render(c, 1000, 400, strokes, { showGhost: false });
+    // ของจริงใช้ความหนาขั้นต่ำ 6px ใน PNG — ที่นี่ใช้ baseWidth(1000,400)=4.8 → ใกล้เคียง
+    slot.innerHTML = ""; const img = new Image(); img.alt = "ลายเซ็นบนเอกสาร"; img.src = off.toDataURL("image/png"); slot.appendChild(img);
+  }
+
+  function sync() {
+    const has = strokes.length > 0;
+    for (const id of ["undo", "clear", "save"]) document.getElementById(id).disabled = !has;
+    redraw(); paper();
+  }
+  document.getElementById("undo").onclick = () => { strokes.pop(); sync(); };
+  document.getElementById("clear").onclick = () => { strokes = []; sync(); };
+  document.getElementById("save").onclick = () => { paper(); const b = document.getElementById("save"); b.textContent = "บันทึกแล้ว ✓ (ตัวอย่าง)"; setTimeout(() => b.textContent = "บันทึกลายเซ็น", 1400); };
+
+  // ---------- ปุ่มระดับ (A) ----------
+  const seg = document.getElementById("seg");
+  function nearestLevel() { return LEVELS.reduce((a, b) => Math.abs(b.s - smooth) < Math.abs(a.s - smooth) ? b : a); }
+  function drawSeg() {
+    seg.innerHTML = "";
+    const cur = nearestLevel();
+    for (const L of LEVELS) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = L.label;
+      b.setAttribute("aria-pressed", String(L === cur));
+      b.onclick = () => { smooth = L.s; persist(); drawSeg(); syncSlider(); sync(); };
+      seg.appendChild(b);
+    }
+  }
+  // ---------- แถบเลื่อน (B) ----------
+  const rng = document.getElementById("rng"), out = document.getElementById("rng-out");
+  function syncSlider() { rng.value = smooth; out.textContent = smooth === 0 ? "ปิด" : smooth + "%"; }
+  rng.oninput = () => { smooth = +rng.value; persist(); syncSlider(); drawSeg(); sync(); };
+  const penBox = document.getElementById("pen"); penBox.checked = pen;
+  penBox.onchange = () => { pen = penBox.checked; persist(); sync(); };
+  const ghostBox = document.getElementById("ghost");
+  ghostBox.onchange = () => { ghost = ghostBox.checked; redraw(); };
+
+  // ---------- แท็บ ----------
+  function setVariant(v) {
+    variant = v;
+    for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.v === v));
+    document.getElementById("ctl-a").hidden = v !== "a";
+    document.getElementById("ctl-b").hidden = v !== "b";
+    if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+    sync();
+  }
+  for (const t of document.querySelectorAll(".tab")) t.onclick = () => setVariant(t.dataset.v);
+  window.addEventListener("hashchange", () => setVariant(location.hash === "#b" ? "b" : "a"));
+
+  drawSeg(); syncSlider(); size(); setVariant(location.hash === "#b" ? "b" : "a");
+})();
+</script>
+</body>
+</html>

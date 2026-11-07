@@ -122,3 +122,15 @@
 .nasx .nxcfg-num button:disabled { opacity: .35; cursor: not-allowed; }
 @container nxr (max-width: 900px) { .nxcfg-accb { grid-template-columns: minmax(0, 1fr); padding-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .nxcfg-acch > svg { transition: none; } }
+
+/* ── การปรับเส้นลายเซ็น (/settings/signature-style) — แถบเลื่อน + กล่องลองเซ็น ── */
+.nxcfg-ink-range { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; }
+.nxcfg-ink-range input { width: 100%; min-width: 0; height: 44px; accent-color: var(--nx-text); cursor: pointer; }
+.nxcfg-ink-range input:disabled { cursor: not-allowed; opacity: .5; }
+.nxcfg-ink-range output { min-width: 96px; font-size: 14px; font-weight: 500; text-align: right; }
+.nxcfg-ink-range .ticks { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--nx-muted); padding: 0 2px; }
+.nxcfg-ink-try { display: grid; gap: 12px; justify-items: start; padding: 18px 22px; }
+/* กระดาษขาวเสมอ ไม่ตามโหมดสี — ภาพลายเซ็นถูกพิมพ์ลงเอกสารจริง (เหมือน .nxsf-sig ของฟอร์มสาธารณะ) */
+.nxcfg-ink-try .pad { position: relative; width: 100%; height: 220px; border: 1px solid var(--nx-line-hi); border-radius: 14px; overflow: hidden; background: #fff; }
+.nxcfg-ink-try .pad p { position: absolute; inset: auto 0 14px; margin: 0; text-align: center; font-size: 13px; color: #64748b; pointer-events: none; }
+@container nxr (max-width: 560px) { .nxcfg-ink-try { padding: 16px; } .nxcfg-ink-try .pad { height: 180px; } }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition, type CSSProperties } from 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck, GitPullRequestArrow } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck, GitPullRequestArrow, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -362,6 +362,8 @@ const SYSTEM_LINKS: SystemLink[] = [
   // ย้ายมาจากแท็บ "ทั่วไป" ของ /settings/service-desk — เป็นกติกาของใบซ่อม ไม่ใช่ของคำร้อง
   { href: "/settings/repair-approval", label: "วงเงินอนุมัติค่าซ่อม", desc: "ใบซ่อม/เคลม/ช่างเข้าซ่อมที่ค่าใช้จ่ายเกินวงเงินนี้ ต้องมีผู้อนุมัติก่อนปิดงาน", icon: BadgeCheck, category: "maintenance" },
   { href: "/settings/pm-auto-check", label: "เกณฑ์ auto-check งาน PM", desc: "ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติจากข้อมูลเครื่องจริง (ดิสก์เหลือ/แพตช์/EDR/สุขภาพฮาร์ดแวร์)", icon: Bot, category: "maintenance" },
+  // ผู้เซ็นปรับเองไม่ได้ (ผู้ใช้สั่ง 2569-11-07) — กล่องเซ็นของใบยืม ใบซ่อม PM ฟอร์มสาธารณะ โปรไฟล์ ใช้ค่าเดียวกันทั้งระบบ
+  { href: "/settings/signature-style", label: "การปรับเส้นลายเซ็น", desc: "ความเนียนของเส้นและเส้นหนาบางตามความเร็ว ของกล่องเซ็นชื่อทุกจุด (ยืม-คืน ซ่อม PM ฟอร์มสาธารณะ)", icon: PenLine, category: "maintenance" },
   { href: "/settings/rca", label: "ตั้งค่า RCA/CAPA/FMEA", desc: "หมวดก้างปลา · เกณฑ์แนะนำให้เปิดเรื่อง RCA (เสียซ้ำกี่ครั้งใน N วัน) · เกณฑ์ RPN สูงของ FMEA", icon: SearchCheck, category: "maintenance" },
 
   // แยกจากหน้าสำรองข้อมูลแล้ว (2569-08-28) — Discord/Telegram/LINE ไม่ใช่เรื่องเดียวกับ backup
