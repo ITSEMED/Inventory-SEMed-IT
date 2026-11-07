@@ -1,0 +1,256 @@
+<title>เมนูข้าง — แบบ A "ปักหมุดของฉัน + ใช้ล่าสุด"</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* UX กลุ่ม ก. ข้อ 2 — เมนูข้าง (sidebar.tsx · CSS จริง nx-shell.css · ส่วนใหม่ตัวย่อ nxs-pin / nxs-sec / nxs-star / nxs-edit)
+   โครงเมนู = navGroups จริงในโค้ด ณ 2569-11-07 (10 กลุ่มรวม Dashboard ที่ปักบนสุด · 50 ลิงก์ + ตั้งค่า + IT Services)
+   ส่วนที่สมมติ: รายการปักหมุด/ใช้ล่าสุด (แต่ละคนเลือกเอง) และจุดแดงบนเมนู */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/styles/nx-shell.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1240px; margin: 0 auto 18px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 80ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-fake { color: var(--nx-warn); }
+.mk-row { max-width: 1240px; margin: 0 auto 36px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.mk-col { display: grid; gap: 10px; }
+.mk-col > header { display: grid; gap: 3px; max-width: 300px; }
+.mk-col > header h2 { margin: 0; font-size: 17px; font-weight: 400; color: var(--nx-text); }
+.mk-col > header p { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.55; }
+
+/* กรอบตัวอย่าง: ถอด position: fixed ของแถบเมนูจริงออก ให้วางเรียงกันในหน้าได้ */
+.mk-frame { position: relative; height: 1240px; border-radius: 18px; overflow: visible; border: 1px dashed var(--nx-line-hi); }
+.mk-frame .nxs-side { position: absolute; inset: 0; transform: none; width: 272px; height: 100%; background: var(--nx-bg); border-right: 0; border-radius: 18px; box-shadow: none; }
+.mk-frame.rail { width: 76px; }
+.mk-frame.rail .nxs-side { width: 76px; }
+.mk-frame:not(.rail) { width: 272px; }
+.nasx .nxs-item > i, .nasx .nxs-ghead > i, .nasx .nxs-sec i { flex: none; width: 18px; height: 18px; border-radius: 5px; background: currentColor; opacity: .32; }
+.nasx .nxs-name { font-size: 18px; font-weight: 500; letter-spacing: -.01em; height: auto; }
+
+/* ── ส่วนใหม่ ── */
+/* คอลัมน์เดียวของเมนูต้องเป็น minmax(0,1fr) — ไม่งั้นข้อความ nowrap ดันแถวปักหมุดล้นขอบขวา (ต้องใส่ในโค้ดจริงด้วย) */
+.nasx .nxs-nav, .nasx .nxs-gbody { grid-template-columns: minmax(0, 1fr); }
+/* หัวส่วน "ปักหมุด" / "ใช้ล่าสุด" — เล็กกว่าหัวกลุ่ม ไม่พับ */
+.nasx .nxs-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 2px; font-size: 13px; font-weight: 500; letter-spacing: .06em; color: var(--nx-muted); }
+.nasx .nxs-sec button { min-height: 44px; padding: 0 10px; margin: -12px -6px -12px 0; border-radius: 10px; color: var(--nx-info); font-size: 13px; letter-spacing: 0; font-weight: 400; background: none; border: 0; cursor: pointer; }
+.nasx .nxs-sec button::after { content: ""; position: absolute; inset: -6px 0; }
+.nasx .nxs-sec button { position: relative; }
+.nasx .nxs-recent .nxs-item { color: var(--nx-muted); }
+.nasx .nxs-recent .nxs-item em { flex: none; font-style: normal; font-size: 13px; color: var(--nx-muted); opacity: .8; }
+.nasx .nxs-split { height: 1px; margin: 8px 12px 2px; background: var(--nx-line); }
+/* ดาวปักหมุดบนทุกรายการ — โชว์เมื่อชี้/โฟกัส (จอใหญ่) · โหมดจัดเมนู โชว์ตลอด */
+.nasx .nxs-row { position: relative; display: flex; align-items: center; }
+.nasx .nxs-row > .nxs-item { flex: 1; min-width: 0; padding-right: 44px; }
+.nasx .nxs-star { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; border-radius: 12px; color: var(--nx-muted); font-size: 16px; cursor: pointer; opacity: 0; transition: opacity .15s, color .15s; }
+.nasx .nxs-row:hover .nxs-star, .nasx .nxs-row:focus-within .nxs-star, .nasx .nxs-edit .nxs-star, .nasx .nxs-star[aria-pressed="true"] { opacity: 1; }
+.nasx .nxs-star[aria-pressed="true"] { color: var(--nx-warn); }
+.nasx .nxs-star:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+/* โหมดจัดเมนูของฉัน */
+.nasx .nxs-edit-bar { display: grid; gap: 6px; margin: 4px 0 6px; padding: 12px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.035); }
+.nasx .nxs-edit-bar p { margin: 0; font-size: 13px; color: var(--nx-soft); line-height: 1.5; }
+.nasx .nxs-edit-bar button { min-height: 44px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: var(--nx-inv); color: var(--nx-inv-text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.nasx .nxs-pinrow { display: flex; align-items: center; gap: 2px; min-height: 44px; padding-left: 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); font-size: 14px; }
+.nasx .nxs-pinrow > i { flex: none; width: 18px; height: 18px; border-radius: 5px; background: currentColor; opacity: .32; margin-right: 10px; }
+.nasx .nxs-pinrow > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nasx .nxs-pinrow button { flex: none; width: 36px; height: 44px; border: 0; background: none; color: var(--nx-muted); font-size: 15px; cursor: pointer; border-radius: 10px; }
+.nasx .nxs-pinrow button:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxs-pinrow button:disabled { opacity: .3; cursor: default; }
+.nasx .nxs-new { flex: none; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 13px; letter-spacing: 0; text-transform: none; font-style: normal; color: var(--nx-info); border: 1px solid color-mix(in srgb, var(--nx-info) 40%, transparent); }
+/* rail: ปักหมุดขึ้นเป็นไอคอนเหนือไอคอนกลุ่ม คั่นด้วยเส้น */
+.mk-frame.rail .nxs-sec, .mk-frame.rail .nxs-recent { display: none; }
+.mk-frame.rail .nxs-split { margin: 6px 10px; }
+.mk-frame.rail .nxs-row > .nxs-item { padding: 0; justify-content: center; }
+.mk-frame.rail .nxs-row > .nxs-item > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mk-frame.rail .nxs-star { display: none; }
+.mk-frame.rail .nxs-ghead { justify-content: center; padding: 0; }
+.mk-frame.rail .nxs-gt, .mk-frame.rail .nxs-chev, .mk-frame.rail .nxs-gbody { display: none; }
+.mk-frame.rail .nxs-nav { padding: 12px 14px; }
+.mk-frame.rail .nxs-brand { justify-content: center; padding: 0; }
+.mk-frame.rail .nxs-foot .nxs-item { justify-content: center; padding: 0; }
+.mk-frame.rail .nxs-foot .nxs-item > span, .mk-frame.rail .nxs-prof .nxs-pt { display: none; }
+.mk-frame.rail .nxs-prof { justify-content: center; padding: 6px; border: 0; background: none; }
+
+/* ตารางสิ่งที่เปลี่ยน */
+.mk-chg { max-width: 1240px; margin: 0 auto 28px; display: grid; gap: 10px; }
+.mk-chg h2 { margin: 0; font-size: 18px; font-weight: 400; color: var(--nx-text); }
+.mk-chg table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mk-chg th, .mk-chg td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--nx-line); vertical-align: top; }
+.mk-chg th { color: var(--nx-muted); font-weight: 500; font-size: 13px; }
+.mk-chg td:first-child { color: var(--nx-muted); white-space: nowrap; }
+.mk-chg s { color: var(--nx-muted); }
+.mk-chg .wrap { overflow-x: auto; border-radius: 16px; border: 1px solid var(--nx-line); }
+.mk-q { max-width: 1240px; margin: 0 auto; display: grid; gap: 8px; font-size: 14px; color: var(--nx-soft); line-height: 1.6; }
+.mk-q h2 { margin: 0; font-size: 18px; font-weight: 400; color: var(--nx-text); }
+.mk-q ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+</style>
+
+<div class="nasx">
+<div class="mk-bar">
+  <p><b>แบบ A · ปักหมุดของฉัน + ใช้ล่าสุด</b> — แต่ละคนปักเมนูที่ใช้ประจำไว้บนสุด (กดดาวข้างเมนู) · ใต้ปักหมุดมี 3 หน้าที่เพิ่งเปิด · กลุ่มเดิมพับไว้เหมือนเดิม · ย้ายเมนูที่อยู่ผิดกลุ่มและเปลี่ยนป้ายอังกฤษเป็นไทย (ตารางด้านล่าง) · <span class="mk-fake">รายการปักหมุด/ใช้ล่าสุดและจุดแดงเป็นตัวอย่าง</span></p>
+  <button type="button" id="theme">สลับโหมดสี</button>
+</div>
+
+<div class="mk-row">
+  <!-- 1. ใช้งานปกติ -->
+  <div class="mk-col">
+    <header><h2>1 · ใช้งานปกติ</h2><p>ชี้ที่เมนูไหนจะมีดาวขึ้นด้านขวา กดเพื่อปัก · กดดาวที่ปักแล้วซ้ำ = เอาออก</p></header>
+    <div class="mk-frame"><aside class="nxs-side">
+      <div class="nxs-brand"><span class="nxs-name">Nexus</span></div>
+      <nav class="nxs-nav" aria-label="เมนูหลัก">
+        <a class="nxs-item" href="#"><i></i><span>แดชบอร์ด</span></a>
+        <div class="nxs-sec"><span>ปักหมุด</span><button type="button">จัดเมนู</button></div>
+        <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>คำร้องแจ้งปัญหา</span><span class="nxs-dot"></span></a><button class="nxs-star" type="button" aria-pressed="true" aria-label="เอาคำร้องแจ้งปัญหาออกจากปักหมุด">★</button></div>
+        <div class="nxs-row"><a class="nxs-item" href="#" aria-current="page"><i></i><span>ทะเบียนอุปกรณ์</span></a><button class="nxs-star" type="button" aria-pressed="true" aria-label="เอาทะเบียนอุปกรณ์ออกจากปักหมุด">★</button></div>
+        <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ยืม-คืนอุปกรณ์</span></a><button class="nxs-star" type="button" aria-pressed="true" aria-label="เอายืม-คืนอุปกรณ์ออกจากปักหมุด">★</button></div>
+        <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>แผนผัง IP (IPAM)</span></a><button class="nxs-star" type="button" aria-pressed="true" aria-label="เอาแผนผัง IP ออกจากปักหมุด">★</button></div>
+        <div class="nxs-sec"><span>ใช้ล่าสุด</span></div>
+        <div class="nxs-recent">
+          <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>คลังอุปกรณ์สิ้นเปลือง</span><em>10 นาที</em></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดคลังอุปกรณ์สิ้นเปลือง">☆</button></div>
+          <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ตัวชี้วัด KPI</span><em>เมื่อวาน</em></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดตัวชี้วัด KPI">☆</button></div>
+          <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>WiFi และรหัสอุปกรณ์</span><em>2 วัน</em></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุด WiFi และรหัสอุปกรณ์">☆</button></div>
+        </div>
+        <div class="nxs-split"></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">ภาพรวม</span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">งานบริการ <span class="nxs-dot" style="display:inline-block;margin-left:6px"></span></span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">ซ่อมบำรุง</span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">ควบคุมความเสี่ยง</span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group has-cur"><button class="nxs-ghead" aria-expanded="true"><span class="nxs-gt">ทะเบียนอุปกรณ์</span><span class="nxs-chev">▾</span></button>
+          <div class="nxs-gbody">
+            <div class="nxs-row"><a class="nxs-item" href="#" aria-current="page"><i></i><span>ทะเบียนอุปกรณ์</span></a><button class="nxs-star" type="button" aria-pressed="true" aria-label="เอาทะเบียนอุปกรณ์ออกจากปักหมุด">★</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ลิขสิทธิ์ซอฟต์แวร์</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดลิขสิทธิ์ซอฟต์แวร์">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>อุปกรณ์ตามห้อง / แผนที่</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดอุปกรณ์ตามห้อง">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ตรวจนับทรัพย์สินประจำปี</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดตรวจนับทรัพย์สินประจำปี">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ตัวเก็บข้อมูลเครื่อง (Agent)</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดตัวเก็บข้อมูลเครื่อง">☆</button></div>
+          </div>
+        </div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">คลัง &amp; เบิก-ยืม</span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">เครือข่าย &amp; ผัง</span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">งบประมาณ &amp; จัดซื้อ</span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">เครื่องมือ IT</span><span class="nxs-chev">▾</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">รายงาน</span><span class="nxs-chev">▾</span></button></div>
+      </nav>
+      <div class="nxs-foot">
+        <a class="nxs-item" href="#"><i></i><span>ตั้งค่า</span></a>
+        <a class="nxs-item" href="#"><i></i><span>หน้าบริการ IT (สาธารณะ)</span></a>
+        <div class="nxs-prof"><span class="nxs-av">ร</span><span class="nxs-pt"><b>รัชชานนท์</b><span>ผู้ดูแลระบบ</span></span></div>
+      </div>
+    </aside></div>
+  </div>
+
+  <!-- 2. จัดเมนูของฉัน -->
+  <div class="mk-col">
+    <header><h2>2 · จัดเมนูของฉัน</h2><p>กด "จัดเมนู" → เรียงลำดับปักหมุดด้วย ↑ ↓ · เอาออกด้วย × · ดาวขึ้นทุกเมนูให้ปักเพิ่ม (มือถือที่ชี้ไม่ได้ใช้ทางนี้) · ปักได้สูงสุด 8 เมนู</p></header>
+    <div class="mk-frame"><aside class="nxs-side">
+      <div class="nxs-brand"><span class="nxs-name">Nexus</span></div>
+      <nav class="nxs-nav nxs-edit" aria-label="เมนูหลัก">
+        <a class="nxs-item" href="#"><i></i><span>แดชบอร์ด</span></a>
+        <div class="nxs-edit-bar">
+          <p>ปักหมุด 4 จาก 8 · จำไว้กับบัญชีของคุณ เปิดเครื่องไหนก็เห็นชุดเดียวกัน</p>
+          <button type="button">เสร็จ</button>
+        </div>
+        <div class="nxs-pinrow"><i></i><span>คำร้องแจ้งปัญหา</span><button type="button" disabled aria-label="เลื่อนคำร้องแจ้งปัญหาขึ้น">↑</button><button type="button" aria-label="เลื่อนคำร้องแจ้งปัญหาลง">↓</button><button type="button" aria-label="เอาคำร้องแจ้งปัญหาออกจากปักหมุด">×</button></div>
+        <div class="nxs-pinrow"><i></i><span>ทะเบียนอุปกรณ์</span><button type="button" aria-label="เลื่อนทะเบียนอุปกรณ์ขึ้น">↑</button><button type="button" aria-label="เลื่อนทะเบียนอุปกรณ์ลง">↓</button><button type="button" aria-label="เอาทะเบียนอุปกรณ์ออกจากปักหมุด">×</button></div>
+        <div class="nxs-pinrow"><i></i><span>ยืม-คืนอุปกรณ์</span><button type="button" aria-label="เลื่อนยืม-คืนอุปกรณ์ขึ้น">↑</button><button type="button" aria-label="เลื่อนยืม-คืนอุปกรณ์ลง">↓</button><button type="button" aria-label="เอายืม-คืนอุปกรณ์ออกจากปักหมุด">×</button></div>
+        <div class="nxs-pinrow"><i></i><span>แผนผัง IP (IPAM)</span><button type="button" aria-label="เลื่อนแผนผัง IP ขึ้น">↑</button><button type="button" disabled aria-label="เลื่อนแผนผัง IP ลง">↓</button><button type="button" aria-label="เอาแผนผัง IP ออกจากปักหมุด">×</button></div>
+        <div class="nxs-split"></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="true"><span class="nxs-gt">ควบคุมความเสี่ยง <i class="nxs-new">กลุ่มใหม่</i></span><span class="nxs-chev">▾</span></button>
+          <div class="nxs-gbody">
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>การเปลี่ยนแปลงระบบ</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดการเปลี่ยนแปลงระบบ">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>วิเคราะห์สาเหตุราก (RCA/CAPA)</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดวิเคราะห์สาเหตุราก">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ทะเบียน PDPA</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดทะเบียน PDPA">☆</button></div>
+          </div>
+        </div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="true"><span class="nxs-gt">เครือข่าย &amp; ผัง</span><span class="nxs-chev">▾</span></button>
+          <div class="nxs-gbody">
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>แผนผัง IP (IPAM)</span></a><button class="nxs-star" type="button" aria-pressed="true" aria-label="เอาแผนผัง IP ออกจากปักหมุด">★</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ตู้แร็กและพอร์ตสวิตช์</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดตู้แร็กและพอร์ตสวิตช์">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ที่เก็บข้อมูล NAS</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดที่เก็บข้อมูล NAS">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>แผนผัง 3 มิติของอาคาร</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดแผนผัง 3 มิติของอาคาร">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>ทะเบียนเบอร์โทรภายใน</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุดทะเบียนเบอร์โทรภายใน">☆</button></div>
+            <div class="nxs-row"><a class="nxs-item" href="#"><i></i><span>WiFi และรหัสอุปกรณ์</span></a><button class="nxs-star" type="button" aria-pressed="false" aria-label="ปักหมุด WiFi และรหัสอุปกรณ์">☆</button></div>
+          </div>
+        </div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false"><span class="nxs-gt">กลุ่มอื่นอีก 8 กลุ่ม…</span><span class="nxs-chev">▾</span></button></div>
+      </nav>
+      <div class="nxs-foot">
+        <a class="nxs-item" href="#"><i></i><span>ตั้งค่า</span></a>
+        <div class="nxs-prof"><span class="nxs-av">ร</span><span class="nxs-pt"><b>รัชชานนท์</b><span>ผู้ดูแลระบบ</span></span></div>
+      </div>
+    </aside></div>
+  </div>
+
+  <!-- 3. หุบเป็นแถบไอคอน -->
+  <div class="mk-col">
+    <header><h2>3 · หุบเป็นแถบไอคอน</h2><p>ปักหมุดขึ้นเป็นไอคอนเรียงบนสุด คั่นเส้นกับไอคอนกลุ่ม · ชี้แล้วขึ้นชื่อเหมือนเดิม</p></header>
+    <div class="mk-frame rail"><aside class="nxs-side rail">
+      <div class="nxs-brand"><span class="nxs-name">N</span></div>
+      <nav class="nxs-nav" aria-label="เมนูหลัก">
+        <a class="nxs-item" href="#" style="justify-content:center;padding:0" title="แดชบอร์ด"><i></i></a>
+        <div class="nxs-split"></div>
+        <div class="nxs-row"><a class="nxs-item" href="#" title="คำร้องแจ้งปัญหา"><i></i><span>คำร้องแจ้งปัญหา</span></a></div>
+        <div class="nxs-row"><a class="nxs-item" href="#" aria-current="page" title="ทะเบียนอุปกรณ์"><i></i><span>ทะเบียนอุปกรณ์</span></a></div>
+        <div class="nxs-row"><a class="nxs-item" href="#" title="ยืม-คืนอุปกรณ์"><i></i><span>ยืม-คืนอุปกรณ์</span></a></div>
+        <div class="nxs-row"><a class="nxs-item" href="#" title="แผนผัง IP"><i></i><span>แผนผัง IP</span></a></div>
+        <div class="nxs-split"></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="ภาพรวม"><i></i><span class="nxs-gt">ภาพรวม</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="งานบริการ"><i></i><span class="nxs-gt">งานบริการ</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="ซ่อมบำรุง"><i></i><span class="nxs-gt">ซ่อมบำรุง</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="ควบคุมความเสี่ยง"><i></i><span class="nxs-gt">ควบคุมความเสี่ยง</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="ทะเบียนอุปกรณ์"><i></i><span class="nxs-gt">ทะเบียนอุปกรณ์</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="คลัง"><i></i><span class="nxs-gt">คลัง</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="เครือข่าย"><i></i><span class="nxs-gt">เครือข่าย</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="งบประมาณ"><i></i><span class="nxs-gt">งบประมาณ</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="เครื่องมือ IT"><i></i><span class="nxs-gt">เครื่องมือ IT</span></button></div>
+        <div class="nxs-group"><button class="nxs-ghead" aria-expanded="false" title="รายงาน"><i></i><span class="nxs-gt">รายงาน</span></button></div>
+      </nav>
+      <div class="nxs-foot">
+        <a class="nxs-item" href="#" title="ตั้งค่า"><i></i><span>ตั้งค่า</span></a>
+        <div class="nxs-prof"><span class="nxs-av">ร</span><span class="nxs-pt"><b>รัชชานนท์</b></span></div>
+      </div>
+    </aside></div>
+  </div>
+</div>
+
+<section class="mk-chg">
+  <h2>สิ่งที่เปลี่ยนในโครงเมนู (ไม่มีหน้าไหนถูกลบ ลิงก์เดิมใช้ได้ทุกอัน)</h2>
+  <div class="wrap"><table>
+    <thead><tr><th>ประเภท</th><th>เดิม</th><th>ใหม่</th></tr></thead>
+    <tbody>
+      <tr><td>กลุ่มใหม่</td><td>—</td><td><b>ควบคุมความเสี่ยง</b> = การเปลี่ยนแปลงระบบ · RCA/CAPA (ย้ายจาก "ซ่อมบำรุง") · ทะเบียน PDPA (ย้ายจาก "รายงาน")</td></tr>
+      <tr><td>ย้ายกลุ่ม</td><td>จอประชาสัมพันธ์ ใต้ "เครือข่าย &amp; ผัง"</td><td>ใต้ "งานบริการ" (ดูแลจอให้ฝ่ายอื่น ไม่ใช่งานเครือข่าย) — ดูคำถามข้อ 2</td></tr>
+      <tr><td>เปลี่ยนชื่อกลุ่ม</td><td><s>Service Desk</s></td><td>งานบริการ</td></tr>
+      <tr><td>เปลี่ยนชื่อเมนู</td><td><s>Dashboard</s></td><td>แดชบอร์ด</td></tr>
+      <tr><td></td><td><s>Rack &amp; Port Mapping</s></td><td>ตู้แร็กและพอร์ตสวิตช์</td></tr>
+      <tr><td></td><td><s>IT Performance Board</s></td><td>กระดานผลงานทีม IT</td></tr>
+      <tr><td></td><td><s>IPAM — แผนผัง IP</s></td><td>แผนผัง IP (IPAM)</td></tr>
+      <tr><td></td><td><s>NAS — สถานะที่เก็บข้อมูล</s></td><td>ที่เก็บข้อมูล NAS</td></tr>
+      <tr><td></td><td><s>แผนผัง 3D อาคาร</s></td><td>แผนผัง 3 มิติของอาคาร</td></tr>
+      <tr><td></td><td><s>Agent เก็บข้อมูลเครื่อง</s></td><td>ตัวเก็บข้อมูลเครื่อง (Agent)</td></tr>
+      <tr><td></td><td><s>ช่างเข้าซ่อมบำรุง (on-site)</s></td><td>ช่างเข้าซ่อมบำรุงที่หน้างาน</td></tr>
+      <tr><td></td><td><s>IT Services</s> (ท้ายเมนู)</td><td>หน้าบริการ IT (สาธารณะ)</td></tr>
+      <tr><td>คงเดิม</td><td colspan="2">ชื่อย่อที่คนใช้จริง (IPAM, NAS, PM, RCA/CAPA, KPI, PDPA, WiFi, PDF, RAID, CCTV, KEDB) อยู่ในวงเล็บหรือคงไว้ · หน้าภาพรวม 5 หน้า (แดชบอร์ด · งานประจำวัน · ปฏิทิน · แจ้งเตือน · ภาพรวมงานบริการ) ยังแยกกันเหมือนเดิม — การรวมเนื้อหาเป็นงานคนละข้อ · แถบล่างมือถือ 4 ปุ่มเหมือนเดิม · จุดแดง พับ/กางกลุ่ม หุบแถบไอคอน ซ่อนเมนูที่ไม่มีสิทธิ์ ทำงานเหมือนเดิม</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="mk-q">
+  <h2>คำถามก่อนลงโค้ด</h2>
+  <ol>
+    <li><b>ปักหมุดจำไว้ที่ไหน</b> — ที่แนะนำ: จำกับบัญชี (เปิดเครื่องไหนก็เห็นชุดเดียวกัน ต้องเพิ่มคอลัมน์ในฐานข้อมูล) · อีกทาง: จำในเบราว์เซอร์ (ไม่แตะฐานข้อมูล แต่เปลี่ยนเครื่องแล้วหาย) · "ใช้ล่าสุด" จำในเบราว์เซอร์อย่างเดียว</li>
+    <li><b>จอประชาสัมพันธ์</b> ย้ายไป "งานบริการ" ตามแบบ หรืออยากให้อยู่กลุ่มอื่น / ที่เดิม</li>
+    <li><b>ชื่อกลุ่มใหม่</b> "ควบคุมความเสี่ยง" โอเคไหม (ตัวเลือกอื่น: "กำกับดูแลระบบ", "คุณภาพ &amp; ความเสี่ยง")</li>
+    <li>คนที่ยังไม่เคยปักอะไรเลย — ส่วน "ปักหมุด" ซ่อนไว้ แสดงแค่ "ใช้ล่าสุด" กับลิงก์ "ปักเมนูที่ใช้ประจำ" บรรทัดเดียว</li>
+  </ol>
+</section>
+</div>
+
+<script>
+const R = document.documentElement;
+document.getElementById("theme").onclick = () => R.classList.toggle("dark");
+const dt = R.getAttribute("data-theme"); if (dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) R.classList.add("dark");
+document.querySelectorAll(".nxs-star").forEach((b) => b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); b.textContent = on ? "★" : "☆"; });
+document.querySelectorAll(".mk-frame:not(.rail) .nxs-ghead").forEach((b) => b.onclick = () => b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true"));
+</script>
