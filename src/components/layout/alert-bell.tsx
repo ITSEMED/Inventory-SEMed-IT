@@ -159,7 +159,18 @@ export function AlertBell() {
               {[
                 /* สองชั้น: "ต้องทำวันนี้" คือสิ่งที่เลขแดงนับ ส่วนกองงานสะสมเห็นได้แต่ไม่บวกเลข
                    ถ้าไม่แยก กองที่มีเป็นร้อยจะกลบงานจริงไม่กี่รายการจนหาไม่เจอ */
-                ...groups.filter((g) => g.tier === "today").map((g) => (
+                // ใน "ต้องทำวันนี้" แยกส่วน "ด่วน" (หมวด critical — เสียหาย/เลยกำหนด) ไว้บนสุด ป้ายเป็นข้อความไม่ใช่สีอย่างเดียว
+                // ส่วนหัวโชว์เฉพาะเมื่อมีทั้งสองแบบ — มีแต่งานรอรับอย่างเดียวไม่ต้องมีเส้นแบ่ง
+                ...(groups.some((g) => g.tier === "today" && g.urgent) && groups.some((g) => g.tier === "today" && !g.urgent)
+                  ? [<p key="__urgent-divider" className="nxs-bell-div urgent">ด่วน · ทำก่อน</p>]
+                  : []),
+                ...groups.filter((g) => g.tier === "today" && g.urgent).map((g) => (
+                  <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
+                )),
+                ...(groups.some((g) => g.tier === "today" && g.urgent) && groups.some((g) => g.tier === "today" && !g.urgent)
+                  ? [<p key="__today-divider" className="nxs-bell-div">งานรอรับ · ครบกำหนดวันนี้</p>]
+                  : []),
+                ...groups.filter((g) => g.tier === "today" && !g.urgent).map((g) => (
                   <GroupRow key={g.key} g={g} onNavigate={() => setOpen(false)} />
                 )),
                 ...(groups.some((g) => g.tier === "backlog")

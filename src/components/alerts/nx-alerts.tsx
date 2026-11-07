@@ -404,7 +404,9 @@ export function NxAlerts({ data, canAck = false, todayKey }: { data: AlertsData;
               <section className={`nxa-two${today.length > 0 && (featured || pm) ? "" : " one"}`}>
                 {today.length > 0 && (
                   <article className="nx-card" aria-labelledby="nxa-today">
-                    <div className="nxa-h"><h2 id="nxa-today">ต้องลงมือวันนี้ · {today.length} รายการ</h2><span className="nx-note" style={{ margin: 0 }}>ชุดเดียวกับเลขแดงบนกระดิ่ง</span></div>
+                    <div className="nxa-h"><h2 id="nxa-today">ต้องลงมือวันนี้ · {today.length} รายการ</h2>{/* เลขบนกระดิ่งเป็นแบบรายคน (กรองตามกลุ่มที่ตั้งไว้ที่ /settings/notify-scope + หักรายการที่กด "ล้าง") จึงน้อยกว่าเลขทั้งทีมนี้ได้
+                        เดิมเขียน "ชุดเดียวกับเลขแดงบนกระดิ่ง" — ผู้ใช้เห็น 22 กับ 18 แล้วงง (2569-11-07) */}
+                    <span className="nx-note" style={{ margin: 0 }}>ทั้งทีม · เลขบนกระดิ่งของคุณกรองตามกลุ่มที่ตั้งไว้</span></div>
                     <ul className="nxa-list">
                       {todayShown.map(({ cat, item }, i) => {
                         const Icon = cat.icon;

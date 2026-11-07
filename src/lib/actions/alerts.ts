@@ -7,6 +7,7 @@ import type { AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
 import { RED_TIER_DAYS, isRedTier } from "@/lib/utils/alert-throttle";
+import { rankBellGroups } from "@/lib/alerts/bell-urgency";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
@@ -200,6 +201,8 @@ export type AlertGroup = {
   count: number;
   href: string;
   items: { name: string; sub: string; href: string }[]; // ตัวอย่าง 3 อันแรก
+  /** หมวด critical ใน "ต้องทำวันนี้" — กระดิ่งแสดงเป็นส่วน "ด่วน" บนสุด (lib/alerts/bell-urgency.ts) */
+  urgent?: boolean;
 };
 export type AlertSummary = { urgentCount: number; newRequests: number; groups: AlertGroup[] };
 
@@ -273,7 +276,8 @@ export async function getAlertSummary(): Promise<AlertSummary> {
     ];
 
     // แจ้งเตือนรายคน: popover แสดงเฉพาะกลุ่มงานของคนนี้ · key ที่ยังไม่ได้จับคู่แสดงให้ทุกคน
-    const groups = (raw.filter(Boolean) as AlertGroup[]).filter((x) => { const k = BELL_GROUP_SCOPE[x.key]; return !k || scope.has(k); });
+    // สี + ลำดับของ "ต้องทำวันนี้" มาจาก severity ใน registry (ด่วนขึ้นก่อน) — tone ที่เขียนไว้ใน g() ด้านบนใช้เฉพาะกลุ่มที่ไม่มีหมวดตรงตัว
+    const groups = rankBellGroups((raw.filter(Boolean) as AlertGroup[]).filter((x) => { const k = BELL_GROUP_SCOPE[x.key]; return !k || scope.has(k); }));
     return { urgentCount: a.urgentCount, newRequests: scope.has("it") ? a.pendingRequests.length : 0, groups };
   } catch {
     return { urgentCount: 0, newRequests: 0, groups: [] };

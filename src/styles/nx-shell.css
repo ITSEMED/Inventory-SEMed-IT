@@ -305,6 +305,7 @@
 .nxs-bell-g[data-t="sky"] { --t: var(--nx-info); } .nxs-bell-g[data-t="slate"] { --t: var(--nx-muted); }
 .nxs-bell-div { display: flex; align-items: center; gap: 10px; padding: 12px 8px 4px; font-size: 13px; color: var(--nx-muted); }
 .nxs-bell-div::before, .nxs-bell-div::after { content: ""; height: 1px; flex: 1; background: var(--nx-line); }
+.nxs-bell-div.urgent { color: var(--nx-crit); font-weight: 500; padding-top: 6px; }
 .nxs-bell-empty { display: grid; justify-items: center; gap: 6px; padding: 26px 12px; text-align: center; }
 .nxs-bell-empty i { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--nx-ok) 35%, transparent); color: var(--nx-ok); }
 .nxs-bell-empty i svg { width: 20px; height: 20px; }
