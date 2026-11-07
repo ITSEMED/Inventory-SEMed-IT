@@ -436,7 +436,8 @@ function HolidaysTab({ holidays, workdays, thisYear, todayIso }: { holidays: Hol
   const [edit, setEdit] = useState<{ id: number; date: string; name: string; error: string } | null>(null);
 
   const countOf = (y: number) => holidays.filter((h) => h.date.startsWith(String(y))).length;
-  const years = [...new Set([thisYear + 1, thisYear, ...holidays.map((h) => Number(h.date.slice(0, 4)))])].sort((a, b) => a - b);
+  // ย้อนหลัง 3 ปีเสมอ (ดูหรือกรอกย้อนได้แม้ยังไม่มีข้อมูล) + ปีถัดไป + ปีอื่นที่มีข้อมูลอยู่แล้ว
+  const years = [...new Set([thisYear + 1, thisYear, thisYear - 1, thisYear - 2, thisYear - 3, ...holidays.map((h) => Number(h.date.slice(0, 4)))])].sort((a, b) => a - b);
   const list = holidays.filter((h) => h.date.startsWith(String(year)));
   const next = holidays.find((h) => h.date >= todayIso);
   const noEffect = list.filter((h) => !workdays.includes(dowOf(h.date)));
