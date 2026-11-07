@@ -1,0 +1,107 @@
+<title>/service — เรื่องที่ส่งจากเครื่องนี้ (แบบ A)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* ฟังก์ชันที่ขาด ข้อ 1 ทางเลือก ก. (ผู้ใช้เลือก 2569-11-07) — "คำร้องของฉัน" โดยไม่ต้องล็อกอิน
+   ส่งเรื่องจากฟอร์มสาธารณะแล้ว เบราว์เซอร์จำรหัสติดตามไว้ · หน้า /service โชว์ "เรื่องที่ส่งจากเครื่องนี้" พร้อมสถานะสด
+   โครงหน้า = HTML จริงของ /service บน production (2569-11-07) + CSS จริง (service-hub-nx.css) · ส่วนใหม่ตัวย่อ nxmy-
+   ข้อมูลจริง: RQ-20261105-0001 (ปิดแล้ว) · PR-20261030-0001 (จ่ายแล้ว) · LN-2569-0005 (คืนแล้ว) · DG-20261106-0001 (ส่งงานแล้ว)
+   ส่วนที่สมมติ: ใบ "กำลังดำเนินการ" 1 ใบ และเวลาที่ส่ง */
+:root { --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { color-scheme: dark; }
+body { margin: 0; }
+/*__NX_THEME__*/
+/*__CSS:src/app/service/service-hub-nx.css__*/
+[hidden] { display: none !important; }
+.mk-note { max-width: 1060px; margin: 0 auto 10px; padding: 12px 16px; font: 14px/1.6 "Geist", "Noto Sans Thai", sans-serif; color: var(--nx-muted); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.mk-note b { color: var(--nx-text); font-weight: 500; }
+.mk-note button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; cursor: pointer; }
+.mk-fake { color: var(--nx-warn); }
+.nasx i[data-svg] { display: inline-block; width: 17px; height: 17px; border-radius: 4px; background: currentColor; opacity: .35; flex: none; }
+
+/* ── ส่วนใหม่: เรื่องที่ส่งจากเครื่องนี้ ── */
+.nasx .nxmy { order: 2; display: grid; gap: var(--s1); padding: 16px 16px 10px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); }
+.nasx .nxmy-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.nasx .nxmy-h h2 { margin: 0; font-size: 15.5px; font-weight: 500; color: var(--nx-text); }
+.nasx .nxmy-h h2 span { margin-left: 6px; font: 500 13px var(--font-geist-mono), monospace; color: var(--nx-muted); }
+.nasx .nxmy-h small { font-size: 13px; color: var(--nx-muted); }
+.nasx .nxmy-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.nasx .nxmy-it { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--nx-line); }
+.nasx .nxmy-it:first-child { border-top: 0; }
+.nasx .nxmy-a { flex: 1; min-width: 0; display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 60px; padding: 8px 4px; color: inherit; text-decoration: none; border-radius: 12px; }
+.nasx .nxmy-a:hover { background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxmy-a::before { content: ""; grid-row: 1 / 3; width: 4px; height: 34px; border-radius: 4px; background: hsl(var(--h, 220 8% 50%)); }
+.nasx .nxmy-a[data-s="repair"] { --h: var(--nxhb-repair); } .nasx .nxmy-a[data-s="procurement"] { --h: var(--nxhb-procurement); }
+.nasx .nxmy-a[data-s="loan"] { --h: var(--nxhb-loan); } .nasx .nxmy-a[data-s="design"] { --h: var(--nxhb-design); } .nasx .nxmy-a[data-s="crm"] { --h: var(--nxhb-crm); }
+.nasx .nxmy-t { min-width: 0; font-size: 14.5px; color: var(--nx-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nasx .nxmy-m { grid-column: 2; min-width: 0; font-size: 13px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nasx .nxmy-m b { font: 500 13px var(--font-geist-mono), monospace; color: var(--nx-soft); }
+.nasx .nxmy-st { grid-column: 3; grid-row: 1 / 3; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nasx .nxmy-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--nx-muted)); }
+.nasx .nxmy-st.ok { --c: var(--nx-ok); } .nasx .nxmy-st.info { --c: var(--nx-info); } .nasx .nxmy-st.warn { --c: var(--nx-warn); }
+.nasx .nxmy-st.off { color: var(--nx-muted); }
+.nasx .nxmy-x { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 0; background: none; color: var(--nx-muted); cursor: pointer; font-size: 18px; line-height: 1; }
+.nasx .nxmy-x:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nasx .nxmy-f { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; padding-top: 4px; border-top: 1px solid var(--nx-line); }
+.nasx .nxmy-f button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--nx-info); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nasx .nxmy-f span { font-size: 13px; color: var(--nx-muted); }
+
+/* หน้าจอส่งเรื่องสำเร็จ: บอกว่าจำไว้แล้ว */
+.nasx .nxmy-saved { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--nx-line-hi); font-size: 14px; color: var(--nx-soft); line-height: 1.55; max-width: 560px; margin: 0 auto; }
+.nasx .nxmy-saved::before { content: "✓"; color: var(--nx-ok); font-weight: 600; }
+.mk-sec { max-width: 1060px; margin: 0 auto; padding: 0 16px 60px; display: grid; gap: 12px; }
+.mk-sec h3 { margin: 0; font: 400 18px "Geist", "Noto Sans Thai", sans-serif; color: var(--nx-text); }
+.mk-sec p { margin: 0; font-size: 14px; color: var(--nx-muted); }
+</style>
+
+<div class="nasx nxhb-root">
+<div class="mk-note"><span><b>แบบ A · เรื่องที่ส่งจากเครื่องนี้</b> — ส่งเรื่องจากฟอร์มสาธารณะแล้ว เบราว์เซอร์จำรหัสติดตามไว้ (สูงสุด 10 เรื่องล่าสุด เก็บ 90 วัน) · กลับมาที่ /service เห็นสถานะสดทันทีโดยไม่ต้องพิมพ์รหัส · ไม่ถามข้อมูลเพิ่ม ไม่ต้องมีบัญชี · <span class="mk-fake">ใบ "กำลังดำเนินการ" และเวลาเป็นข้อมูลสมมติ</span></span><button type="button" id="theme">สลับโหมดสี</button></div>
+<div class="nxhb"><div class="nxhb-wrap">
+<div class="nxhb-brand nx-rv" style="--i:0"><b>IT Services</b><span>ฝ่ายเทคโนโลยีสารสนเทศ</span></div>
+<main class="nxhb-main"><div class="nxhb-lead">
+<header class="nxhb-head nx-rv" style="--i:1"><h1>วันนี้ให้ฝ่าย IT ช่วยเรื่องอะไร</h1><p>เลือกเรื่อง กรอกแบบฟอร์ม แล้วรับรหัสติดตาม ไม่ต้องเข้าสู่ระบบ</p></header>
+
+
+
+<form class="nxhb-track nx-rv" style="--i:2" data-open="false" novalidate=""><button type="button" class="nxhb-tk-open" aria-expanded="false"><span>แจ้งไว้แล้ว มีรหัสติดตาม</span><b>ดูสถานะ <i data-svg></i></b></button><div class="nxhb-tk-body"><label for="track-code">แจ้งไว้แล้ว ดูว่าถึงไหน</label><div class="nxhb-field"><input id="track-code" class="nxhb-in" placeholder="รหัสติดตาม 8 ตัว" autocomplete="off" maxlength="12" value=""><button type="button" class="nxhb-go">ดูสถานะ <i data-svg></i></button></div><div class="nxhb-slots" aria-hidden="true"><i></i><i></i><i></i><i></i><i style="grid-column-start:6"></i><i></i><i></i><i></i></div><p class="nxhb-hint">รหัสที่ได้ตอนส่งเรื่อง พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้</p></div></form>
+<section class="nxmy" aria-labelledby="nxmy-h">
+  <div class="nxmy-h"><h2 id="nxmy-h">เรื่องที่ส่งจากเครื่องนี้<span>5</span></h2><small>จำไว้ในเบราว์เซอร์นี้เท่านั้น</small></div>
+  <ul class="nxmy-list">
+    <li class="nxmy-it"><a class="nxmy-a" data-s="repair" href="#"><span class="nxmy-t">เครื่องพิมพ์ชั้น 3 พิมพ์ไม่ออก <span class="mk-fake">(สมมติ)</span></span><span class="nxmy-m"><b>RQ-20261107-0002</b> · แจ้งซ่อม · วันนี้ 09:12</span><span class="nxmy-st info">กำลังดำเนินการ</span></a><button class="nxmy-x" type="button" aria-label="ลบ RQ-20261107-0002 ออกจากเครื่องนี้">×</button></li>
+    <li class="nxmy-it"><a class="nxmy-a" data-s="design" href="#"><span class="nxmy-t">บริษัท เท็นมะ (ประเทศไทย) จำกัด</span><span class="nxmy-m"><b>DG-20261106-0001</b> · งานกราฟิก · 6 พ.ย.</span><span class="nxmy-st ok">ส่งงานแล้ว</span></a><button class="nxmy-x" type="button" aria-label="ลบ DG-20261106-0001 ออกจากเครื่องนี้">×</button></li>
+    <li class="nxmy-it"><a class="nxmy-a" data-s="loan" href="#"><span class="nxmy-t">ออกบูธ</span><span class="nxmy-m"><b>LN-2569-0005</b> · ยืมอุปกรณ์ · 6 พ.ย.</span><span class="nxmy-st off">คืนแล้ว</span></a><button class="nxmy-x" type="button" aria-label="ลบ LN-2569-0005 ออกจากเครื่องนี้">×</button></li>
+  </ul>
+  <div class="nxmy-f"><button type="button" id="more">ดูอีก 2 เรื่อง</button><span>กดรายการเพื่อดูรายละเอียด · × = ลบออกจากเครื่องนี้ (เรื่องจริงไม่ถูกลบ)</span></div>
+  <ul class="nxmy-list" id="rest" hidden>
+    <li class="nxmy-it"><a class="nxmy-a" data-s="repair" href="#"><span class="nxmy-t">สิทธิ์การเข้าถึง microsoft เข้าแก้ไขไม่ได้ ขอด่วนน รีบทำงานลูกค้าขอผลด่วนมากค่ะ</span><span class="nxmy-m"><b>RQ-20261105-0001</b> · แจ้งซ่อม · 5 พ.ย.</span><span class="nxmy-st off">ปิดงานแล้ว</span></a><button class="nxmy-x" type="button" aria-label="ลบ RQ-20261105-0001 ออกจากเครื่องนี้">×</button></li>
+    <li class="nxmy-it"><a class="nxmy-a" data-s="procurement" href="#"><span class="nxmy-t">แฟลช์ไดร์ฟ DataTraveler Exodia USB 3.2 64 GB</span><span class="nxmy-m"><b>PR-20261030-0001</b> · ขอเบิก · 30 ต.ค.</span><span class="nxmy-st ok">จ่ายของแล้ว</span></a><button class="nxmy-x" type="button" aria-label="ลบ PR-20261030-0001 ออกจากเครื่องนี้">×</button></li>
+  </ul>
+</section>
+<section class="nxhb-hours nx-rv" style="--i:3" aria-label="เวลาทำการของฝ่าย IT"><span class="nxhb-st ok">ฝ่าย IT อยู่ในเวลาทำการ</span><p>จันทร์–เสาร์ 09:00–17:00 น. พัก 12:00–13:00 น.</p></section>
+</div>
+<div class="nxhb-svc">
+<section class="nxhb-grp nx-rv" style="--i:2"><h2>แจ้งปัญหา <small>มีอะไรเสีย หรือใช้งานไม่ได้</small></h2><ul class="nxhb-list">
+<li><a class="nxhb-row" data-s="repair" href="#"><span class="nxhb-ic"><i data-svg></i></span><span class="nxhb-tx"><b>แจ้งซ่อม / ปัญหาคอมพิวเตอร์</b><span>เครื่องเสีย ปริ้นเตอร์ไม่ทำงาน เน็ตหลุด ลืมรหัสผ่าน</span></span><i data-svg></i></a></li>
+<li><a class="nxhb-row" data-s="his" href="#"><span class="nxhb-ic"><i data-svg></i></span><span class="nxhb-tx"><b>ปัญหาระบบ HIS</b><span>โปรแกรมโรงพยาบาล (HIS) — เข้าไม่ได้ ค้าง บันทึกข้อมูลไม่ได้</span></span><i data-svg></i></a></li>
+<li><a class="nxhb-row" data-s="crm" href="#"><span class="nxhb-ic"><i data-svg></i></span><span class="nxhb-tx"><b>ปัญหาระบบ CRM</b><span>ระบบลูกค้าสัมพันธ์ (CRM) — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด</span></span><i data-svg></i></a></li>
+</ul></section>
+<section class="nxhb-grp nx-rv" style="--i:3"><h2>ขอใช้บริการ <small>ขอของ ขอสิทธิ์ หรือขอให้ทำงานให้</small></h2><ul class="nxhb-list">
+<li><a class="nxhb-row" data-s="procurement" href="#"><span class="nxhb-ic"><i data-svg></i></span><span class="nxhb-tx"><b>ขอเบิกอุปกรณ์</b><span>ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่</span></span><i data-svg></i></a></li>
+<li><a class="nxhb-row" data-s="loan" href="#"><span class="nxhb-ic"><i data-svg></i></span><span class="nxhb-tx"><b>ขอยืมอุปกรณ์</b><span>ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว</span></span><i data-svg></i></a></li>
+</ul></section>
+</div></main>
+</div></div>
+
+<div class="mk-sec">
+  <h3>หน้าจอหลังส่งเรื่องสำเร็จ (ทุกฟอร์ม 6 ตัว) — เพิ่มบรรทัดเดียว</h3>
+  <p>ใต้รหัสติดตามที่โชว์อยู่แล้ว · ไม่มีปุ่มเพิ่ม (จำให้อัตโนมัติ) · เปิดโหมดไม่ระบุตัวตน/บล็อกการเก็บข้อมูล = ไม่ขึ้นบรรทัดนี้</p>
+  <div class="nxmy-saved">จำเรื่องนี้ไว้ในเครื่องนี้แล้ว — กลับมาดูสถานะได้ที่หน้า IT Services โดยไม่ต้องพิมพ์รหัส (ถ้าใช้เครื่องร่วมกับคนอื่น จดรหัสไว้ด้วย)</div>
+</div>
+</div>
+
+<script>
+const R = document.documentElement;
+document.getElementById("theme").onclick = () => R.classList.toggle("dark");
+const dt = R.getAttribute("data-theme"); if (dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) R.classList.add("dark");
+document.getElementById("more").onclick = (e) => { const r = document.getElementById("rest"); r.hidden = !r.hidden; e.target.textContent = r.hidden ? "ดูอีก 2 เรื่อง" : "ย่อ"; };
+document.querySelectorAll(".nxmy-x").forEach((b) => b.onclick = () => b.closest("li").remove());
+</script>
