@@ -6,7 +6,7 @@ import "@/components/portal/nx-portal.css";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { PortalWire } from "@/components/portal/portal-stage";
 import { NEXUS_CORE_ICON, NEXUS_MAIN, NEXUS_SUB } from "@/components/portal/portal-net-data";
-import { PortalClock, PortalDayRing, PortalGreeting } from "@/components/portal/portal-clock";
+import { PortalDayRing, PortalGreeting } from "@/components/portal/portal-clock";
 
 /**
  * หน้า Landing / System Portal — ให้ผู้ใช้เลือกเข้าระบบใดระบบหนึ่งใน 2 ระบบ
@@ -16,7 +16,8 @@ import { PortalClock, PortalDayRing, PortalGreeting } from "@/components/portal/
  * - แต่ละระบบเป็นหน้าต่างกระจกบานใหญ่ เอียงเข้าหากันในมิติ 3D · ซ้าย = SEMed Checkpoint (แอปอีกตัว คนละ deployment)
  *   ขวา = SEMed Nexus (แอปนี้) · ในบานคือตัวอย่างของสิ่งที่อยู่ข้างใน (วงแหวนของวัน + รอบตรวจ / แผนที่โมดูล)
  * - ทั้งบานเป็นลิงก์ ไม่ใช่แค่ปุ่ม — หน้านี้มีหน้าที่เดียวคือ "เลือก 1 ใน 2" · ปุ่มข้างในเป็น <span> (ห้ามซ้อนลิงก์ในลิงก์)
- * - ส่วนที่ขยับอยู่ใน client component: portal-stage.tsx (ชี้บาน เอียงตามเมาส์ เส้นแสง) และ portal-clock.tsx (เวลา)
+ * - ส่วนที่ขยับอยู่ใน client component: portal-stage.tsx (ชี้บาน เอียงตามเมาส์ เส้นแสง) และ portal-clock.tsx (คำทัก วงแหวนของวัน)
+ *   ไม่มีนาฬิกามุมขวาบนแล้ว (ผู้ใช้สั่ง 2569-11-10 — ซ้ำกับเวลากลางวงแหวน)
  * - มืดเสมอ ไม่ตามโหมดของแอป: ครอบด้วย .dark ให้ token ของ .nasx เป็นชุดมืด (ข้อยกเว้นของหน้านี้ — ดูหัวไฟล์ nx-portal.css)
  * - ไม่มีข้อความสถานะระบบ: หน้านี้ไม่ได้ต่อ health check อะไร และไม่มีทางรู้ว่า Checkpoint ขึ้นอยู่จริงไหม
  *   รายการ 4 ข้อของ Checkpoint เป็นลำดับของรอบตรวจ ไม่ใช่ผลตรวจ จึงไม่มีเครื่องหมายถูก
@@ -66,14 +67,14 @@ const ARROW = (
  * ความต่างของพฤติกรรมจริง (บานซ้ายออกไปเว็บอื่น · บานขวาต้องล็อกอิน) บอกด้วยไอคอน
  * คำอธิบายของ Nexus ต้องตรงกับแท็กไลน์ที่ตกลงกันไว้ ห้ามแต่งใหม่ (ดู login-client.tsx)
  */
-/** wordmark = ใช้โลโก้ตัวอักษร (public/brand/ — ดู .nx-wordmark ใน nx-theme.css) แทนชื่อที่พิมพ์ (บาน Nexus)
+/** logo = ใช้โลโก้แทนชื่อที่พิมพ์ (public/brand/) · "nexus" = .nx-wordmark ใน nx-theme.css · "checkpoint" = lockup ชุด R3 (.nxlp-cp ใน nx-portal.css, ผู้ใช้ให้ไฟล์มา 2569-11-10)
  *  ไม่มีคำว่า "SEMed" นำหน้าชื่อระบบทั้งสองบาน — ผู้ใช้เลือก 2569-11-04 (หัวหน้าจอบอกชื่อองค์กรอยู่แล้ว) */
-function WinText({ name, lede, cta, noteIcon, wordmark }: { name: string; lede: string; cta: string; noteIcon: ReactNode; wordmark?: boolean }) {
+function WinText({ name, lede, cta, noteIcon, logo }: { name: string; lede: string; cta: string; noteIcon: ReactNode; logo?: "nexus" | "checkpoint" }) {
   return (
     <div>
       <h2 className="nxlp-name" translate="no">
-        {wordmark ? (
-          <b className="nx-wordmark" role="img" aria-label={name} />
+        {logo ? (
+          <b className={logo === "nexus" ? "nx-wordmark" : "nxlp-cp"} role="img" aria-label={name} />
         ) : (
           <b>{name}</b>
         )}
@@ -110,7 +111,6 @@ export default function Portal() {
             </p>
           </div>
         </header>
-        <PortalClock />
 
         <main className="nxlp-stage nx-enter">
           <a className="nx-card nxlp-win l" href={INSPECTION_URL} aria-label="เข้าสู่ระบบ Checkpoint">
@@ -131,6 +131,7 @@ export default function Portal() {
             </div>
             <WinText
               name="Checkpoint"
+              logo="checkpoint"
               lede="ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ"
               cta="เข้าสู่ระบบ Checkpoint"
               noteIcon={
@@ -178,7 +179,7 @@ export default function Portal() {
             </div>
             <WinText
               name="Nexus"
-              wordmark
+              logo="nexus"
               lede="แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ"
               cta="เข้าสู่ระบบ Nexus"
               noteIcon={

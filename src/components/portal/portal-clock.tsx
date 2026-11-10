@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
 /**
- * ส่วนที่ผูกกับเวลาจริงของหน้าเลือกระบบ ( / ): นาฬิกาตัวเลข · คำทักตามช่วงเวลา · วงแหวนของวัน
- * (นาฬิกากับวงแหวนยกหน้าตามาจาก Dashboard)
+ * ส่วนที่ผูกกับเวลาจริงของหน้าเลือกระบบ ( / ): คำทักตามช่วงเวลา · วงแหวนของวัน (ยกหน้าตามาจาก Dashboard)
+ * นาฬิกามุมขวาบนเอาออกแล้ว 2569-11-10 — ผู้ใช้สั่ง เพราะซ้ำกับเวลากลางวงแหวน
  *
  * หน้านี้ถูก prerender เป็นหน้านิ่ง เวลาจึงต้องคิดฝั่ง client เท่านั้น (คิดฝั่ง server จะได้เวลาตอน build)
  * ใช้ useSyncExternalStore ให้ server กับรอบ hydrate แรกได้ค่า 0 ตรงกัน (แสดงขีดไว้ก่อน) แล้วค่อยเดินจริง
@@ -13,7 +13,6 @@ import { TH_TIME_ZONE } from "@/lib/utils";
  */
 
 const fmtTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: TH_TIME_ZONE });
-const fmtDate = new Intl.DateTimeFormat("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TH_TIME_ZONE });
 const fmtShort = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: TH_TIME_ZONE });
 
 function subscribe(onTick: () => void) {
@@ -32,25 +31,10 @@ function useThaiClock() {
   return {
     hour,
     hm: `${h}:${m}`,
-    ss: s,
-    date: fmtDate.format(d),
     shortDate: fmtShort.format(d),
     /** สัดส่วนของวันที่ผ่านมาแล้ว 0–1 */
     frac: (hour * 3600 + Number(m) * 60 + Number(s)) / 86400,
   };
-}
-
-export function PortalClock() {
-  const now = useThaiClock();
-  return (
-    <div className="nxlp-clock" aria-hidden>
-      <span className="nxlp-time">
-        {now ? now.hm : "--:--"}
-        <i>:{now ? now.ss : "--"}</i>
-      </span>
-      <span className="nxlp-date">{now?.date}</span>
-    </div>
-  );
 }
 
 /** "อรุณสวัสดิ์" 05–11 · "สวัสดีตอนบ่าย" 12–17 · "สวัสดีตอนค่ำ" ที่เหลือ — ก่อนรู้เวลาแสดง "สวัสดี" */

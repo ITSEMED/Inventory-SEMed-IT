@@ -30,10 +30,6 @@
 .nxlp-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
 .nxlp-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
 .nxlp-head p b { font-weight: 500; color: var(--nx-text); }
-.nxlp-clock { position: absolute; z-index: 2; top: 20px; right: 20px; display: grid; justify-items: end; gap: 2px; pointer-events: none; }
-.nxlp-time { font-family: var(--nx-mono); font-size: 18px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
-.nxlp-time i { display: none; font-style: normal; color: var(--nx-muted); }
-.nxlp-date { display: none; color: var(--nx-muted); font-size: 13px; }
 
 /* ── เวที 3D และหน้าต่างสองบาน ── */
 .nxlp-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; width: 100%; max-width: 1360px; margin-inline: auto; padding: 16px 16px 28px; box-sizing: border-box; }
@@ -106,6 +102,9 @@
 .nxlp[data-on="l"] .nxlp-win.l .nxlp-name b, .nxlp[data-on="r"] .nxlp-win.r .nxlp-name b { animation: nxlp-sheen 1.3s cubic-bezier(.16, 1, .3, 1); }
 /* บาน Nexus ใช้โลโก้ตัวอักษร: แสงกวาดชั้นเดิมวางทับสีโลหะของโลโก้ แล้วตัดด้วย mask แทน background-clip: text */
 .nxlp .nxlp-name b.nx-wordmark { height: clamp(28px, 8cqi, 48px); margin: 8px 0 6px; letter-spacing: 0; -webkit-background-clip: border-box; background-clip: border-box; background-image: linear-gradient(100deg, transparent 44%, #fff 50%, transparent 56%), var(--nx-wm); }
+/* บาน Checkpoint ใช้โลโก้ lockup (สัญลักษณ์ + ตัวอักษร) แบบเดียวกัน: สีจริงจากไฟล์ -dark ตัดรูปด้วยไฟล์ -currentcolor */
+.nxlp .nxlp-name b.nxlp-cp { display: block; height: clamp(32px, 9cqi, 56px); aspect-ratio: 6090 / 895; margin: 8px 0 6px; letter-spacing: 0; -webkit-background-clip: border-box; background-clip: border-box; background-image: linear-gradient(100deg, transparent 44%, #fff 50%, transparent 56%), url(/brand/checkpoint-lockup-dark.svg); -webkit-mask: url(/brand/checkpoint-lockup-currentcolor.svg) center / 100% 100% no-repeat; mask: url(/brand/checkpoint-lockup-currentcolor.svg) center / 100% 100% no-repeat; }
+@media (forced-colors: active) { .nxlp .nxlp-name b.nxlp-cp { background: CanvasText; forced-color-adjust: none; } }
 @keyframes nxlp-sheen { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
 .nxlp .nxlp-lede { margin-top: 6px; max-width: 46ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
 .nxlp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; }
@@ -133,9 +132,6 @@
   .nxlp-head { position: absolute; top: 22px; left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
   .nxlp-head .nx-mark { height: 30px; margin-bottom: 4px; }
   .nxlp-head h1 { font-size: 18px; }
-  .nxlp-clock { top: 26px; right: 32px; }
-  .nxlp-time { font-size: 30px; }
-  .nxlp-time i, .nxlp-date { display: inline; }
   .nasx.nxlp { height: 100dvh; min-height: 640px; grid-template-rows: minmax(0, 1fr); }
   .nxlp-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 3vw, 52px); align-content: center; padding: 132px clamp(24px, 4vw, 64px) 44px; perspective: 1700px; perspective-origin: 50% 46%; }
   .nxlp .nxlp-win { height: min(100%, 640px); min-height: 430px; padding: clamp(24px, 2.4vw, 36px); gap: 22px; }
