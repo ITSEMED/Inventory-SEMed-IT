@@ -2,11 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
-import { MovementsNxView, type MoveRef, type MoveRow } from "@/components/movements/movements-nx-view";
+import { MovementsNxView, type MoveDetail, type MoveRef, type MoveRow } from "@/components/movements/movements-nx-view";
 import { MOVEMENT_TYPE_LABEL_SHORT } from "@/lib/movement-type";
 import { STOCK_TXN_LABEL, kindOf, resolveMoveRange } from "@/lib/movements/movement-view.pure";
 import { requireAuth } from "@/lib/actions/_session";
-import { TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
+import { TH_TIME_ZONE, formatCurrency, formatDate, todayISOInThailand } from "@/lib/utils";
 import { viewGate } from "@/components/layout/require-view";
 
 export const dynamic = "force-dynamic";
@@ -46,10 +46,13 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
         employee: { select: { fullName: true } }, department: { select: { name: true } },
         approver: { select: { fullName: true } }, vendor: { select: { name: true } },
         repairTicket: { select: { ticketNo: true } },
+        createdAsset: { select: { assetId: true } }, site: { select: { name: true } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: ROW_CAP,
     }),
   ]);
+  /** แถวรายละเอียดในแผงที่กดขยาย — ค่าว่างไม่แสดง */
+  const details = (xs: (MoveDetail | null | false | undefined)[]): MoveDetail[] => xs.filter((x): x is MoveDetail => !!x && !!x.value);
 
   // เลขที่คำขอเบิก — StockTransaction เก็บแค่ id ของรายการ (ไม่มี Prisma relation) ต้องดึงตามทีหลัง แบบเดียวกับ stock/report/page.tsx
   const procItemIds = [...new Set(stockTxns.map((t) => t.procurementRequestItemId).filter((id): id is number => id != null))];
@@ -73,6 +76,14 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
       note: m.notes ?? "",
       refs: m.documentNo ? [{ label: m.documentNo, href: null }] : [],
       who: m.performedByEmail ?? "",
+      details: details([
+        { label: "ผู้รับ", value: m.toEmployee?.fullName ?? m.recipientName ?? "" },
+        { label: "แผนกที่รับ", value: m.toDepartment?.name ?? "" },
+        { label: "ที่ตั้งใหม่", value: m.toLocation ?? "" },
+        { label: "ผู้ส่งคืน / เจ้าของเดิม", value: m.fromEmployee?.fullName ?? "" },
+        { label: "แผนกเดิม", value: m.fromDepartment?.name ?? "" },
+        { label: "ที่ตั้งเดิม", value: m.fromLocation ?? "" },
+      ]),
     })),
     ...stockTxns.map((t) => {
       const requestNo = t.procurementRequestItemId != null ? requestNoOf.get(t.procurementRequestItemId) : undefined;
@@ -84,9 +95,14 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
       const person = join([t.employee?.fullName ?? t.recipientName, t.department?.name]);
       // ของเข้าคลัง (รับเข้า คืน ยกเลิกรายการเบิก) ปลายทางคือคลัง · ของออก ต้นทางคือคลัง · ปรับยอดไม่มีทิศ
       const incoming = t.txnType === "receive" || t.txnType === "return" || t.txnType === "cancel";
+      const approverName = t.approver?.fullName ?? t.approverName ?? null;
+      const requester = t.employee?.fullName ?? t.recipientName ?? "";
+      // ส่งมอบให้ลูกค้า: เดิมแสดงแค่ลูกค้า/ผู้อนุมัติ ชื่อผู้เบิกหาย (ผู้ใช้แจ้ง 2569-11-11) — ใส่ผู้เบิกนำหน้าเสมอ
       const recipient = t.issueType === "customer"
-        ? join([`ลูกค้า: ${t.recipientOrg ?? "-"}`, t.dataCategory, t.approver ? `อนุมัติ ${t.approver.fullName}` : null])
-        : t.repairTicket ? "เข้าใบซ่อม" : person;
+        ? join([person, t.recipientOrg ? `ลูกค้า: ${t.recipientOrg}` : null])
+        : t.repairTicket ? join(["เข้าใบซ่อม", person]) : person;
+      const isIssue = t.txnType === "issue" || t.txnType === "issue_cancelled";
+      const price = t.unitPrice != null ? Number(t.unitPrice) : null;
       return {
         order: t.createdAt.getTime(),
         key: `s${t.id}`, src: "s" as const, type: t.txnType, kind: kindOf("s", t.txnType),
@@ -98,6 +114,23 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
         to: t.txnType === "adjust" ? "" : incoming ? "คลัง" : recipient,
         note: t.note ?? "", refs,
         who: t.performedByEmail ?? "",
+        details: details([
+          isIssue && { label: "ผู้เบิก", value: requester },
+          isIssue && { label: "แผนกที่เบิก", value: t.department?.name ?? "" },
+          isIssue && t.issueType && { label: "ประเภทการเบิก", value: t.issueType === "customer" ? "ส่งมอบให้ลูกค้า" : "ใช้ในองค์กร" },
+          { label: "ลูกค้า / หน่วยงานที่รับ", value: t.recipientOrg ?? "" },
+          { label: "ประเภทข้อมูลที่ส่ง", value: t.dataCategory ?? "" },
+          { label: "ผู้อนุมัติ", value: approverName ?? "" },
+          t.createdAsset && { label: "เลขครุภัณฑ์ที่ออกให้", value: t.createdAsset.assetId, href: `/assets/item/${t.createdAsset.assetId}` },
+          { label: "สาขา / อาคาร", value: t.site?.name ?? "" },
+          t.txnType === "return" && { label: "ผู้คืน", value: requester },
+          t.txnType === "receive" && { label: "ร้านที่ซื้อ", value: t.vendor?.name ?? "" },
+          price != null && { label: "ราคาต่อหน่วย", value: `${formatCurrency(price)} · รวม ${formatCurrency(price * t.quantity)}` },
+          t.warrantyEnd && { label: "ประกันถึง", value: formatDate(t.warrantyEnd) },
+          t.partWarrantyEnd && { label: "ประกันอะไหล่ถึง", value: formatDate(t.partWarrantyEnd) },
+          { label: "จำนวน", value: `${t.quantity.toLocaleString("en-US")} ${t.stockItem.unit} · คงเหลือหลังรายการ ${t.balanceAfter.toLocaleString("en-US")} ${t.stockItem.unit}` },
+          todayISOInThailand(t.createdAt) !== t.txnDate.toISOString().slice(0, 10) && { label: "วันที่ของรายการ (ลงย้อนหลัง)", value: formatDate(t.txnDate) },
+        ]),
       };
     }),
   ].sort((a, b) => b.order - a.order);

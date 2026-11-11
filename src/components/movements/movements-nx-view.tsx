@@ -22,6 +22,8 @@ import "./nx-movements.css";
  * วันที่และเวลาทุกค่า server จัดตามเวลาไทยมาแล้ว (day = yyyy-mm-dd, time = HH:mm) ไฟล์นี้ไม่อ่านเวลาปัจจุบัน
  */
 export type MoveRef = { label: string; href: string | null };
+/** ช่องเพิ่มเติมในแผงที่กดขยาย (ผู้เบิก แผนก ผู้อนุมัติ เลขครุภัณฑ์ ราคา ฯลฯ) — server คัดค่าว่างออกแล้ว */
+export type MoveDetail = { label: string; value: string; href?: string };
 
 export type MoveRow = {
   key: string;
@@ -38,6 +40,7 @@ export type MoveRow = {
   from: string; to: string;
   note: string; refs: MoveRef[];
   who: string;
+  details: MoveDetail[];
 };
 
 const PER_PAGE = 50;
@@ -176,6 +179,7 @@ export function MovementsNxView({ rows, rangeKey, fromDay, toDay, capped }: {
         "วันที่": dayText(r.day, true), "เวลา": r.time, "แหล่ง": r.src === "a" ? "อุปกรณ์" : "คลังสิ้นเปลือง", "ชนิด": r.label,
         "รหัส": r.code, "รายการ": r.name, "จำนวน": r.qty ?? "", "หน่วย": r.unit, "จาก": r.from, "ไป": r.to,
         "อ้างอิง": r.refs.map((x) => x.label).join(", "), "หมายเหตุ": r.note, "ผู้ทำรายการ": r.who,
+        "รายละเอียด": r.details.map((d) => `${d.label}: ${d.value}`).join(" · "),
       })));
     } catch (e) { toast.error(`ส่งออก Excel ไม่สำเร็จ: ${(e as Error).message}`); }
     finally { setExporting(false); }
@@ -217,6 +221,7 @@ export function MovementsNxView({ rows, rangeKey, fromDay, toDay, capped }: {
           <tr className="nxmv-x">
             <td colSpan={8}>
               <dl>
+                {r.details.map((d) => <Fragment key={d.label}>{cell(d.label, d.href ? <Link href={d.href} className="nxmv-open" translate="no">{d.value}</Link> : d.value)}</Fragment>)}
                 {cell("จาก", r.from)}
                 {cell("ไป", r.to)}
                 {cell("วันที่ทำรายการ", `${dayText(r.day, true)} เวลา ${r.time} น.`)}
