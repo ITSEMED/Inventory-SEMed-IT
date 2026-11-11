@@ -11,7 +11,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.9.0";
+export const AGENT_CURRENT_VERSION = "1.9.1";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -101,9 +101,11 @@ $LogFile       = Join-Path $DataDir "agent.log"
 $VersionFile   = Join-Path $DataDir "version.txt"
 $ScriptPath    = Join-Path $DataDir "${AGENT_SCRIPT_FILENAME}"
 $UninstallKey  = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SEMedAgentComputers"
-$IconPngPath   = Join-Path $DataDir "logo.png"
-$IconIcoPath   = Join-Path $DataDir "logo.ico"
-# Icon mark cropped from the SEMed logo, embedded so the installer is self-contained (no
+# New file names (not logo.ico) since the Nexus X mark (2569-11-11): Windows caches shortcut icons
+# by path, so rewriting logo.ico in place would keep showing the old mark until the cache is rebuilt.
+$IconPngPath   = Join-Path $DataDir "logo-nexus.png"
+$IconIcoPath   = Join-Path $DataDir "logo-nexus.ico"
+# Icon mark (the website's Nexus X favicon), embedded so the installer is self-contained (no
 # separate asset to fetch). Converted to a real .ico at install time via System.Drawing so
 # no image tool is needed on the build side - just a base64 PNG.
 $IconBase64 = "${AGENT_ICON_BASE64}"
@@ -1430,14 +1432,17 @@ function Install-FullScanShortcut {
     # shortcut first so already-enrolled machines don't end up with two shortcuts after self-update.
     $oldShortcutPath = Join-Path $desktop "SEMed Agent - Scan now.lnk"
     if (Test-Path $oldShortcutPath) { Remove-Item -Path $oldShortcutPath -Force -ErrorAction SilentlyContinue }
-    $shortcutPath = Join-Path $desktop "SEMed Nexus Agent.lnk"
+    # Renamed again 2569-11-11 ("SEMed Nexus Agent" -> "Nexus Agent") - same clean-up of the old name.
+    $prevShortcutPath = Join-Path $desktop "SEMed Nexus Agent.lnk"
+    if (Test-Path $prevShortcutPath) { Remove-Item -Path $prevShortcutPath -Force -ErrorAction SilentlyContinue }
+    $shortcutPath = Join-Path $desktop "Nexus Agent.lnk"
     if (Test-Path $shortcutPath) { return }
     $wsh = New-Object -ComObject WScript.Shell
     $shortcut = $wsh.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = "powershell.exe"
     $shortcut.Arguments = "-NoExit -NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode fullscan"
     $shortcut.WorkingDirectory = $DataDir
-    $shortcut.Description = "Sync this machine's data to SEMed Nexus immediately - use right after a hardware upgrade instead of waiting ~20 minutes"
+    $shortcut.Description = "Sync this machine's data to Nexus immediately - use right after a hardware upgrade instead of waiting ~20 minutes"
     if (Install-IconFile) { $shortcut.IconLocation = $IconIcoPath }
     $shortcut.Save()
     Write-AgentLog "created full-scan desktop shortcut"
@@ -1468,7 +1473,7 @@ function Repair-ScheduledTaskSettings {
 
 function Add-UninstallEntry {
   New-Item -Path $UninstallKey -Force | Out-Null
-  Set-ItemProperty $UninstallKey -Name DisplayName     -Value "SEMed IT - Agent Computers"
+  Set-ItemProperty $UninstallKey -Name DisplayName     -Value "Nexus Agent"
   Set-ItemProperty $UninstallKey -Name DisplayVersion  -Value $AgentVersion
   Set-ItemProperty $UninstallKey -Name Publisher       -Value "SEMed IT"
   Set-ItemProperty $UninstallKey -Name InstallLocation -Value $DataDir
@@ -1552,6 +1557,7 @@ function Uninstall-Agent {
     # Remove both the old and new shortcut name - a machine uninstalled before its next self-update
     # may still be on the old name.
     Remove-Item -Path (Join-Path $desktop "SEMed Agent - Scan now.lnk") -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $desktop "Nexus Agent.lnk") -Force -ErrorAction SilentlyContinue
     Remove-Item -Path (Join-Path $desktop "SEMed Nexus Agent.lnk") -Force -ErrorAction SilentlyContinue
   } catch {}
   Write-Host "Uninstalled. Scheduled tasks, Control Panel entry, shortcut, and local files removed."
@@ -1570,9 +1576,31 @@ try {
   # marker file gates it to run exactly once per machine, not every heartbeat forever. The
   # shortcut/uninstall-entry IconLocation already points at this same $IconIcoPath, so rewriting
   # the file's bytes in place is enough - nothing else needs to be redone.
-  $IconV2Marker = Join-Path $DataDir "icon-v2.marker"
-  if (-not (Test-Path $IconV2Marker)) {
-    if (Install-IconFile) { New-Item -ItemType File -Path $IconV2Marker -Force | Out-Null }
+  # v3 (2569-11-11): the icon became the website's Nexus X mark under a new file name, so the
+  # shortcut and the Control Panel entry are re-pointed at it here, then the old logo files go.
+  $IconV3Marker = Join-Path $DataDir "icon-v3.marker"
+  if (-not (Test-Path $IconV3Marker)) {
+    if (Install-IconFile) {
+      try {
+        $lnk = Join-Path ([Environment]::GetFolderPath("CommonDesktopDirectory")) "Nexus Agent.lnk"
+        if (Test-Path $lnk) {
+          $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          $sc.IconLocation = $IconIcoPath
+          $sc.Save()
+        }
+        if (Test-Path $UninstallKey) {
+          Set-ItemProperty $UninstallKey -Name DisplayIcon -Value $IconIcoPath
+          Set-ItemProperty $UninstallKey -Name DisplayName -Value "Nexus Agent"
+        }
+        foreach ($old in @("logo.ico", "logo.png", "icon-v2.marker")) {
+          Remove-Item -Path (Join-Path $DataDir $old) -Force -ErrorAction SilentlyContinue
+        }
+        New-Item -ItemType File -Path $IconV3Marker -Force | Out-Null
+        Write-AgentLog "switched icon to Nexus X mark"
+      } catch {
+        Write-AgentLog "icon v3 switch failed: $($_.Exception.Message)"
+      }
+    }
   }
   Repair-ScheduledTaskSettings
   if ($Mode -eq "fullscan") {
@@ -1580,7 +1608,7 @@ try {
     Send-FullScan
     if ($Host.Name -eq "ConsoleHost" -and [Environment]::UserInteractive) {
       Write-Host ""
-      Write-Host "Full scan complete - fresh data sent to SEMed Nexus."
+      Write-Host "Full scan complete - fresh data sent to Nexus."
     }
   } else {
     Write-VersionFile "heartbeat"; Send-Heartbeat
