@@ -160,6 +160,17 @@ export const getStockVariantLabels = unstable_cache(
   { revalidate: LOOKUP_TTL, tags: [LOOKUP_TAGS.stockVariantLabels] },
 );
 
+/** ชื่อรายการและรุ่นของคลังที่มีอยู่แล้ว — ตัวเลือกของช่องชื่อ/รุ่นในฟอร์มแก้ไข (หน้า /stock คิดจากแถวที่โหลดมาแล้วแทน) */
+export const getStockNamesAndModels = unstable_cache(
+  async () => {
+    const rows = await prisma.stockItem.findMany({ where: { isActive: true }, select: { name: true, model: true } });
+    const uniq = (xs: (string | null)[]) => [...new Set(xs.map((x) => x?.trim()).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "th"));
+    return { names: uniq(rows.map((r) => r.name)), models: uniq(rows.map((r) => r.model)) };
+  },
+  ["lk:stock-names-models"],
+  { revalidate: LOOKUP_TTL },
+);
+
 /** ชื่อช่างที่เคยกรอกไว้จริง (งาน PM + ใบซ่อมภายใน) — ช่างจากผู้รับเหมารายเดิม/ทีม IT เอง มาซ่อมซ้ำบ่อย
  *  ไม่อยากให้พิมพ์ชื่อเองทุกครั้ง */
 export const getTechnicianNames = unstable_cache(

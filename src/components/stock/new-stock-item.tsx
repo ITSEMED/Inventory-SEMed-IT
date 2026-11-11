@@ -12,11 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
+import { StockIdentityFields, StockImagePicker } from "./stock-identity-fields";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { createStockItem } from "@/lib/actions/stock";
+import { createStockItem, uploadStockItemImage } from "@/lib/actions/stock";
 import { cn } from "@/lib/utils";
 import { NX_DIALOG } from "@/components/design/design-actions";
 import "@/components/pm/nx-pm-dialogs.css";
@@ -31,7 +32,7 @@ type Category = { id: number; code: string; nameTh: string };
 
 const NUMERIC_ONLY = /^\d+$/;
 
-export function NewStockItem({ categories, brands = [], units = [], locations = [], variantLabels = [], triggerClassName }: { /** หน้าในธีม nx ส่งคลาสปุ่มของธีมมาแทน (ปุ่มกลางถูก reset ของ .nasx ล้างกรอบ) */ triggerClassName?: string; categories: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
+export function NewStockItem({ categories, brands = [], names = [], models = [], units = [], locations = [], variantLabels = [], triggerClassName }: { /** หน้าในธีม nx ส่งคลาสปุ่มของธีมมาแทน (ปุ่มกลางถูก reset ของ .nasx ล้างกรอบ) */ triggerClassName?: string; categories: Category[]; brands?: string[]; /** ชื่อรายการที่มีอยู่แล้ว — เลือกชื่อเดิมเพื่อให้รวมกลุ่มเดียวกัน */ names?: string[]; models?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState("");
@@ -47,6 +48,7 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
   const [unitPrice, setUnitPrice] = useState("");
   const [initialQty, setInitialQty] = useState("");
   const [canConvertToAsset, setCanConvertToAsset] = useState(false);
+  const [image, setImage] = useState<File | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -57,7 +59,7 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
   const isDirty = open && (
     name !== "" || brand !== "" || model !== "" || variantLabel !== "" || sku !== "" ||
     barcode !== "" || categoryId !== "" || unit !== "ชิ้น" || reorderLevel !== "" ||
-    location !== "" || unitPrice !== "" || initialQty !== "" || canConvertToAsset
+    location !== "" || unitPrice !== "" || initialQty !== "" || canConvertToAsset || image !== null
   );
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
@@ -86,9 +88,16 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
         canConvertToAsset,
       });
       if (res.ok) {
+        // รูปอัปโหลดหลังสร้างรายการ (ต้องมี id ก่อน) · อัปโหลดไม่ผ่าน = รายการยังอยู่ ให้เพิ่มรูปที่หน้ารายละเอียดได้
+        if (image && res.id) {
+          const fd = new FormData();
+          fd.append("file", image);
+          const up = await uploadStockItemImage(res.id, fd);
+          if (!up.ok) toast.error(`เพิ่มรายการแล้ว แต่อัปโหลดรูปไม่สำเร็จ: ${up.error ?? "ไม่ทราบสาเหตุ"} — เพิ่มรูปได้ที่หน้ารายละเอียด`);
+        }
         toast.success("เพิ่มรายการสต๊อกเรียบร้อย");
         setOpen(false);
-        setName(""); setBrand(""); setModel(""); setVariantLabel(""); setSku(""); setBarcode(""); setCategoryId(""); setUnit("ชิ้น"); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false);
+        setName(""); setBrand(""); setModel(""); setVariantLabel(""); setSku(""); setBarcode(""); setCategoryId(""); setUnit("ชิ้น"); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false); setImage(null);
       } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
   }
@@ -112,20 +121,16 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
             <FormErrorSummary ref={summaryRef} errors={errors} />
             <section className="nxpw-sec">
               <div className="nxpw-sh"><h3>ของชิ้นนี้คืออะไร</h3></div>
-              <Field label="ชื่อรายการ" required error={errors.name} id="f-name">
-                <Input value={name} onChange={(e) => { setName(e.target.value); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }} placeholder="เช่น สาย HDMI 1.5m" />
-              </Field>
-              <div className="nxqd-g3">
-                <Field label="ยี่ห้อ">
-                  <Combobox value={brand} onChange={setBrand} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
-                </Field>
-                <Field label="รุ่น">
-                  <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="เช่น Cat6" />
-                </Field>
-                <Field label="สี / ตัวเลือก" hint="รุ่นเดียวกันคนละสีหรือขนาด ให้เพิ่มเป็นรายการแยก">
-                  <Combobox value={variantLabel} onChange={setVariantLabel} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น สีดำ" />
-                </Field>
-              </div>
+              <StockIdentityFields
+                value={{ brand, name, model, variantLabel }}
+                onChange={(k, v) => {
+                  if (k === "brand") setBrand(v); else if (k === "model") setModel(v); else if (k === "variantLabel") setVariantLabel(v);
+                  else { setName(v); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }
+                }}
+                nameError={errors.name} brands={brands} names={names} models={models} variantLabels={variantLabels}
+                categoryName={categories.find((c) => String(c.id) === categoryId)?.nameTh ?? null}
+              />
+              <StockImagePicker file={image} onChange={setImage} />
             </section>
             <section className="nxpw-sec">
               <div className="nxpw-sh"><h3>นับและเก็บ</h3></div>

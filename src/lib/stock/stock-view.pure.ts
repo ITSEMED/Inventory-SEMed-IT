@@ -23,8 +23,6 @@ export type StockRow = {
   canConvertToAsset: boolean;
   /** ร้านที่ซื้อครั้งล่าสุด (จากประวัติ receive) — ไม่ใช่ผู้ขายคงที่ของสินค้า */
   latestVendor: string | null;
-  /** จำนวนรายการอื่นที่ name+brand+model เดียวกัน (คนละสี/ตัวเลือก) — ไม่รวมแถวนี้เอง */
-  siblingCount: number;
 };
 
 /** out = หมด · low = เหลือไม่เกินจุดสั่งซื้อ · ok = มีของพอ (รวมรายการที่ยังไม่ตั้งจุดสั่งซื้อและยังมีของ) */
@@ -107,4 +105,61 @@ export function compareStock(sort: StockSort): (a: Sortable, b: Sortable) => num
     };
     default: return (a, b) => LEVEL_RANK[stockLevel(a.onHand, a.reorderLevel)] - LEVEL_RANK[stockLevel(b.onHand, b.reorderLevel)] || byName(a, b);
   }
+}
+
+/* ── จัดกลุ่มตามชนิดของ + ป้ายสี + เตือนชื่อซ้ำยี่ห้อ/รุ่น (docs/mockups/stock-naming-d.html, ผู้ใช้เลือก 2569-11-11) ── */
+
+/** คีย์ของกลุ่ม: ชื่อรายการแบบไม่สนตัวพิมพ์เล็ก-ใหญ่และช่องว่าง — "แฟลชไดรฟ์  USB 2.0" กับ "แฟลชไดรฟ์ usb 2.0" อยู่กลุ่มเดียวกัน */
+export function stockGroupKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export type StockGroup<T> = { key: string; rows: T[] };
+
+/** รวมแถวที่ชื่อเดียวกันเป็นกลุ่ม ลำดับกลุ่มตามแถวแรกที่เจอ (รับแถวที่เรียงแล้ว ลำดับการเรียงจึงยังมีผล) · แถวในกลุ่มคงลำดับเดิม */
+export function groupStockRows<T extends { name: string }>(rows: T[]): StockGroup<T>[] {
+  const byKey = new Map<string, StockGroup<T>>();
+  const out: StockGroup<T>[] = [];
+  for (const r of rows) {
+    const key = stockGroupKey(r.name);
+    let g = byKey.get(key);
+    if (!g) { g = { key, rows: [] }; byKey.set(key, g); out.push(g); }
+    g.rows.push(r);
+  }
+  return out;
+}
+
+/** สรุปหัวกล่อง: หมวดและหน่วยแสดงเมื่อทุกแถวตรงกันเท่านั้น (ต่างหน่วยกันบวกยอดไม่ได้ → total = null) */
+export function stockGroupSummary(rows: { onHand: number; unit: string; categoryName: string | null }[]): { total: number | null; unit: string | null; categoryName: string | null } {
+  const units = new Set(rows.map((r) => r.unit));
+  const cats = new Set(rows.map((r) => r.categoryName));
+  const unit = units.size === 1 ? rows[0]?.unit ?? null : null;
+  return {
+    total: unit != null ? rows.reduce((s, r) => s + Math.max(0, r.onHand), 0) : null,
+    unit,
+    categoryName: cats.size === 1 ? rows[0]?.categoryName ?? null : null,
+  };
+}
+
+/** ชื่อสีที่รู้จัก → สีจริงของป้าย · ค่าอื่น (เช่น "1.5 m") คืน null = ป้ายเทาเหมือนเดิม */
+const SWATCH: Record<string, string> = {
+  ดำ: "#111318", black: "#111318", ขาว: "#f8fafc", white: "#f8fafc", เทา: "#9ca3af", gray: "#9ca3af", grey: "#9ca3af",
+  เงิน: "#c0c4cc", silver: "#c0c4cc", แดง: "#dc2626", red: "#dc2626", ชมพู: "#ec4899", pink: "#ec4899",
+  ส้ม: "#f97316", orange: "#f97316", เหลือง: "#eab308", yellow: "#eab308", เขียว: "#16a34a", green: "#16a34a",
+  ฟ้า: "#38bdf8", "sky blue": "#38bdf8", น้ำเงิน: "#2563eb", blue: "#2563eb", กรม: "#1e3a8a", กรมท่า: "#1e3a8a", navy: "#1e3a8a",
+  ม่วง: "#7c3aed", purple: "#7c3aed", น้ำตาล: "#92400e", brown: "#92400e", ทอง: "#ca8a04", gold: "#ca8a04", ครีม: "#f5e6c8", cream: "#f5e6c8",
+};
+export function stockSwatch(label: string | null | undefined): string | null {
+  if (!label) return null;
+  const k = label.trim().toLowerCase().replace(/^สี\s*/, "");
+  return SWATCH[k] ?? null;
+}
+
+/** สีที่ใช้บ่อย — ปุ่มลัดในฟอร์ม */
+export const STOCK_QUICK_COLORS = ["ดำ", "ขาว", "เทา", "น้ำเงิน", "เขียว", "แดง"] as const;
+
+/** คำในชื่อรายการที่ซ้ำกับยี่ห้อ/รุ่น (ไม่สนตัวพิมพ์) — ใช้เตือนเบา ๆ ในฟอร์ม ยังบันทึกได้ · คำสั้นกว่า 2 ตัวอักษรไม่นับ */
+export function nameRepeats(name: string, brand: string, model: string): string[] {
+  const n = name.toLowerCase();
+  return [brand, model].map((v) => v.trim()).filter((v) => v.length >= 2 && n.includes(v.toLowerCase()));
 }

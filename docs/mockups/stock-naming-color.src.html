@@ -1,0 +1,192 @@
+<title>คลัง: ชื่อ ยี่ห้อ รุ่น และป้ายสี</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /stock — 3 เรื่องที่ผู้ใช้ถาม 2569-11-11:
+   1) การ์ดในคลัง: ยี่ห้อ/รุ่น/หมวด กลืนกันเป็นบรรทัดจางเดียว → แยกน้ำหนัก (ยี่ห้อเข้ม · รุ่นตัวพิมพ์ mono · หมวดเป็นป้าย)
+   2) ป้าย "สี / ตัวเลือก" ให้เห็นสีจริง — แบบ A จุดสีในป้าย · แบบ B ป้ายพื้นสีอ่อน (ค่าที่ไม่ใช่ชื่อสี เช่น 1.5 m คงเป็นป้ายเทาเหมือนเดิม)
+   3) ฟอร์มเพิ่มรายการ: ชื่อรายการ = ของนี้คืออะไร ไม่ต้องใส่ยี่ห้อ/รุ่น + ตัวอย่างสดว่าจะโชว์ในคลังอย่างไร + เตือนเมื่อพิมพ์ยี่ห้อซ้ำในชื่อ
+   ข้อมูลในการ์ดเป็นของจริงในคลังตอนนี้ (ชื่อที่แก้ให้สั้นลงแล้ว = ข้อเสนอ ยังไม่ได้แก้ในฐานข้อมูล) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/stock/nx-stock.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 72ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 28px; }
+.mk-h { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+.mk-sub { margin: 0 0 14px; font-size: 14px; color: var(--nx-muted); }
+.mk-lbl { font-size: 13px; color: var(--nx-muted); margin: 0 0 8px; letter-spacing: .02em; }
+.mk-old .nxsk-card { opacity: .8; }
+
+/*__NEW_START__ ของใหม่ — ต่อท้าย nx-stock.css ตอนลงโค้ด */
+/* บรรทัดรอง: ยี่ห้อเข้ม · รุ่น mono · หมวดเป็นป้ายเล็ก */
+.nxsk-nm .nxsk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 13.5px; color: var(--nx-muted); }
+.nxsk-meta .br { color: var(--nx-text); font-weight: 600; letter-spacing: .01em; }
+.nxsk-meta .md { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; color: var(--nx-soft); padding: 1px 7px; border-radius: 6px; background: rgb(var(--nx-w) / .06); }
+.nxsk-meta .ct { font-size: 13px; color: var(--nx-muted); padding: 1px 9px; border-radius: 999px; border: 1px solid var(--nx-line); }
+.nxsk-meta .none { font-style: italic; }
+.nxsk-meta .sib { font-size: 13px; }
+/* ชื่อบรรทัดแรก: ยี่ห้อนำหน้า ตัวหนา คั่นด้วยเส้นบาง แล้วตามด้วยชื่อ และป้ายสี */
+.nxsk-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; }
+.nxsk-t .brt { font-size: 15.5px; font-weight: 700; letter-spacing: .01em; color: var(--nx-text); padding-right: 10px; margin-right: 10px; border-right: 1px solid var(--nx-line-hi); line-height: 1.2; }
+.nxsk-t .brt.none { font-weight: 400; font-style: italic; color: var(--nx-muted); font-size: 14px; }
+.nxsk-t a { margin-right: 8px; font-weight: 400; color: var(--nx-soft); }
+.nxsk-t em { margin-left: 0 !important; }
+/* ป้ายสี: --sw = สีจริงของชื่อสี (จับคู่จากคำ ดำ/ขาว/น้ำเงิน/เขียว/...) ไม่ใช่ชื่อสี = ไม่มี --sw ป้ายเทาเดิม */
+.nxsk-nm em.sw { display: inline-flex; align-items: center; gap: 7px; vertical-align: 2px; }
+.nxsk-nm em.sw::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgb(var(--nx-w) / .35); }
+/* แบบ B: ป้ายพื้นสีอ่อน + ขอบสีเดียวกัน */
+.mk-b .nxsk-nm em.sw { background: color-mix(in srgb, var(--sw) 16%, transparent); border-color: color-mix(in srgb, var(--sw) 55%, var(--nx-line-hi)); color: var(--nx-text); }
+/* ฟอร์ม: ตัวอย่างสดของการ์ด + เตือนยี่ห้อซ้ำ */
+.mk-form { max-width: 760px; padding: 22px 24px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); display: grid; gap: 16px; }
+.mk-form h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.mk-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
+.mk-g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@container (max-width: 640px) { .mk-g, .mk-g2 { grid-template-columns: minmax(0, 1fr); } }
+.mk-f { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.mk-f label { font-size: 13px; font-weight: 500; color: var(--nx-soft); }
+.mk-f label b { color: var(--nx-crit); font-weight: 500; }
+.mk-f small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.mk-f small.warn { color: var(--nx-warn); }
+.mk-in { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.mk-in.warn { border-color: color-mix(in srgb, var(--nx-warn) 70%, transparent); }
+.mk-sws { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-sws button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.mk-sws button::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgb(var(--nx-w) / .35); }
+.mk-sws button[aria-pressed="true"] { border-color: var(--nx-text); color: var(--nx-text); }
+.mk-prev { padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); }
+.mk-prev .mk-lbl { margin-bottom: 6px; }
+.mk-prev .nxsk-nm a { font-size: 15.5px; font-weight: 500; }
+</style>
+
+<div class="nasx">
+  <div class="mk-bar">
+    <p><b>คลังอุปกรณ์สิ้นเปลือง รอบ 2</b> — ป้ายสีแบบ B (เลือกแล้ว) · <b>ยี่ห้อย้ายขึ้นนำหน้าชื่อเป็นตัวหนา</b> ของชนิดเดียวกัน ความจุเท่ากัน สีเดียวกัน ก็ยังแยกได้ตั้งแต่คำแรกของบรรทัด · รุ่นอยู่บรรทัดสองเป็นกรอบตัวพิมพ์</p>
+  </div>
+  <div class="mk-wrap nxsk mk-b">
+    <section>
+      <h2 class="mk-h">1 · โจทย์: แฟลชไดรฟ์ 32 GB สีเขียว 2 ยี่ห้อ</h2>
+      <p class="mk-sub">ชื่อเหมือนกันทุกตัวอักษร สีเหมือนกัน — ที่ต่างคือยี่ห้อกับรุ่น จึงให้ยี่ห้อเป็นคำแรกที่ตาเห็น (แถว Kingston เป็นข้อมูลตัวอย่าง ไม่มีในคลังจริง)</p>
+      <p class="mk-lbl">เดิม</p>
+      <div class="nxsk-shelf mk-old">
+        <article class="nxsk-card ok"><label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em>เขียว</em><span>Sandisk · Cruzer Blade · อุปกรณ์เสริม</span></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>8<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:60%"></i></div></div>
+          <div class="nxsk-loc">ตู้ 2<small>฿159.00 / ชิ้น</small></div><div></div></article>
+        <article class="nxsk-card ok"><label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em>เขียว</em><span>Kingston · DataTraveler Exodia · อุปกรณ์เสริม</span></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>5<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:45%"></i></div></div>
+          <div class="nxsk-loc">ตู้ 2<small>฿189.00 / ชิ้น</small></div><div></div></article>
+      </div>
+      <p class="mk-lbl" style="margin-top:18px">ใหม่</p>
+      <div class="nxsk-shelf">
+        <article class="nxsk-card ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Sandisk</b><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em class="sw" style="--sw:#16a34a">เขียว</em></div>
+            <div class="nxsk-meta"><span class="md">Cruzer Blade</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>8<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:60%"></i></div></div>
+          <div class="nxsk-loc">ตู้ 2<small>฿159.00 / ชิ้น</small></div>
+          <div></div>
+        </article>
+        <article class="nxsk-card ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Kingston</b><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em class="sw" style="--sw:#16a34a">เขียว</em></div>
+            <div class="nxsk-meta"><span class="md">DataTraveler Exodia</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>5<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:45%"></i></div></div>
+          <div class="nxsk-loc">ตู้ 2<small>฿189.00 / ชิ้น</small></div>
+          <div></div>
+        </article>
+      </div>
+    </section>
+    <section>
+      <h2 class="mk-h">2 · ของในคลังจริง หลังย้ายหมวดและแก้ชื่อ</h2>
+      <p class="mk-sub">ชื่อที่ซ้ำยี่ห้อ/รุ่นถูกตัดออก · สายแลน สายรัดสายไฟ หัวแลน Plug boots ย้ายเข้าหมวดใหม่ "วัสดุสิ้นเปลือง"</p>
+      <div class="nxsk-shelf">
+        <article class="nxsk-card ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">GLINK</b><a href="#">สายแลน ยาว 10 เมตร</a><em class="sw" style="--sw:#2563eb">น้ำเงิน</em></div>
+            <div class="nxsk-meta"><span class="md">CAT6</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>12<small>เส้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:70%"></i></div></div>
+          <div class="nxsk-loc">ห้องไอที<small>฿120.00 / เส้น</small></div>
+          <div></div>
+        </article>
+        <article class="nxsk-card low">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">AOC</b><a href="#">ชุดเมาส์ + คีย์บอร์ด</a><em class="sw" style="--sw:#111318">ดำ</em></div>
+            <div class="nxsk-meta"><span class="md">KM230</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>2<small>ชุด</small></b><span class="nxsk-st low">ใกล้หมด</span></div><div class="nxsk-bul"><i style="width:25%"></i></div></div>
+          <div class="nxsk-loc">ห้องไอที<small>฿390.00 / ชุด</small></div>
+          <div></div>
+        </article>
+        <article class="nxsk-card ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Tp-link</b><a href="#">ตัวแปลง USB เป็นแลน Gigabit</a><em class="sw" style="--sw:#111318">ดำ</em></div>
+            <div class="nxsk-meta"><span class="md">UE300</span><span class="ct">อุปกรณ์เสริม</span><span class="sib">· มีอีก 1 ตัวเลือก</span></div></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>3<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:50%"></i></div></div>
+          <div class="nxsk-loc">ห้องไอที<small>฿290.00 / ชิ้น</small></div>
+          <div></div>
+        </article>
+        <article class="nxsk-card ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">LINK</b><a href="#">หัวแลน RJ45 CAT6</a></div>
+            <div class="nxsk-meta"><span class="md">US-1002AA</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>100<small>หัว</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:80%"></i></div></div>
+          <div class="nxsk-loc">ห้องไอที<small>฿5.00 / หัว</small></div>
+          <div></div>
+        </article>
+        <article class="nxsk-card out">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก"></label>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt none">ไม่ระบุยี่ห้อ</b><a href="#">สาย HDMI</a><em>1.5 m</em></div>
+            <div class="nxsk-meta"><span class="ct">อุปกรณ์เสริม</span></div></div>
+          <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>เส้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><i style="width:0%"></i></div></div>
+          <div class="nxsk-loc"><span class="nxsk-cnt">ยังไม่ระบุที่เก็บ</span><small>ยังไม่มีราคา</small></div>
+          <div></div>
+        </article>
+      </div>
+      <p class="mk-sub" style="margin-top:10px">ราคาและจำนวนเป็นตัวเลขสมมติ · ไม่มียี่ห้อ = คำว่า "ไม่ระบุยี่ห้อ" ตัวจางในตำแหน่งเดียวกัน แถวยังตรงกัน</p>
+    </section>
+    <section>
+      <h2 class="mk-h">3 · ฟอร์มเพิ่มรายการ — ส่วน "ของชิ้นนี้คืออะไร"</h2>
+      <p class="mk-sub">ยี่ห้อย้ายมาเป็นช่องแรก เพราะเป็นตัวที่แยกของออกจากกัน · ส่วนอื่นของฟอร์มเหมือนเดิมทุกช่อง</p>
+      <div class="mk-form">
+        <h3>ของชิ้นนี้คืออะไร</h3>
+        <div class="mk-g">
+          <div class="mk-f"><label for="b">ยี่ห้อ</label><input id="b" class="mk-in" value="RAPOO"><small>ใช้แยกของชนิดเดียวกันออกจากกัน</small></div>
+          <div class="mk-f"><label for="n">ชื่อรายการ <b>*</b></label>
+            <input id="n" class="mk-in warn" value="เมาส์ RAPOO X130PRO">
+            <small class="warn">มี "RAPOO" และ "X130PRO" ซ้ำกับช่องยี่ห้อ/รุ่น — ชื่อใส่แค่ว่าเป็นของอะไร เช่น "เมาส์" (บันทึกได้ตามเดิม)</small>
+          </div>
+          <div class="mk-f"><label for="m">รุ่น</label><input id="m" class="mk-in" value="X130PRO"></div>
+        </div>
+        <div class="mk-f"><label>สี / ตัวเลือก</label>
+          <div class="mk-sws" role="group" aria-label="สีที่ใช้บ่อย">
+            <button type="button" aria-pressed="true" style="--sw:#111318">ดำ</button>
+            <button type="button" aria-pressed="false" style="--sw:#f8fafc">ขาว</button>
+            <button type="button" aria-pressed="false" style="--sw:#2563eb">น้ำเงิน</button>
+            <button type="button" aria-pressed="false" style="--sw:#16a34a">เขียว</button>
+            <button type="button" aria-pressed="false" style="--sw:#9ca3af">เทา</button>
+          </div>
+          <small>กดสีที่ใช้บ่อย หรือพิมพ์เองได้เหมือนเดิม (เช่น 1.5 m) · รุ่นเดียวกันคนละสีหรือขนาด ให้เพิ่มเป็นรายการแยก</small>
+        </div>
+        <div class="mk-prev">
+          <p class="mk-lbl">จะแสดงในคลังแบบนี้</p>
+          <div class="nxsk-nm"><div class="nxsk-t"><b class="brt" id="pb">RAPOO</b><a href="#" id="pn">เมาส์ RAPOO X130PRO</a><em class="sw" style="--sw:#111318">ดำ</em></div>
+            <div class="nxsk-meta"><span class="md" id="pm">X130PRO</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+(function(){const r=document.documentElement;const d=()=>{const t=r.getAttribute('data-theme');r.classList.toggle('dark',t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches)};new MutationObserver(d).observe(r,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme: dark)').addEventListener('change',d);d();})();
+const bind=(i,o)=>{const e=document.getElementById(i);e.addEventListener('input',()=>{document.getElementById(o).textContent=e.value||'—'})};bind('n','pn');bind('b','pb');bind('m','pm');
+document.querySelectorAll('.mk-sws button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.mk-sws button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  const em = document.querySelector('.mk-prev em'); em.textContent = b.textContent; em.style.setProperty('--sw', b.style.getPropertyValue('--sw'));
+}));
+</script>

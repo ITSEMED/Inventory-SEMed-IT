@@ -288,3 +288,31 @@ a.nxsk-li:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .nxsk-hero-img { grid-area: img; }
 .nxsk-hero-txt { grid-area: txt; min-width: 0; }
 @container (max-width: 640px) { .nxsk-hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "back" "img" "txt"; row-gap: 10px; } }
+
+/* ── จัดกลุ่มตามชนิดของ + ยี่ห้อนำหน้า + ป้ายสี (docs/mockups/stock-naming-d.html, ผู้ใช้เลือก 2569-11-11) ──
+   ชั้นวางเป็นรายการกล่อง: ของรายการเดียว = กล่องบัตรเดียว · ของชื่อซ้ำ = กล่องมีหัวบอกยอดรวม แล้วบัตรของแต่ละยี่ห้อ/รุ่น */
+.nxsk-shelf.grouped { gap: 10px; border: 0; border-radius: 0; background: none; }
+.nxsk-unit { border: 1px solid var(--nx-line); border-radius: 16px; background: var(--nx-surface); overflow: hidden; }
+.nxsk-grp { border-color: var(--nx-line-hi); }
+.nxsk-unit .nxsk-card { border-radius: 0; }
+.nxsk-unit > .nxsk-card:only-child { border-top: 0; }
+.nxsk-gh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 12px 16px 10px 60px; background: rgb(var(--nx-w) / .035); }
+.nasx .nxsk-gh h3 { margin: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxsk-gh h3 small { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13px; font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxsk-gh > span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxsk-gh > span b { font-size: 15px; font-weight: 600; color: var(--nx-text); }
+/* บรรทัดชื่อ: ยี่ห้อตัวหนา │ ชื่อ │ ป้ายสี */
+.nxsk-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; }
+.nxsk-t .brt { font-size: 15.5px; font-weight: 700; letter-spacing: .01em; color: var(--nx-text); padding-right: 10px; margin-right: 10px; border-right: 1px solid var(--nx-line-hi); line-height: 1.2; }
+.nxsk-t .brt.none { font-weight: 400; font-style: italic; color: var(--nx-muted); font-size: 14px; }
+.nxsk-t a { margin-right: 8px; font-weight: 400; color: var(--nx-soft); }
+.nxsk-t a:hover { color: var(--nx-text); }
+.nxsk-nm .nxsk-t em { margin-left: 0; display: inline-flex; align-items: center; gap: 7px; }
+.nxsk-nm em.sw { background: color-mix(in srgb, var(--sw) 16%, transparent); border-color: color-mix(in srgb, var(--sw) 55%, var(--nx-line-hi)); color: var(--nx-text); }
+.nxsk-nm em.sw::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgb(var(--nx-w) / .35); }
+/* บรรทัดสอง: รุ่น (ตัวพิมพ์ mono) · หมวด */
+.nxsk-nm .nxsk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.nxsk-meta span { display: inline-block; font-size: 13px; overflow-wrap: anywhere; }
+.nxsk-meta .md { font-family: var(--font-geist-mono), ui-monospace, monospace; color: var(--nx-soft); padding: 1px 7px; border-radius: 6px; background: rgb(var(--nx-w) / .06); }
+.nxsk-meta .ct { color: var(--nx-muted); padding: 1px 9px; border-radius: 999px; border: 1px solid var(--nx-line); white-space: nowrap; }
+@container (max-width: 760px) { .nxsk-gh { padding-left: 16px; } }

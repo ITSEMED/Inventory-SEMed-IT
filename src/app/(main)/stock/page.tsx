@@ -119,13 +119,6 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     if (!latestVendorByItem.has(t.stockItemId) && t.vendor) latestVendorByItem.set(t.stockItemId, t.vendor.name);
   }
 
-  // จับกลุ่ม "สินค้าเดียวกัน คนละตัวเลือก (สี/ขนาด)" ด้วย name+brand+model normalize แบบเดียวกับ
-  // ตัวกันสร้างซ้ำใน createStockItem — ใช้นับ siblingCount ติดข้อความ "มีอีก N ตัวเลือก" ในแถว ไม่ต้อง query เพิ่ม
-  const productKey = (i: { name: string; brand: string | null; model: string | null }) =>
-    `${i.name.trim().toLowerCase()}|${(i.brand ?? "").trim().toLowerCase()}|${(i.model ?? "").trim().toLowerCase()}`;
-  const groupSize = new Map<string, number>();
-  for (const i of items) { const k = productKey(i); groupSize.set(k, (groupSize.get(k) ?? 0) + 1); }
-
   const rows: StockRow[] = items.map((i) => ({
     id: i.id,
     sku: i.sku,
@@ -144,7 +137,6 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     warrantyEnd: i.warrantyEnd,
     canConvertToAsset: i.canConvertToAsset,
     latestVendor: latestVendorByItem.get(i.id) ?? null,
-    siblingCount: (groupSize.get(productKey(i)) ?? 1) - 1,
   }));
 
   // มุมมอง "ต้องสั่ง" — ยอดสำหรับเขียน PR (สูตรอยู่ lib/stock-reorder.ts ที่เดียว)

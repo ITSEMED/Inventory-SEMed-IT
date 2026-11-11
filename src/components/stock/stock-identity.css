@@ -1,0 +1,35 @@
+/* ส่วน "ของชิ้นนี้คืออะไร" + กล่องรูป ของหน้าต่างเพิ่ม/แก้ไขรายการคลัง (stock-identity-fields.tsx)
+   หน้าต่างอยู่นอก .nasx จึงใช้ token กลาง (hsl(var(--foreground)) ฯลฯ) ไม่ใช่ --nx-* · ตัวย่อ nxsi- */
+.nxsi-g3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+@media (max-width: 639px) { .nxsi-g3 { grid-template-columns: minmax(0, 1fr); } }
+.nxsi-warn { margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: hsl(var(--warm, 28 90% 31%)); }
+.nxsi-vrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxsi-vrow > :last-child { flex: 1 1 180px; min-width: 0; }
+.nxsi-sws { display: flex; flex-wrap: wrap; gap: 6px; }
+.dialog-content .nxsi-sws button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid hsl(var(--border)); background: none; color: hsl(var(--muted-foreground)); font-size: 13.5px; cursor: pointer; }
+.dialog-content .nxsi-sws button::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px hsl(var(--foreground) / .35); }
+.dialog-content .nxsi-sws button[aria-pressed="true"] { border-color: hsl(var(--foreground)); color: hsl(var(--foreground)); font-weight: 500; }
+/* ตัวอย่างสดของบรรทัดในคลัง */
+.nxsi-prev { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; border: 1px dashed hsl(var(--border-strong, var(--border))); }
+.nxsi-prev > span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsi-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; font-size: 15px; }
+.nxsi-t b { font-weight: 700; padding-right: 10px; margin-right: 10px; border-right: 1px solid hsl(var(--border-strong, var(--border))); }
+.nxsi-t b.none { font-weight: 400; font-style: italic; color: hsl(var(--muted-foreground)); font-size: 14px; }
+.nxsi-t > span { margin-right: 8px; color: hsl(var(--foreground) / .85); }
+.nxsi-t em { font-style: normal; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; padding: 1px 9px; border-radius: 6px; font-size: 13px; border: 1px solid hsl(var(--border-strong, var(--border))); }
+.nxsi-t em.sw { border-color: color-mix(in srgb, var(--sw) 55%, hsl(var(--border))); background: color-mix(in srgb, var(--sw) 16%, transparent); }
+.nxsi-t em.sw::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px hsl(var(--foreground) / .35); }
+.nxsi-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsi-meta .md { font-family: var(--font-geist-mono), ui-monospace, monospace; padding: 1px 7px; border-radius: 6px; background: hsl(var(--foreground) / .06); }
+.nxsi-meta .ct { padding: 1px 9px; border-radius: 999px; border: 1px solid hsl(var(--border)); }
+/* กล่องรูป: ลากวาง / วางจากคลิปบอร์ด / กดเลือก · อัปโหลดจริงหลังบันทึกรายการ */
+.nxsi-img { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 16px; border: 1px dashed hsl(var(--border-strong, var(--border))); cursor: pointer; }
+.nxsi-img.over { border-color: hsl(var(--foreground)); background: hsl(var(--foreground) / .04); }
+.nxsi-img:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.nxsi-thumb { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 12px; background: hsl(var(--foreground) / .05); overflow: hidden; color: hsl(var(--muted-foreground)); }
+.nxsi-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.nxsi-thumb svg { width: 26px; height: 26px; }
+.nxsi-img p { margin: 0; font-size: 14px; line-height: 1.5; }
+.nxsi-img p small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsi-img p small.err { color: hsl(var(--destructive)); }
+.dialog-content .nxsi-imgx { margin-left: auto; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid hsl(var(--border)); background: none; color: hsl(var(--foreground)); font-size: 13.5px; cursor: pointer; }

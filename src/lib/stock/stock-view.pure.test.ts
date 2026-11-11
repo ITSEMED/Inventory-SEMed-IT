@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { bulletScale, compareStock, countLevels, inventoryValue, matchesStockFilter, stockLevel, stockTarget } from "./stock-view.pure";
+import { bulletScale, compareStock, countLevels, groupStockRows, inventoryValue, matchesStockFilter, nameRepeats, stockGroupSummary, stockLevel, stockSwatch, stockTarget } from "./stock-view.pure";
 import { suggestedOrderQty } from "../stock-reorder";
 
 const item = (name: string, onHand: number, reorderLevel: number, unitPrice: number | null = null, location: string | null = null) => ({ name, onHand, reorderLevel, unitPrice, location });
@@ -65,4 +65,29 @@ describe("compareStock", () => {
   it("มูลค่ามากก่อน (คงเหลือ × ราคา)", () => assert.deepEqual(order("value"), ["ข", "ง", "ค", "ก"]));
   it("ตามที่เก็บ ที่เก็บว่างอยู่ท้าย", () => assert.deepEqual(order("location"), ["ก", "ข", "ง", "ค"]));
   it("มูลค่าของรายการที่ไม่มีราคาเป็น 0", () => assert.equal(inventoryValue({ onHand: 16, unitPrice: null }), 0));
+});
+
+describe("groupStockRows", () => {
+  it("ชื่อเดียวกัน (ไม่สนตัวพิมพ์/ช่องว่าง) อยู่กลุ่มเดียว ลำดับตามแถวแรกที่เจอ", () => {
+    const g = groupStockRows([{ name: "Flash 32GB", id: 1 }, { name: "สายแลน", id: 2 }, { name: " flash  32gb ", id: 3 }]);
+    assert.deepEqual(g.map((x) => x.rows.map((r) => r.id)), [[1, 3], [2]]);
+  });
+  it("สรุปหัวกล่อง: บวกยอดเมื่อหน่วยตรงกัน ต่างหน่วย = null", () => {
+    assert.deepEqual(stockGroupSummary([{ onHand: 8, unit: "ชิ้น", categoryName: "ก" }, { onHand: 5, unit: "ชิ้น", categoryName: "ก" }]), { total: 13, unit: "ชิ้น", categoryName: "ก" });
+    assert.deepEqual(stockGroupSummary([{ onHand: 8, unit: "ชิ้น", categoryName: "ก" }, { onHand: 5, unit: "กล่อง", categoryName: "ข" }]), { total: null, unit: null, categoryName: null });
+  });
+});
+
+describe("stockSwatch / nameRepeats", () => {
+  it("รู้จักชื่อสีไทย/อังกฤษ และคำว่า 'สี' นำหน้า · ค่าอื่นเป็น null", () => {
+    assert.equal(stockSwatch("น้ำเงิน"), "#2563eb");
+    assert.equal(stockSwatch("สีดำ"), "#111318");
+    assert.equal(stockSwatch("Black"), "#111318");
+    assert.equal(stockSwatch("1.5 m"), null);
+    assert.equal(stockSwatch(null), null);
+  });
+  it("เจอยี่ห้อ/รุ่นที่ซ้ำในชื่อ", () => {
+    assert.deepEqual(nameRepeats("เมาส์ RAPOO X130PRO", "Rapoo", "X130PRO"), ["Rapoo", "X130PRO"]);
+    assert.deepEqual(nameRepeats("เมาส์", "RAPOO", ""), []);
+  });
 });

@@ -1,0 +1,238 @@
+<title>คลัง: เทียบแบบ ยี่ห้อนำหน้า กับ จัดกลุ่มตามชนิดของ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /stock — 3 เรื่องที่ผู้ใช้ถาม 2569-11-11:
+   1) การ์ดในคลัง: ยี่ห้อ/รุ่น/หมวด กลืนกันเป็นบรรทัดจางเดียว → แยกน้ำหนัก (ยี่ห้อเข้ม · รุ่นตัวพิมพ์ mono · หมวดเป็นป้าย)
+   2) ป้าย "สี / ตัวเลือก" ให้เห็นสีจริง — แบบ A จุดสีในป้าย · แบบ B ป้ายพื้นสีอ่อน (ค่าที่ไม่ใช่ชื่อสี เช่น 1.5 m คงเป็นป้ายเทาเหมือนเดิม)
+   3) ฟอร์มเพิ่มรายการ: ชื่อรายการ = ของนี้คืออะไร ไม่ต้องใส่ยี่ห้อ/รุ่น + ตัวอย่างสดว่าจะโชว์ในคลังอย่างไร + เตือนเมื่อพิมพ์ยี่ห้อซ้ำในชื่อ
+   ข้อมูลในการ์ดเป็นของจริงในคลังตอนนี้ (ชื่อที่แก้ให้สั้นลงแล้ว = ข้อเสนอ ยังไม่ได้แก้ในฐานข้อมูล) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/stock/nx-stock.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 72ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 28px; }
+.mk-h { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+.mk-sub { margin: 0 0 14px; font-size: 14px; color: var(--nx-muted); }
+.mk-lbl { font-size: 13px; color: var(--nx-muted); margin: 0 0 8px; letter-spacing: .02em; }
+.mk-old .nxsk-card { opacity: .8; }
+
+/*__NEW_START__ ของใหม่ — ต่อท้าย nx-stock.css ตอนลงโค้ด */
+/* บรรทัดรอง: ยี่ห้อเข้ม · รุ่น mono · หมวดเป็นป้ายเล็ก */
+.nxsk-nm .nxsk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 13.5px; color: var(--nx-muted); }
+.nxsk-meta .br { color: var(--nx-text); font-weight: 600; letter-spacing: .01em; }
+.nxsk-meta .md { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; color: var(--nx-soft); padding: 1px 7px; border-radius: 6px; background: rgb(var(--nx-w) / .06); }
+.nxsk-meta .ct { font-size: 13px; color: var(--nx-muted); padding: 1px 9px; border-radius: 999px; border: 1px solid var(--nx-line); }
+.nxsk-meta .none { font-style: italic; }
+.nxsk-meta .sib { font-size: 13px; }
+/* ชื่อบรรทัดแรก: ยี่ห้อนำหน้า ตัวหนา คั่นด้วยเส้นบาง แล้วตามด้วยชื่อ และป้ายสี */
+.nxsk-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; }
+.nxsk-t .brt { font-size: 15.5px; font-weight: 700; letter-spacing: .01em; color: var(--nx-text); padding-right: 10px; margin-right: 10px; border-right: 1px solid var(--nx-line-hi); line-height: 1.2; }
+.nxsk-t .brt.none { font-weight: 400; font-style: italic; color: var(--nx-muted); font-size: 14px; }
+.nxsk-t a { margin-right: 8px; font-weight: 400; color: var(--nx-soft); }
+.nxsk-t em { margin-left: 0 !important; }
+/* ป้ายสี: --sw = สีจริงของชื่อสี (จับคู่จากคำ ดำ/ขาว/น้ำเงิน/เขียว/...) ไม่ใช่ชื่อสี = ไม่มี --sw ป้ายเทาเดิม */
+.nxsk-nm em.sw { display: inline-flex; align-items: center; gap: 7px; vertical-align: 2px; }
+.nxsk-nm em.sw::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgb(var(--nx-w) / .35); }
+/* แบบ B: ป้ายพื้นสีอ่อน + ขอบสีเดียวกัน */
+.mk-b .nxsk-nm em.sw { background: color-mix(in srgb, var(--sw) 16%, transparent); border-color: color-mix(in srgb, var(--sw) 55%, var(--nx-line-hi)); color: var(--nx-text); }
+/* ฟอร์ม: ตัวอย่างสดของการ์ด + เตือนยี่ห้อซ้ำ */
+.mk-form { max-width: 760px; padding: 22px 24px; border-radius: 22px; border: 1px solid var(--nx-line); background: var(--nx-surface); display: grid; gap: 16px; }
+.mk-form h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.mk-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
+.mk-g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@container (max-width: 640px) { .mk-g, .mk-g2 { grid-template-columns: minmax(0, 1fr); } }
+.mk-f { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.mk-f label { font-size: 13px; font-weight: 500; color: var(--nx-soft); }
+.mk-f label b { color: var(--nx-crit); font-weight: 500; }
+.mk-f small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.mk-f small.warn { color: var(--nx-warn); }
+.mk-in { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.mk-in.warn { border-color: color-mix(in srgb, var(--nx-warn) 70%, transparent); }
+.mk-sws { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-sws button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.mk-sws button::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgb(var(--nx-w) / .35); }
+.mk-sws button[aria-pressed="true"] { border-color: var(--nx-text); color: var(--nx-text); }
+.mk-prev { padding: 12px 14px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); }
+.mk-prev .mk-lbl { margin-bottom: 6px; }
+.mk-prev .nxsk-nm a { font-size: 15.5px; font-weight: 500; }
+
+/* ── แบบ C "ทะเบียนแยกยี่ห้อ" (ui-ux-pro-max: Inventory = Flat + Swiss, data-dense, สีสถานะไฟจราจร, สีห้ามสื่อความหมายลำพัง) ──
+   ของที่ชื่อเหมือนกันรวมเป็นกลุ่มเดียว หัวกลุ่ม = ของนี้คืออะไร + ยอดรวม · แถวในกลุ่ม = ยี่ห้อ เป็นคอลัมน์แรก
+   ยี่ห้อ/รุ่น/สี อยู่คอลัมน์ตายตัว ตาไล่ลงแนวตั้งเทียบกันได้ทันที (ไม่ต้องอ่านทั้งประโยคเหมือนบัตร) */
+.nxsg { display: grid; gap: 14px; }
+.nxsg-grp { border: 1px solid var(--nx-line); border-radius: 20px; background: var(--nx-surface); overflow: hidden; }
+.nxsg-gh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 14px 20px 10px; }
+.nxsg-gh h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.nxsg-gh h3 small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxsg-gh span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxsg-gh span b { font-size: 15px; color: var(--nx-text); font-weight: 600; }
+.nxsg-row { display: grid; grid-template-columns: 28px minmax(110px, 160px) minmax(0, 1fr) minmax(96px, 120px) minmax(150px, 200px) minmax(0, 150px); gap: 6px 18px; align-items: center; padding: 10px 20px; border-top: 1px solid var(--nx-line); }
+.nxsg-row:hover { background: rgb(var(--nx-w) / .03); }
+.nxsg-hd { padding-block: 6px; font-size: 13px; color: var(--nx-muted); background: rgb(var(--nx-w) / .025); }
+.nxsg-hd:hover { background: rgb(var(--nx-w) / .025); }
+.nxsg-br { font-size: 15.5px; font-weight: 700; letter-spacing: .01em; color: var(--nx-text); text-decoration: none; overflow-wrap: anywhere; }
+.nxsg-br:hover { text-decoration: underline; }
+.nxsg-br.none { font-weight: 400; font-style: italic; color: var(--nx-muted); font-size: 14px; }
+.nxsg-md { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxsg-sw { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 13.5px; padding: 2px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--sw, transparent) 55%, var(--nx-line-hi)); background: color-mix(in srgb, var(--sw, transparent) 16%, transparent); }
+.nxsg-sw::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--sw, transparent); box-shadow: 0 0 0 1px rgb(var(--nx-w) / .35); }
+.nxsg-sw.plain::before { display: none; }
+.nxsg-q { display: grid; gap: 4px; }
+.nxsg-q > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.nxsg-q b { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxsg-q b small { font-size: 13px; font-weight: 400; color: var(--nx-soft); margin-left: 4px; }
+.nxsg-q .nxsk-bul { height: 8px; }
+.nxsg-loc { font-size: 13.5px; color: var(--nx-soft); }
+.nxsg-loc small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsg-diff { display: inline-block; margin-left: 6px; font-size: 13px; color: var(--nx-warn); }
+.nxsg .nxsk-chk { min-height: 44px; }
+@container (max-width: 820px) {
+  .nxsg-hd { display: none; }
+  .nxsg-row { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "c b s" "c m m" "c q q" "c l l"; padding: 12px 16px; }
+  .nxsg-row > .nxsk-chk { grid-area: c; align-self: start; }
+  .nxsg-row > .nxsg-br { grid-area: b; } .nxsg-row > .nxsg-md { grid-area: m; } .nxsg-row > .nxsg-swc { grid-area: s; justify-self: end; }
+  .nxsg-row > .nxsg-q { grid-area: q; } .nxsg-row > .nxsg-loc { grid-area: l; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .nxsg-row > .nxsg-loc small { display: inline; }
+  .nxsg-gh { padding-inline: 16px; }
+}
+.mk-pane[hidden] { display: none !important; }
+.mk-why { margin: 0; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--nx-line); font-size: 14px; line-height: 1.65; color: var(--nx-soft); }
+.mk-why b { color: var(--nx-text); font-weight: 500; }
+.mk-why ul { margin: 6px 0 0; padding-left: 18px; }
+</style>
+
+<div class="nasx">
+  <div class="mk-bar">
+    <p><b>เทียบ 2 แบบ</b> — โจทย์: ของชนิดเดียวกัน ความจุเท่ากัน สีเดียวกัน ต้องแยกยี่ห้อ/รุ่นออกได้ทันที · ข้อมูลแถว Kingston และ UE306 ใช้จำนวน/ราคาสมมติ</p>
+    <div class="nx-seg" role="group" aria-label="เลือกแบบ">
+      <button type="button" aria-pressed="true" data-v="b">รอบ 2 ยี่ห้อนำหน้า</button>
+      <button type="button" aria-pressed="false" data-v="c">แบบ C จัดกลุ่ม</button>
+    </div>
+  </div>
+  <div class="mk-wrap nxsk mk-b">
+  <div class="mk-pane" data-pane="b">
+    <p class="mk-why"><b>แบบรอบ 2 — ยี่ห้อนำหน้า</b> · บัตรเรียงตามเดิม 1 รายการ = 1 บัตร ยี่ห้อเป็นคำแรกตัวหนา · เปลี่ยนน้อยที่สุดจากหน้าปัจจุบัน ตัวกรอง/เรียง/แบ่งหน้าเดิมใช้ได้หมด</p>
+    <div class="nxsk-shelf" style="margin-top:14px">
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Sandisk แฟลชไดรฟ์ USB 2.0 32 GB"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Sandisk</b><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em class="sw" style="--sw:#16a34a">เขียว</em></div>
+          <div class="nxsk-meta"><span class="md">Cruzer Blade</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>8<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:60%"></i></div></div>
+        <div class="nxsk-loc">ตู้ 2<small>฿159.00 / ชิ้น</small></div>
+        <div></div>
+      </article>
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Kingston แฟลชไดรฟ์ USB 2.0 32 GB"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Kingston</b><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em class="sw" style="--sw:#16a34a">เขียว</em></div>
+          <div class="nxsk-meta"><span class="md">DataTraveler Exodia</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>5<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:45%"></i></div></div>
+        <div class="nxsk-loc">ตู้ 2<small>฿189.00 / ชิ้น</small></div>
+        <div></div>
+      </article>
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link ตัวแปลง USB เป็นแลน Gigabit"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Tp-link</b><a href="#">ตัวแปลง USB เป็นแลน Gigabit</a><em class="sw" style="--sw:#111318">ดำ</em></div>
+          <div class="nxsk-meta"><span class="md">UE300</span><span class="ct">อุปกรณ์เสริม</span><span class="sib">· มีอีก 1 ตัวเลือก</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>3<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:50%"></i></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿290.00 / ชิ้น</small></div>
+        <div></div>
+      </article>
+      <article class="nxsk-card low">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link ตัวแปลง USB เป็นแลน Gigabit"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Tp-link</b><a href="#">ตัวแปลง USB เป็นแลน Gigabit</a><em class="sw" style="--sw:#111318">ดำ</em></div>
+          <div class="nxsk-meta"><span class="md">UE306</span><span class="ct">อุปกรณ์เสริม</span><span class="sib">· มีอีก 1 ตัวเลือก</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st low">ใกล้หมด</span></div><div class="nxsk-bul"><i style="width:15%"></i></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿350.00 / ชิ้น</small></div>
+        <div></div>
+      </article>
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก GLINK สายแลน ยาว 10 เมตร"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">GLINK</b><a href="#">สายแลน ยาว 10 เมตร</a><em class="sw" style="--sw:#2563eb">น้ำเงิน</em></div>
+          <div class="nxsk-meta"><span class="md">CAT6</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>12<small>เส้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:70%"></i></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿120.00 / เส้น</small></div>
+        <div></div>
+      </article>
+    </div>
+  </div>
+  <div class="mk-pane" data-pane="c" hidden>
+    <div class="mk-why"><b>แบบ C — ทะเบียนแยกยี่ห้อ</b> (ทำตามแนวของ ui-ux-pro-max สำหรับระบบคลัง: เรียบ ตารางแน่น สีสถานะเขียว/เหลือง/แดง)
+      <ul>
+        <li>ของชื่อเดียวกันรวมเป็น <b>กลุ่มเดียว</b> หัวกลุ่มบอกว่าเป็นของอะไร + ยอดรวมทุกยี่ห้อ — รู้ทันทีว่าแฟลชไดรฟ์ 32 GB มีทั้งหมดกี่ชิ้น</li>
+        <li>ในกลุ่ม <b>ยี่ห้อเป็นคอลัมน์แรก</b> รุ่น สี คงเหลือ อยู่คอลัมน์ตายตัว ไล่ตาลงแนวตั้งเทียบกันได้เลย</li>
+        <li>สีมีจุดสี + ชื่อสีเสมอ (ไม่ใช้สีอย่างเดียวสื่อความหมาย) · ป้ายสีไม่ตัดบรรทัด</li>
+        <li>ต้องแก้มากกว่า: ตัวเรียง "ตามคงเหลือ" จะเรียงภายในกลุ่ม · แบ่งหน้าตามกลุ่ม · ตัวกรองเดิมใช้ได้ (กลุ่มที่ไม่เหลือแถวจะหายไป)</li>
+      </ul>
+    </div>
+    <div class="nxsg" style="margin-top:14px">
+      <section class="nxsg-grp">
+        <div class="nxsg-gh"><h3>แฟลชไดรฟ์ USB 2.0 32 GB<small>อุปกรณ์เสริม</small></h3><span>2 ยี่ห้อ/รุ่น · รวม <b>13</b> ชิ้น</span></div>
+        <div class="nxsg-row nxsg-hd" aria-hidden="true"><span></span><span>ยี่ห้อ</span><span>รุ่น</span><span>สี / ตัวเลือก</span><span>คงเหลือ</span><span>ที่เก็บ · ราคา</span></div>
+        <div class="nxsg-row ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Sandisk Cruzer Blade"></label>
+          <a href="#" class="nxsg-br">Sandisk</a>
+          <span class="nxsg-md">Cruzer Blade</span>
+          <span class="nxsg-swc"><span class="nxsg-sw" style="--sw:#16a34a">เขียว</span></span>
+          <div class="nxsg-q"><div><b>8<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul nxsk-card ok" style="padding:0;border:0;display:block;background:rgb(var(--nx-w) / .07)"><i style="width:60%"></i></div></div>
+          <div class="nxsg-loc">ตู้ 2<small>฿159.00 / ชิ้น</small></div>
+        </div>
+        <div class="nxsg-row ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Kingston DataTraveler Exodia"></label>
+          <a href="#" class="nxsg-br">Kingston</a>
+          <span class="nxsg-md">DataTraveler Exodia</span>
+          <span class="nxsg-swc"><span class="nxsg-sw" style="--sw:#16a34a">เขียว</span></span>
+          <div class="nxsg-q"><div><b>5<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul nxsk-card ok" style="padding:0;border:0;display:block;background:rgb(var(--nx-w) / .07)"><i style="width:45%"></i></div></div>
+          <div class="nxsg-loc">ตู้ 2<small>฿189.00 / ชิ้น</small></div>
+        </div>
+      </section>
+      <section class="nxsg-grp">
+        <div class="nxsg-gh"><h3>ตัวแปลง USB เป็นแลน Gigabit<small>อุปกรณ์เสริม</small></h3><span>2 ยี่ห้อ/รุ่น · รวม <b>4</b> ชิ้น</span></div>
+        <div class="nxsg-row nxsg-hd" aria-hidden="true"><span></span><span>ยี่ห้อ</span><span>รุ่น</span><span>สี / ตัวเลือก</span><span>คงเหลือ</span><span>ที่เก็บ · ราคา</span></div>
+        <div class="nxsg-row ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link UE300"></label>
+          <a href="#" class="nxsg-br">Tp-link</a>
+          <span class="nxsg-md">UE300</span>
+          <span class="nxsg-swc"><span class="nxsg-sw" style="--sw:#111318">ดำ</span></span>
+          <div class="nxsg-q"><div><b>3<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul nxsk-card ok" style="padding:0;border:0;display:block;background:rgb(var(--nx-w) / .07)"><i style="width:50%"></i></div></div>
+          <div class="nxsg-loc">ห้องไอที<small>฿290.00 / ชิ้น</small></div>
+        </div>
+        <div class="nxsg-row low">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link UE306"></label>
+          <a href="#" class="nxsg-br">Tp-link</a>
+          <span class="nxsg-md">UE306</span>
+          <span class="nxsg-swc"><span class="nxsg-sw" style="--sw:#111318">ดำ</span></span>
+          <div class="nxsg-q"><div><b>1<small>ชิ้น</small></b><span class="nxsk-st low">ใกล้หมด</span></div><div class="nxsk-bul nxsk-card low" style="padding:0;border:0;display:block;background:rgb(var(--nx-w) / .07)"><i style="width:15%"></i></div></div>
+          <div class="nxsg-loc">ห้องไอที<small>฿350.00 / ชิ้น</small></div>
+        </div>
+      </section>
+      <section class="nxsg-grp">
+        <div class="nxsg-gh"><h3>สายแลน ยาว 10 เมตร<small>วัสดุสิ้นเปลือง</small></h3><span>1 ยี่ห้อ/รุ่น · รวม <b>12</b> เส้น</span></div>
+        <div class="nxsg-row nxsg-hd" aria-hidden="true"><span></span><span>ยี่ห้อ</span><span>รุ่น</span><span>สี / ตัวเลือก</span><span>คงเหลือ</span><span>ที่เก็บ · ราคา</span></div>
+        <div class="nxsg-row ok">
+          <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก GLINK CAT6"></label>
+          <a href="#" class="nxsg-br">GLINK</a>
+          <span class="nxsg-md">CAT6</span>
+          <span class="nxsg-swc"><span class="nxsg-sw" style="--sw:#2563eb">น้ำเงิน</span></span>
+          <div class="nxsg-q"><div><b>12<small>เส้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul nxsk-card ok" style="padding:0;border:0;display:block;background:rgb(var(--nx-w) / .07)"><i style="width:70%"></i></div></div>
+          <div class="nxsg-loc">ห้องไอที<small>฿120.00 / เส้น</small></div>
+        </div>
+      </section>
+    </div>
+  </div>
+  </div>
+</div>
+<script>
+(function(){const r=document.documentElement;const d=()=>{const t=r.getAttribute('data-theme');r.classList.toggle('dark',t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches)};new MutationObserver(d).observe(r,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme: dark)').addEventListener('change',d);d();})();
+document.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.querySelectorAll('.mk-pane').forEach(p => p.hidden = p.dataset.pane !== b.dataset.v);
+}));
+if (location.hash === '#c') document.querySelector('[data-v="c"]').click();
+</script>

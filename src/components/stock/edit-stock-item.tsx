@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
+import { StockIdentityFields } from "./stock-identity-fields";
 import { Select } from "@/components/ui/select";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
@@ -44,9 +45,11 @@ const NUMERIC_ONLY = /^\d+$/;
 export type EditStockItemData = {
   item: EditableStock;
   categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
+  /** ชื่อรายการ/รุ่นที่มีอยู่แล้ว — ตัวเลือกของช่องชื่อและรุ่น */
+  names?: string[]; models?: string[];
 };
 
-export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenChange, categories = [], brands = [], units = [], locations = [], variantLabels = [] }: {
+export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenChange, categories = [], brands = [], units = [], locations = [], variantLabels = [], names = [], models = [] }: {
   item: EditableStock; label?: string;
   /** ส่งคู่กับ onOpenChange = ควบคุมจากข้างนอกและไม่วาดปุ่มเปิดเอง — ใช้เมื่อปุ่มเปิดอยู่ในเมนูของ <StockRowActions variant="nx">
    *  (หน้าต่างต้องอยู่นอกเมนู: ถ้าวางไว้ใต้ DropdownMenuContent มันจะถูกถอดออกพร้อมเมนูตอนเมนูปิด เปิดไม่ขึ้นหรือขึ้นแล้วหาย — เจอบน production 2569-10-08) */
@@ -58,6 +61,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
    *  คอมโพเนนต์นี้เหมือนเดิม แค่เปลี่ยนหน้าตา trigger */
   asMenuItem?: boolean;
   categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
+  names?: string[]; models?: string[];
 }) {
   const router = useRouter();
   const [innerOpen, setInnerOpen] = useState(false);
@@ -114,11 +118,6 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
       <Input type={type} value={f[k] as string} onChange={(e) => set(k, e.target.value)} />
     </Field>
   );
-  const nameField = () => (
-    <Field label="ชื่อรายการ" required error={errors.name} id="f-name">
-      <Input value={f.name} onChange={(e) => { set("name", e.target.value); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }} />
-    </Field>
-  );
 
   return (
     <>
@@ -145,16 +144,12 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
             <FormErrorSummary ref={summaryRef} errors={errors} />
             <section className="nxpw-sec">
               <div className="nxpw-sh"><h3>ของชิ้นนี้คืออะไร</h3></div>
-              {nameField()}
-              <div className="nxqd-g3">
-                <Field label="ยี่ห้อ">
-                  <Combobox value={f.brand} onChange={(v) => set("brand", v)} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
-                </Field>
-                {field("รุ่น", "model")}
-                <Field label="สี / ตัวเลือก">
-                  <Combobox value={f.variantLabel} onChange={(v) => set("variantLabel", v)} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น ดำ, ขาว" />
-                </Field>
-              </div>
+              <StockIdentityFields
+                value={{ brand: f.brand, name: f.name, model: f.model, variantLabel: f.variantLabel }}
+                onChange={(k, v) => { set(k, v); if (k === "name" && errors.name) setErrors((p) => ({ ...p, name: "" })); }}
+                nameError={errors.name} brands={brands} names={names} models={models} variantLabels={variantLabels}
+                categoryName={categories.find((c) => String(c.id) === f.categoryId)?.nameTh ?? null}
+              />
             </section>
             <section className="nxpw-sec">
               <div className="nxpw-sh"><h3>นับและเก็บ</h3></div>

@@ -14,7 +14,7 @@ import { stockLevel, stockTarget, STOCK_LEVEL_LABEL } from "@/lib/stock/stock-vi
 import { suggestedOrderQty } from "@/lib/stock-reorder";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getSignedUrl } from "@/lib/media";
-import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels, getVendors } from "@/lib/lookups";
+import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels, getVendors, getStockNamesAndModels } from "@/lib/lookups";
 import "@/styles/nx-theme.css";
 import "@/components/stock/nx-stock.css";
 import { viewGate } from "@/components/layout/require-view";
@@ -30,7 +30,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();
 
-  const [item, departments, categories, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels, vendorList] = await Promise.all([
+  const [item, departments, categories, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels, vendorList, stockNamesModels] = await Promise.all([
     prisma.stockItem.findUnique({
       where: { id: itemId },
       include: {
@@ -59,6 +59,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     getStockVariantLabels(),
     // ช่อง "ร้านที่ซื้อ" ในหน้าต่างรับเข้า/เบิกเป็นอุปกรณ์ — เดิมไม่ได้ส่งลงไป dropdown ว่าง
     getVendors(),
+    getStockNamesAndModels(),
   ]);
   const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
 
@@ -169,6 +170,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             canConvertToAsset: item.canConvertToAsset,
           },
           categories, brands: stockBrands, units: unitOptions, locations: stockLocations, variantLabels: stockVariantLabels,
+          names: stockNamesModels.names, models: stockNamesModels.models,
       }}
     />
   );
