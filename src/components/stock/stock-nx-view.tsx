@@ -19,6 +19,8 @@ import {
 import { NewStockItem } from "./new-stock-item";
 import { StockRowActions } from "./stock-row-actions";
 import { StockScanButton } from "./stock-scan-button";
+import { StockThumb } from "./stock-thumb";
+import type { ViewerImage } from "@/lib/image-viewer.pure";
 import { ReceiveStockDialog } from "./receive-stock-dialog";
 import "@/styles/nx-theme.css";
 import "./nx-stock.css";
@@ -144,6 +146,9 @@ export function StockNxView({
   const pages = Math.max(1, Math.ceil(groups.length / PER_PAGE));
   const current = Math.min(page, pages);
   const pageGroups = groups.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  // รูปทั้งหมดในหน้านี้ตามลำดับที่เห็น — หน้าต่างดูรูปเลื่อนต่อกันได้
+  const pageImages = useMemo<ViewerImage[]>(() => pageGroups.flatMap((g) => g.rows).filter((r) => r.imageSrc)
+    .map((r) => ({ src: r.imageSrc as string, name: [r.brand, r.name, r.model].filter(Boolean).join(" ") })), [pageGroups]);
   const nameOptions = useMemo(() => [...new Set(rows.map((r) => r.name.trim()))].sort((a, b) => a.localeCompare(b, "th")), [rows]);
   const modelOptions = useMemo(() => [...new Set(rows.map((r) => r.model?.trim()).filter((m): m is string => !!m))].sort((a, b) => a.localeCompare(b, "th")), [rows]);
   const pickedRows = rows.filter((r) => picked.has(r.id));
@@ -222,8 +227,9 @@ export function StockNxView({
     const on = picked.has(r.id);
     const sw = stockSwatch(r.variantLabel);
     return (
-      <article key={r.id} className={`nxsk-card ${lv}${on ? " sel" : ""}`}>
+      <article key={r.id} className={`nxsk-card has-th ${lv}${on ? " sel" : ""}`}>
         <label className="nxsk-chk"><input type="checkbox" checked={on} onChange={(e) => togglePick(r.id, e.target.checked)} aria-label={`เลือก ${[r.brand, r.name, r.model].filter(Boolean).join(" ")}`} /></label>
+        <StockThumb id={r.id} label={[r.brand, r.name, r.model].filter(Boolean).join(" ")} src={r.imageSrc} images={pageImages} categoryName={r.categoryName} />
         <div className="nxsk-nm">
           <div className="nxsk-t">
             <b className={r.brand ? "brt" : "brt none"}>{r.brand || "ไม่ระบุยี่ห้อ"}</b>

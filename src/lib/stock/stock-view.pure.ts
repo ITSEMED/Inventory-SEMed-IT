@@ -23,6 +23,8 @@ export type StockRow = {
   canConvertToAsset: boolean;
   /** ร้านที่ซื้อครั้งล่าสุด (จากประวัติ receive) — ไม่ใช่ผู้ขายคงที่ของสินค้า */
   latestVendor: string | null;
+  /** signed URL ของรูป (อายุ 1 ชม.) — null = ยังไม่มีรูป */
+  imageSrc: string | null;
 };
 
 /** out = หมด · low = เหลือไม่เกินจุดสั่งซื้อ · ok = มีของพอ (รวมรายการที่ยังไม่ตั้งจุดสั่งซื้อและยังมีของ) */

@@ -11,6 +11,7 @@ import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels
 import { buildReorderRows } from "@/lib/stock-reorder";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { viewGate } from "@/components/layout/require-view";
+import { getSignedUrls } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -119,6 +120,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     if (!latestVendorByItem.has(t.stockItemId) && t.vendor) latestVendorByItem.set(t.stockItemId, t.vendor.name);
   }
 
+  // ลิงก์รูปของทั้งหน้าขอครั้งเดียว (นอกแคชของหน้า เพราะ signed URL หมดอายุ 1 ชม.)
+  const signed = await getSignedUrls(items.map((i) => i.imageUrl).filter((p): p is string => !!p));
   const rows: StockRow[] = items.map((i) => ({
     id: i.id,
     sku: i.sku,
@@ -137,6 +140,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     warrantyEnd: i.warrantyEnd,
     canConvertToAsset: i.canConvertToAsset,
     latestVendor: latestVendorByItem.get(i.id) ?? null,
+    imageSrc: i.imageUrl ? signed[i.imageUrl] ?? null : null,
   }));
 
   // มุมมอง "ต้องสั่ง" — ยอดสำหรับเขียน PR (สูตรอยู่ lib/stock-reorder.ts ที่เดียว)

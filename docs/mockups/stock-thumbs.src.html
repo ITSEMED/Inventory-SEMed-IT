@@ -1,0 +1,336 @@
+<title>คลัง: รูปอุปกรณ์หน้าแถว</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600;700&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<style>
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/stock/nx-stock.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.65; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1200px; margin: 0 auto; container-type: inline-size; }
+.mk-btns .nxsk-btn { pointer-events: none; }
+@container (max-width: 760px) { .mk-btns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; gap: 6px; } }
+
+/*__NEW_START__ แบบ A — ภาพย่อหน้าแถว (ต่อท้าย nx-stock.css ตอนลงโค้ด) */
+.nxsk-card.has-th { grid-template-columns: 28px 52px minmax(0, 1fr) minmax(200px, 280px) minmax(0, 140px) auto; }
+.nxsk-th { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: #fff; overflow: hidden; cursor: zoom-in; transition: border-color .15s, transform .15s; }
+.nxsk-th img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+.nxsk-th:hover { border-color: var(--nx-text); transform: scale(1.04); }
+.nxsk-th:focus-visible { outline: 2px solid var(--nx-text); outline-offset: 2px; }
+/* ยังไม่มีรูป: ไอคอนของหมวดจาง ๆ ในกรอบเส้นประ — กดแล้วไปหน้ารายการเพื่อเพิ่มรูป */
+.nxsk-th.none { background: transparent; border-style: dashed; border-color: var(--nx-line-hi); color: var(--nx-muted); cursor: pointer; position: relative; }
+.nxsk-th.none svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.nxsk-th.none::after { content: "+"; position: absolute; right: 3px; bottom: 1px; font-size: 13px; line-height: 1; color: var(--nx-soft); }
+.nxsk-th.none:hover { color: var(--nx-text); border-color: var(--nx-text); transform: none; }
+.nxsk-gh.th { padding-left: 128px; }
+@container (max-width: 760px) { .nxsk-gh.th { padding-left: 16px; } }
+@container (max-width: 940px) { .nxsk-card.has-th { grid-template-columns: 28px 52px minmax(0, 1fr) minmax(220px, 260px) auto; } .nxsk-card.has-th .nxsk-loc { grid-column: 3; } }
+@container (max-width: 760px) {
+  .nxsk-card.has-th { grid-template-columns: 28px 52px minmax(0, 1fr); }
+  .nxsk-card.has-th .nxsk-th { grid-row: 1; align-self: start; }
+  .nxsk-card.has-th .nxsk-nm { grid-column: 3; }
+  .nxsk-card.has-th .nxsk-gauge, .nxsk-card.has-th .nxsk-loc, .nxsk-card.has-th .nxsk-rowacts { grid-column: 1 / -1; }
+}
+
+/*__NEW_START__ แบบ B — ปุ่ม "รูป" ข้างชื่อ ชี้แล้วรูปลอยขึ้น */
+.nxsk-peek { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; margin-left: 4px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-soft); font: inherit; font-size: 13px; cursor: zoom-in; align-self: center; }
+.nxsk-peek::before { content: ""; position: absolute; inset: -7px -2px; }
+.nxsk-peek svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nxsk-peek:hover, .nxsk-peek:focus-visible { color: var(--nx-text); border-color: var(--nx-text); }
+.mk-float { position: fixed; z-index: 40; width: 200px; height: 200px; padding: 8px; border-radius: 14px; background: #fff; box-shadow: var(--nx-sh-pop); border: 1px solid var(--nx-line-hi); opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity .15s, transform .15s; }
+.mk-float img { width: 100%; height: 100%; object-fit: contain; }
+.mk-float.on { opacity: 1; transform: none; }
+
+/* หน้าต่างดูรูป (ของจริงใช้ ImagePopupLink ตัวกลางของแอป — ตรงนี้จำลองให้เห็นการทำงาน) */
+.mk-lb { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .72); }
+.mk-lb[hidden] { display: none !important; }
+.mk-lb figure { margin: 0; display: grid; gap: 12px; width: min(560px, 100%); padding: 16px; border-radius: 20px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); }
+.mk-lb .im { background: #fff; border-radius: 12px; display: grid; place-items: center; aspect-ratio: 1; }
+.mk-lb .im img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.mk-lb figcaption { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; font-size: 14.5px; }
+.mk-lb figcaption b { font-weight: 700; } .mk-lb figcaption span { color: var(--nx-soft); }
+.mk-lb .act { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-lb .act button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-lb .act .solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.mk-lb .n { font-size: 13px; color: var(--nx-muted); }
+</style>
+<div class="nasx">
+  <div class="mk-bar">
+    <p><b>รูปอุปกรณ์ในหน้าคลัง</b> — ข้อมูลจริง 13 รายการ (มีรูป 5) · <b>แบบ A</b> ภาพย่อหน้าแถวทุกแถว ไม่มีรูป = ไอคอนหมวดในกรอบเส้นประ กดเพื่อไปเพิ่มรูป · <b>แบบ B</b> ไม่มีคอลัมน์รูป มีปุ่ม "รูป" ข้างชื่อเฉพาะรายการที่มีรูป ชี้แล้วรูปลอยขึ้น · ทั้งสองแบบกดแล้วเปิดรูปใหญ่ในหน้าเดิม เลื่อนดูรูปถัดไปได้ (ลูกศรซ้าย/ขวา)</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="nx-seg" role="group" aria-label="แบบ"><button type="button" data-v="a">แบบ A ภาพย่อ</button><button type="button" data-v="b">แบบ B ปุ่มรูป</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" data-t="dark">มืด</button><button type="button" data-t="light">สว่าง</button></div>
+    </div>
+  </div>
+  <div class="mk-wrap nxsk">
+  <div data-pane="a">
+    <div class="nxsk-shelf grouped">
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก LINK Plug boots CAT6 US-6624A"></label>
+        <button type="button" class="nxsk-th" data-img="8" aria-label="ดูรูป LINK Plug boots CAT6 US-6624A"><img src="__IMG_8__" alt="" loading="lazy" width="48" height="48"></button><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">LINK</b><a href="#">Plug boots CAT6</a></div><div class="nxsk-meta"><span class="md">US-6624A</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>2<small>กล่อง</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:87%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿60.00 / กล่อง</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก AOC ชุดเมาส์ + คีย์บอร์ด KM230"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ AOC ชุดเมาส์ + คีย์บอร์ด KM230 — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">AOC</b><a href="#">ชุดเมาส์ + คีย์บอร์ด</a><em class="sw" style="--sw:#111318">ดำ</em></div><div class="nxsk-meta"><span class="md">KM230</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>15<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:29%"></span><i style="width:87%"></i><u style="left:calc(29% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>ยังไม่มีราคา</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <section class="nxsk-unit nxsk-grp" aria-label="ตัวแปลง USB เป็นแลน Gigabit"><div class="nxsk-gh th"><h3>ตัวแปลง USB เป็นแลน Gigabit<small>อุปกรณ์เสริม</small></h3><span>2 ยี่ห้อ/รุ่น</span></div>
+      <article class="nxsk-card out has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link ตัวแปลง USB เป็นแลน Gigabit UE306"></label>
+        <button type="button" class="nxsk-th" data-img="3" aria-label="ดูรูป Tp-link ตัวแปลง USB เป็นแลน Gigabit UE306"><img src="__IMG_3__" alt="" loading="lazy" width="48" height="48"></button><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Tp-link</b><a href="#">ตัวแปลง USB เป็นแลน Gigabit</a><em class="sw" style="--sw:#111318">ดำ</em></div><div class="nxsk-meta"><span class="md">UE306</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ตู้ IT<small>฿590.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+      <article class="nxsk-card out has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link ตัวแปลง USB เป็นแลน Gigabit UE300"></label>
+        <button type="button" class="nxsk-th" data-img="13" aria-label="ดูรูป Tp-link ตัวแปลง USB เป็นแลน Gigabit UE300"><img src="__IMG_13__" alt="" loading="lazy" width="48" height="48"></button><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Tp-link</b><a href="#">ตัวแปลง USB เป็นแลน Gigabit</a><em class="sw" style="--sw:#f4f4f5">ขาว</em></div><div class="nxsk-meta"><span class="md">UE300</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>กล่อง</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿590.00 / กล่อง</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </section>
+    <div class="nxsk-unit">
+      <article class="nxsk-card out has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Sandisk แฟลชไดรฟ์ USB 2.0 32 GB Cruzer Blade"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ Sandisk แฟลชไดรฟ์ USB 2.0 32 GB Cruzer Blade — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM7 8h10v9a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z"/><path d="M11 5h0M13 5h0"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Sandisk</b><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em class="sw" style="--sw:#16a34a">เขียว</em></div><div class="nxsk-meta"><span class="md">Cruzer Blade</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿225.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Sandisk แฟลชไดรฟ์ USB 2.0 64 GB Cruzer Blade"></label>
+        <button type="button" class="nxsk-th" data-img="51" aria-label="ดูรูป Sandisk แฟลชไดรฟ์ USB 2.0 64 GB Cruzer Blade"><img src="__IMG_51__" alt="" loading="lazy" width="48" height="48"></button><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Sandisk</b><a href="#">แฟลชไดรฟ์ USB 2.0 64 GB</a><em>ดำ/แดง</em></div><div class="nxsk-meta"><span class="md">Cruzer Blade</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>7<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:61%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿249.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card out has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Kingston แฟลชไดรฟ์ USB 3.2 64 GB DataTraveler Exodia"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ Kingston แฟลชไดรฟ์ USB 3.2 64 GB DataTraveler Exodia — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM7 8h10v9a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z"/><path d="M11 5h0M13 5h0"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Kingston</b><a href="#">แฟลชไดรฟ์ USB 3.2 64 GB</a></div><div class="nxsk-meta"><span class="md">DataTraveler Exodia</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿235.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก RAPOO เมาส์ X130PRO"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ RAPOO เมาส์ X130PRO — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">RAPOO</b><a href="#">เมาส์</a></div><div class="nxsk-meta"><span class="md">X130PRO</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:87%"></i></div></div>
+        <div class="nxsk-loc"><span class="nxsk-cnt">ยังไม่ระบุที่เก็บ</span><small>ยังไม่มีราคา</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card out has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Signo เมาส์ไร้สาย WM-121"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ Signo เมาส์ไร้สาย WM-121 — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Signo</b><a href="#">เมาส์ไร้สาย</a></div><div class="nxsk-meta"><span class="md">WM-121</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><i style="width:0%"></i></div></div>
+        <div class="nxsk-loc"><span class="nxsk-cnt">ยังไม่ระบุที่เก็บ</span><small>ยังไม่มีราคา</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card low has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก VENTION สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ VENTION สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3v6H4zM7 11h3M17 9h3v6h-3zM14 11h3M10 11c0 4 4 4 4 0"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">VENTION</b><a href="#">สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร</a></div><div class="nxsk-meta"><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st low">ใกล้หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:43%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿80.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก GLINK สายแลน ยาว 10 เมตร CAT6"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ GLINK สายแลน ยาว 10 เมตร CAT6 — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3v6H4zM7 11h3M17 9h3v6h-3zM14 11h3M10 11c0 4 4 4 4 0"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">GLINK</b><a href="#">สายแลน ยาว 10 เมตร</a><em class="sw" style="--sw:#2563eb">น้ำเงิน</em></div><div class="nxsk-meta"><span class="md">CAT6</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>10<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:26%"></span><i style="width:87%"></i><u style="left:calc(26% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿60.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card low has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก TSC หัวพิมพ์ความร้อน (เทียบแท้) TTP244/Plus/244PRO"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูปของ TSC หัวพิมพ์ความร้อน (เทียบแท้) TTP244/Plus/244PRO — กดเพื่อเพิ่มรูป" title="ยังไม่มีรูป — กดเพื่อเพิ่ม"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5a4 4 0 0 0-5 5L4 15l5 5 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-2.5z"/></svg></a><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">TSC</b><a href="#">หัวพิมพ์ความร้อน (เทียบแท้)</a></div><div class="nxsk-meta"><span class="md">TTP244/Plus/244PRO</span><span class="ct">อะไหล่</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st low">ใกล้หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:43%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿1,250.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok has-th">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก LINK หัวแลน RJ45 CAT6 US-1002AA"></label>
+        <button type="button" class="nxsk-th" data-img="7" aria-label="ดูรูป LINK หัวแลน RJ45 CAT6 US-1002AA"><img src="__IMG_7__" alt="" loading="lazy" width="48" height="48"></button><div class="nxsk-nm"><div class="nxsk-t"><b class="brt">LINK</b><a href="#">หัวแลน RJ45 CAT6</a></div><div class="nxsk-meta"><span class="md">US-1002AA</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>2<small>กล่อง</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:87%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿100.00 / กล่อง</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    </div>
+  </div>
+  <div data-pane="b" hidden>
+    <div class="nxsk-shelf grouped">
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก LINK Plug boots CAT6 US-6624A"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">LINK</b><a href="#">Plug boots CAT6</a><button type="button" class="nxsk-peek" data-img="8" aria-label="ดูรูป LINK Plug boots CAT6 US-6624A"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>รูป</button></div><div class="nxsk-meta"><span class="md">US-6624A</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>2<small>กล่อง</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:87%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿60.00 / กล่อง</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก AOC ชุดเมาส์ + คีย์บอร์ด KM230"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">AOC</b><a href="#">ชุดเมาส์ + คีย์บอร์ด</a><em class="sw" style="--sw:#111318">ดำ</em></div><div class="nxsk-meta"><span class="md">KM230</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>15<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:29%"></span><i style="width:87%"></i><u style="left:calc(29% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>ยังไม่มีราคา</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <section class="nxsk-unit nxsk-grp" aria-label="ตัวแปลง USB เป็นแลน Gigabit"><div class="nxsk-gh"><h3>ตัวแปลง USB เป็นแลน Gigabit<small>อุปกรณ์เสริม</small></h3><span>2 ยี่ห้อ/รุ่น</span></div>
+      <article class="nxsk-card out">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link ตัวแปลง USB เป็นแลน Gigabit UE306"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Tp-link</b><a href="#">ตัวแปลง USB เป็นแลน Gigabit</a><em class="sw" style="--sw:#111318">ดำ</em><button type="button" class="nxsk-peek" data-img="3" aria-label="ดูรูป Tp-link ตัวแปลง USB เป็นแลน Gigabit UE306"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>รูป</button></div><div class="nxsk-meta"><span class="md">UE306</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ตู้ IT<small>฿590.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+      <article class="nxsk-card out">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Tp-link ตัวแปลง USB เป็นแลน Gigabit UE300"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Tp-link</b><a href="#">ตัวแปลง USB เป็นแลน Gigabit</a><em class="sw" style="--sw:#f4f4f5">ขาว</em><button type="button" class="nxsk-peek" data-img="13" aria-label="ดูรูป Tp-link ตัวแปลง USB เป็นแลน Gigabit UE300"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>รูป</button></div><div class="nxsk-meta"><span class="md">UE300</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>กล่อง</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿590.00 / กล่อง</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </section>
+    <div class="nxsk-unit">
+      <article class="nxsk-card out">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Sandisk แฟลชไดรฟ์ USB 2.0 32 GB Cruzer Blade"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Sandisk</b><a href="#">แฟลชไดรฟ์ USB 2.0 32 GB</a><em class="sw" style="--sw:#16a34a">เขียว</em></div><div class="nxsk-meta"><span class="md">Cruzer Blade</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿225.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Sandisk แฟลชไดรฟ์ USB 2.0 64 GB Cruzer Blade"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Sandisk</b><a href="#">แฟลชไดรฟ์ USB 2.0 64 GB</a><em>ดำ/แดง</em><button type="button" class="nxsk-peek" data-img="51" aria-label="ดูรูป Sandisk แฟลชไดรฟ์ USB 2.0 64 GB Cruzer Blade"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>รูป</button></div><div class="nxsk-meta"><span class="md">Cruzer Blade</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>7<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:61%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿249.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card out">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Kingston แฟลชไดรฟ์ USB 3.2 64 GB DataTraveler Exodia"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Kingston</b><a href="#">แฟลชไดรฟ์ USB 3.2 64 GB</a></div><div class="nxsk-meta"><span class="md">DataTraveler Exodia</span><span class="ct">อุปกรณ์เสริม</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:0%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿235.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก RAPOO เมาส์ X130PRO"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">RAPOO</b><a href="#">เมาส์</a></div><div class="nxsk-meta"><span class="md">X130PRO</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><i style="width:87%"></i></div></div>
+        <div class="nxsk-loc"><span class="nxsk-cnt">ยังไม่ระบุที่เก็บ</span><small>ยังไม่มีราคา</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card out">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Signo เมาส์ไร้สาย WM-121"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Signo</b><a href="#">เมาส์ไร้สาย</a></div><div class="nxsk-meta"><span class="md">WM-121</span><span class="ct">คีย์บอร์ด / เมาส์</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><i style="width:0%"></i></div></div>
+        <div class="nxsk-loc"><span class="nxsk-cnt">ยังไม่ระบุที่เก็บ</span><small>ยังไม่มีราคา</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card low">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก VENTION สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">VENTION</b><a href="#">สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร</a></div><div class="nxsk-meta"><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st low">ใกล้หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:43%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿80.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก GLINK สายแลน ยาว 10 เมตร CAT6"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">GLINK</b><a href="#">สายแลน ยาว 10 เมตร</a><em class="sw" style="--sw:#2563eb">น้ำเงิน</em></div><div class="nxsk-meta"><span class="md">CAT6</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>10<small>ชิ้น</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:26%"></span><i style="width:87%"></i><u style="left:calc(26% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿60.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card low">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก TSC หัวพิมพ์ความร้อน (เทียบแท้) TTP244/Plus/244PRO"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">TSC</b><a href="#">หัวพิมพ์ความร้อน (เทียบแท้)</a></div><div class="nxsk-meta"><span class="md">TTP244/Plus/244PRO</span><span class="ct">อะไหล่</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st low">ใกล้หมด</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:43%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿1,250.00 / ชิ้น</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    <div class="nxsk-unit">
+      <article class="nxsk-card ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก LINK หัวแลน RJ45 CAT6 US-1002AA"></label>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">LINK</b><a href="#">หัวแลน RJ45 CAT6</a><button type="button" class="nxsk-peek" data-img="7" aria-label="ดูรูป LINK หัวแลน RJ45 CAT6 US-1002AA"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>รูป</button></div><div class="nxsk-meta"><span class="md">US-1002AA</span><span class="ct">วัสดุสิ้นเปลือง</span></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>2<small>กล่อง</small></b><span class="nxsk-st ok">พอใช้</span></div><div class="nxsk-bul"><span class="z" style="width:43%"></span><i style="width:87%"></i><u style="left:calc(43% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องไอที<small>฿100.00 / กล่อง</small></div>
+        <div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับเข้า</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div>
+      </article>
+    </div>
+    </div>
+  </div>
+  </div>
+  <div class="mk-float" aria-hidden="true"><img alt=""></div>
+  <div class="mk-lb" hidden role="dialog" aria-modal="true" aria-label="รูปอุปกรณ์">
+    <figure><div class="im"><img alt=""></div>
+      <figcaption><div><b></b><div class="n"></div></div>
+        <div class="act"><button type="button" class="pr" aria-label="รูปก่อนหน้า">‹</button><button type="button" class="nx" aria-label="รูปถัดไป">›</button><button type="button" class="solid">เปิดหน้ารายการ</button><button type="button" class="cl">ปิด</button></div>
+      </figcaption></figure>
+  </div>
+</div>
+<script>
+(function(){
+const r=document.documentElement;
+const setT=t=>{r.classList.toggle('dark',t==='dark');document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setT(b.dataset.t));setT('dark');
+const setV=v=>{document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==v);document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setV(b.dataset.v));setV('a');
+const NAMES={"8": "LINK Plug boots CAT6 US-6624A", "3": "Tp-link ตัวแปลง USB เป็นแลน Gigabit UE306", "13": "Tp-link ตัวแปลง USB เป็นแลน Gigabit UE300", "51": "Sandisk แฟลชไดรฟ์ USB 2.0 64 GB Cruzer Blade", "7": "LINK หัวแลน RJ45 CAT6 US-1002AA"};const order=["8", "3", "13", "51", "7"];const IMG={};document.querySelectorAll('[data-img] img').forEach(i=>{IMG[i.parentNode.dataset.img]=i.src});
+const lb=document.querySelector('.mk-lb');let cur=null,back=null;
+const show=id=>{cur=id;lb.querySelector('img').src=IMG[id];lb.querySelector('b').textContent=NAMES[id];lb.querySelector('.n').textContent=(order.indexOf(id)+1)+' / '+order.length+' รูปในหน้านี้';};
+document.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>{back=b;show(b.dataset.img);lb.hidden=false;lb.querySelector('.cl').focus()});
+const close=()=>{lb.hidden=true;back&&back.focus()};
+lb.querySelector('.cl').onclick=close;lb.onclick=e=>{if(e.target===lb)close()};
+const step=d=>show(order[(order.indexOf(cur)+d+order.length)%order.length]);
+lb.querySelector('.pr').onclick=()=>step(-1);lb.querySelector('.nx').onclick=()=>step(1);
+const fl=document.querySelector('.mk-float');
+if(matchMedia('(hover: hover)').matches)document.querySelectorAll('.nxsk-peek').forEach(b=>{b.onmouseenter=b.onfocus=()=>{const r=b.getBoundingClientRect();fl.querySelector('img').src=IMG[b.dataset.img];const up=r.top>230;fl.style.left=Math.min(r.left,innerWidth-216)+'px';fl.style.top=(up?r.top-208:r.bottom+8)+'px';fl.classList.add('on')};b.onmouseleave=b.onblur=()=>fl.classList.remove('on')});
+document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')close();if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+})();
+</script>
