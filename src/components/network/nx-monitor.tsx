@@ -31,8 +31,10 @@ const fmtWhen = (iso: string) => new Date(iso).toLocaleString("th-TH", { timeZon
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("th-TH", { timeZone: TH_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
 const fmtDay = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("th-TH", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 const sameThDay = (a: string, b: number) => new Date(a).toLocaleDateString("en-CA", { timeZone: TH_TIME_ZONE }) === new Date(b).toLocaleDateString("en-CA", { timeZone: TH_TIME_ZONE });
+const whenShort = (iso: string, nowMs: number) => (sameThDay(iso, nowMs) ? `${fmtTime(iso)} น.` : fmtWhen(iso));
 const minutesText = (m: number) => (m >= 120 ? `${Math.floor(m / 60)} ชม. ${m % 60} นาที` : `${m} นาที`);
-const AXIS = Array.from({ length: (MONITOR_WINDOW.endHour - MONITOR_WINDOW.startHour) / 2 + 1 }, (_, i) => `${String(MONITOR_WINDOW.startHour + i * 2).padStart(2, "0")}:00`);
+// ป้ายทุก 4 ชม. (00:00–24:00) — จอแคบซ่อนป้ายคู่ใน nx-monitor.css
+const AXIS = Array.from({ length: (MONITOR_WINDOW.endHour - MONITOR_WINDOW.startHour) / 4 + 1 }, (_, i) => `${String(MONITOR_WINDOW.startHour + i * 4).padStart(2, "0")}:00`);
 const dayColor = (i: ExpiryItem) => (i.auto && i.days >= AUTO_CERT_ALERT_DAYS ? "var(--nx-soft)" : i.days <= 7 ? "var(--nx-crit)" : i.days <= 30 ? "var(--nx-warn)" : "var(--nx-info)");
 
 export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCaps }) {
@@ -70,7 +72,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
     const r = row ? await updateMonitorService(row.id, input) : await createMonitorService(input);
     if (!r.ok) return r.error ?? "บันทึกไม่สำเร็จ";
     setSvcDlg({ open: false, row: null });
-    done(row ? "บันทึกแล้ว" : "เพิ่มบริการแล้ว — ผลตรวจรอบแรกเข้าภายใน 5 นาที (ในเวลาตรวจ)");
+    done(row ? "บันทึกแล้ว" : "เพิ่มบริการแล้ว — ผลตรวจรอบแรกเข้าภายใน 5 นาที");
     return null;
   }
   async function removeService() {
@@ -120,7 +122,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
       ? <span className="off">ตรวจจาก {probe.hostname} · รอเครื่องอัปเดต Agent เป็นรุ่น 1.10.0 (ตอนนี้ {probe.agentVersion ?? "ไม่ทราบรุ่น"} — อัปเดตเองในรอบ heartbeat ถัดไป)</span>
       : probe.stale
       ? <span className="off">ตรวจจาก {probe.hostname} · {probe.lastReportAt ? `ไม่ส่งผลมาตั้งแต่ ${fmtWhen(probe.lastReportAt)} (เครื่องปิดอยู่หรือหลุดเครือข่าย)` : "ยังไม่มีผลตรวจรอบแรก — รอไม่เกิน 5 นาที"}</span>
-      : <span className="on">ตรวจจาก {probe.hostname}{probe.lastReportAt ? ` · ล่าสุด ${sameThDay(probe.lastReportAt, nowMs) ? fmtTime(probe.lastReportAt) + " น." : fmtWhen(probe.lastReportAt)}` : " · ยังไม่มีผลตรวจ"}</span>;
+      : <span className="on">ตรวจจาก {probe.hostname}{probe.lastReportAt ? ` · ล่าสุด ${whenShort(probe.lastReportAt, nowMs)}` : " · ยังไม่มีผลตรวจ"}</span>;
 
   return (
     <div className="nxmt">
@@ -129,7 +131,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
           <h1>
             <b>{services.length} บริการ</b> · ล่ม <b className={down ? "c" : ""}>{down}</b> · ช้า <b className={slow ? "w" : ""}>{slow}</b> · หมดอายุใน {EXPIRY_ALERT_DAYS} วัน <b className={alerting ? "w" : ""}>{soon}</b>
           </h1>
-          <p className="nxmt-probe">{probeLine}<span>{MONITOR_WINDOW_LABEL} {data.inWindow ? "" : "· ตอนนี้นอกเวลาตรวจ"}</span></p>
+          <p className="nxmt-probe">{probeLine}<span>{MONITOR_WINDOW_LABEL}</span></p>
         </div>
         <div className="nxmt-tools">
           <div className="nxmt-tools" role="group" aria-label="กรองบริการ">
@@ -143,7 +145,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
 
       <section className="nxmt-card" aria-labelledby="h-svc">
         <div className="nxmt-ch">
-          <h2 id="h-svc">วันนี้ · {data.todayLabel}</h2>
+          <h2 id="h-svc">วันนี้ · {data.todayLabel}{probe?.lastReportAt && <span className="nxmt-upd"> · ข้อมูลล่าสุด {whenShort(probe.lastReportAt, nowMs)}</span>}</h2>
           <div className="nxmt-legend" aria-hidden="true">
             <span style={{ ["--c" as string]: "color-mix(in srgb, var(--nx-ok) 70%, transparent)" }}>ปกติ</span>
             <span style={{ ["--c" as string]: "var(--nx-warn)" }}>ช้า</span>
@@ -155,7 +157,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
         {probe?.stale && <div className="nxmt-note" role="status">ช่วงที่เครื่องตรวจไม่ส่งผลแสดงเป็น &quot;ไม่ได้ตรวจ&quot; ไม่นับเป็นล่ม — สถานะด้านล่างคือผลล่าสุดที่ได้รับ</div>}
         {services.length === 0 ? (
           <div className="nxmt-empty">
-            <p style={{ margin: 0 }}>ยังไม่มีบริการที่เฝ้าดู — เพิ่ม URL ของระบบที่ใช้งาน (HIS, CRM, เว็บไซต์) หรือเครื่องในองค์กรแบบ host:port แล้วเครื่องสแกนของโรงพยาบาลจะตรวจให้ทุก 5 นาทีในเวลาทำการ</p>
+            <p style={{ margin: 0 }}>ยังไม่มีบริการที่เฝ้าดู — เพิ่ม URL ของระบบที่ใช้งาน (HIS, CRM, เว็บไซต์) หรือเครื่องในองค์กรแบบ host:port แล้วเครื่องสแกนของโรงพยาบาลจะตรวจให้ทุก 5 นาทีตลอด 24 ชม.</p>
           </div>
         ) : visible.length === 0 ? (
           <div className="nxmt-empty"><p style={{ margin: 0 }}>ไม่มีบริการในตัวกรองนี้</p><button type="button" className="nxmt-ghost" onClick={() => setFilter("all")}>ดูทั้งหมด</button></div>
@@ -184,7 +186,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
                     <div className="nxmt-num">
                       <div>
                         {s.status === "down" ? <b className="c">ไม่ตอบ</b> : s.status === "paused" || s.lastMs == null ? <b className="z">—</b> : <b className={msBad ? "w" : ""}>{fmtMs(s.lastMs)}</b>}
-                        <span>{STATUS_LABEL[s.status]} · ตอนนี้</span>
+                        <span>{STATUS_LABEL[s.status]} · {s.lastCheckedAt ? <time dateTime={s.lastCheckedAt} title={`ตรวจล่าสุด ${fmtWhen(s.lastCheckedAt)}`}>{whenShort(s.lastCheckedAt, nowMs)}</time> : "ยังไม่ตรวจ"}</span>
                       </div>
                       <div><b className="z">{fmtPct(s.uptime7)}</b><span>ใช้ได้ 7 วัน</span></div>
                     </div>
@@ -204,7 +206,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
           <div className="nxmt-ch-r">
             <div className="nxmt-legend" aria-hidden="true">
               <span className="pin-ssl">ใบรับรอง SSL (อ่านจากการตรวจจริง)</span>
-              <span className="pin-dom">โดเมน (กรอกเอง)</span>
+              <span className="pin-dom">โดเมน (ทะเบียนโดเมน/สัญญา)</span>
               <span className="pin-host">โฮสติ้ง/VPS (ทะเบียนสัญญา)</span>
             </div>
             {can.create && <button type="button" className="nxmt-ghost" onClick={() => openDom(null)}><Plus className="size-4" aria-hidden />เพิ่มโดเมน</button>}
@@ -251,15 +253,15 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
           </>
         )}
         <div className="nxmt-foot">
-          แจ้งเตือนเมื่อเหลือ 90 · 60 · 30 · 14 · 7 · 3 · 1 · 0 วัน (เกณฑ์เดียวกับประกันและสัญญา) · ใบรับรองรอบ 90 วันที่ต่ออายุเองเตือนเฉพาะเมื่อเหลือไม่ถึง {AUTO_CERT_ALERT_DAYS} วัน (แปลว่าต่ออายุเองล้มเหลว) · โฮสติ้ง/VPS เตือนผ่านทะเบียนสัญญา
+          แจ้งเตือนเมื่อเหลือ 90 · 60 · 30 · 14 · 7 · 3 · 1 · 0 วัน (เกณฑ์เดียวกับประกันและสัญญา) · ใบรับรองรอบ 90 วันที่ต่ออายุเองเตือนเฉพาะเมื่อเหลือไม่ถึง {AUTO_CERT_ALERT_DAYS} วัน (แปลว่าต่ออายุเองล้มเหลว) · โฮสติ้ง/VPS และโดเมนที่ผูกสัญญาเตือนผ่านทะเบียนสัญญา (ไม่เตือนซ้ำ)
           {data.yearlyCost > 0 && <> · ค่าใช้จ่ายต่อปีที่บันทึกไว้ (โดเมน + สัญญาที่ผูก) ราว {fmtBaht(data.yearlyCost)}</>}
-          {" · "}กดแถวโดเมนเพื่อแก้วันหมดอายุหลังต่ออายุ
+          {" · "}กดแถวโดเมนเพื่อแก้ข้อมูล — โดเมนที่ผูกสัญญาต่ออายุที่หน้าสัญญา
         </div>
       </section>
 
       <MonitorServiceDialog key={`s${dlgKey}`} open={svcDlg.open} onOpenChange={(v) => setSvcDlg((d) => ({ ...d, open: v }))} service={svcDlg.row} nextOrder={nextOrder}
         contracts={data.contracts} domains={domains} canDelete={can.remove} onSubmit={saveService} onDelete={removeService} />
-      <MonitorDomainDialog key={`d${dlgKey}`} open={domDlg.open} onOpenChange={(v) => setDomDlg((d) => ({ ...d, open: v }))} domain={domDlg.row} vendors={data.vendors}
+      <MonitorDomainDialog key={`d${dlgKey}`} open={domDlg.open} onOpenChange={(v) => setDomDlg((d) => ({ ...d, open: v }))} domain={domDlg.row} vendors={data.vendors} contracts={data.contracts}
         canDelete={can.remove} onSubmit={saveDomain} onDelete={removeDomain} />
       <MonitorPauseDialog key={`p${dlgKey}`} open={!!pauseFor} onOpenChange={(v) => { if (!v) setPauseFor(null); }} service={pauseFor} onSubmit={pause} />
     </div>

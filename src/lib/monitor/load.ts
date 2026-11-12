@@ -29,6 +29,8 @@ export type MonitorServiceRow = {
 export type MonitorDomainRow = {
   id: number; name: string; vendorName: string | null; registeredAt: string | null; expiresAt: string; days: number;
   price: number | null; billingCycle: string | null; autoRenew: boolean; nameservers: string | null; note: string | null; services: number;
+  /** ผูกสัญญาค่าจดโดเมนแล้ว — expiresAt/price/billingCycle ข้างบนเป็นของสัญญา */
+  contractId: number | null; contract: { contractNo: string; title: string } | null;
 };
 export type MonitorOption = { id: number; label: string };
 export type MonitorPageData = {
@@ -70,7 +72,13 @@ export async function getMonitorPageData(): Promise<MonitorPageData> {
       orderBy: { startedAt: "desc" },
       select: { id: true, serviceId: true, kind: true, startedAt: true, endedAt: true, detail: true },
     }),
-    prisma.monitorDomain.findMany({ orderBy: { expiresAt: "asc" }, include: { vendor: { select: { name: true } }, _count: { select: { services: true } } } }),
+    prisma.monitorDomain.findMany({
+      orderBy: { expiresAt: "asc" },
+      include: {
+        vendor: { select: { name: true } }, _count: { select: { services: true } },
+        contract: { select: { id: true, contractNo: true, title: true, endDate: true, value: true, billingCycle: true, deletedAt: true, vendorName: true, vendor: { select: { name: true } } } },
+      },
+    }),
     prisma.contract.findMany({ where: { deletedAt: null }, select: { id: true, contractNo: true, title: true }, orderBy: { contractNo: "desc" } }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     prisma.agentDevice.findFirst({ where: { isNetworkScanner: true, scanPrefix: null }, select: { hostname: true, lastHeartbeatAt: true, agentVersion: true } }),
@@ -110,17 +118,29 @@ export async function getMonitorPageData(): Promise<MonitorPageData> {
     };
   });
 
+  // โดเมนที่ผูกสัญญา (ไม่ถูกลบ) — วันหมด/ราคา/รอบชำระใช้ของสัญญา เพราะต่ออายุกันที่ทะเบียนสัญญา
+  const doms = domains.map((d) => {
+    const c = d.contract && !d.contract.deletedAt ? d.contract : null;
+    return {
+      d, c,
+      expiresAt: c ? c.endDate : d.expiresAt,
+      price: c ? num(c.value) : num(d.price),
+      billingCycle: c ? c.billingCycle : d.billingCycle,
+      vendorName: d.vendor?.name ?? (c ? c.vendor?.name ?? c.vendorName : null),
+    };
+  });
+  const domainContractIds = new Set(doms.flatMap((x) => (x.c ? [x.c.id] : [])));
   const linkedContracts = new Map<number, (typeof services)[number]["contract"] & object>();
-  for (const s of services) if (s.contract) linkedContracts.set(s.contract.id, s.contract);
+  for (const s of services) if (s.contract && !domainContractIds.has(s.contract.id)) linkedContracts.set(s.contract.id, s.contract);
   const expiry = expiryItems({
-    domains: domains.map((d) => ({ id: d.id, name: d.name, expiresAt: d.expiresAt, vendorName: d.vendor?.name ?? null, price: num(d.price), billingCycle: d.billingCycle, registeredAt: d.registeredAt, autoRenew: d.autoRenew })),
+    domains: doms.map(({ d, c, expiresAt, price, billingCycle, vendorName }) => ({ id: d.id, name: d.name, expiresAt, vendorName, price, billingCycle, registeredAt: d.registeredAt, autoRenew: d.autoRenew, contractNo: c?.contractNo ?? null })),
     services: services.map((s) => ({ id: s.id, name: s.name, checkType: s.checkType, target: s.target, sslNotBefore: s.sslNotBefore, sslNotAfter: s.sslNotAfter, sslIssuer: s.sslIssuer, sslErrors: s.sslErrors })),
     contracts: [...linkedContracts.values()].map((c) => ({ id: c.id, contractNo: c.contractNo, title: c.title, endDate: c.endDate, vendorName: c.vendor?.name ?? c.vendorName, value: num(c.value), billingCycle: c.billingCycle })),
   }, now);
 
   const yearly = (v: number | null, cycle: string | null) => (v == null ? 0 : cycle === "monthly" ? v * 12 : cycle === "quarterly" ? v * 4 : cycle === "biennial" ? v / 2 : v);
   const yearlyCost = Math.round(
-    domains.reduce((a, d) => a + yearly(num(d.price), d.billingCycle ?? "yearly"), 0) +
+    doms.reduce((a, x) => a + yearly(x.price, x.billingCycle ?? "yearly"), 0) +
     [...linkedContracts.values()].reduce((a, c) => a + yearly(num(c.value), c.billingCycle), 0),
   );
 
@@ -137,10 +157,10 @@ export async function getMonitorPageData(): Promise<MonitorPageData> {
       outdated: !versionAtLeast(probe.agentVersion, "1.10.0"),
     } : null,
     services: rows,
-    domains: domains.map((d) => ({
-      id: d.id, name: d.name, vendorName: d.vendor?.name ?? null, registeredAt: d.registeredAt ? ymd(d.registeredAt) : null, expiresAt: ymd(d.expiresAt),
-      days: daysUntil(d.expiresAt, now) ?? 0, price: num(d.price), billingCycle: d.billingCycle, autoRenew: d.autoRenew, nameservers: d.nameservers, note: d.note,
-      services: d._count.services,
+    domains: doms.map(({ d, c, expiresAt, price, billingCycle, vendorName }) => ({
+      id: d.id, name: d.name, vendorName, registeredAt: d.registeredAt ? ymd(d.registeredAt) : null, expiresAt: ymd(expiresAt),
+      days: daysUntil(expiresAt, now) ?? 0, price, billingCycle, autoRenew: d.autoRenew, nameservers: d.nameservers, note: d.note,
+      services: d._count.services, contractId: c?.id ?? null, contract: c ? { contractNo: c.contractNo, title: c.title } : null,
     })),
     expiry,
     contracts: contracts.map((c) => ({ id: c.id, label: `${c.contractNo} · ${c.title}` })),

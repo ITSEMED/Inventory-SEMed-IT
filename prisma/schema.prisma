@@ -1676,6 +1676,7 @@ model Contract {
   attachments ContractAttachment[]
   licenses        SoftwareLicense[]
   monitorServices MonitorService[]
+  monitorDomains  MonitorDomain[]
 
   @@index([siteId])
   @@index([vendorId])
@@ -6226,11 +6227,15 @@ model MonitorDomain {
   autoRenew    Boolean          @default(false) @map("auto_renew")
   nameservers  String?          @db.VarChar(300)
   note         String?
+  /// ค่าจดโดเมนเป็นสัญญาในทะเบียนสัญญา — ผูกแล้ววันหมดอายุ/ราคา/แจ้งเตือนใช้ตามสัญญา (ไม่เตือนซ้ำในหมวด domainExpiring)
+  contractId   Int?             @map("contract_id")
   createdAt    DateTime         @default(now()) @map("created_at")
   updatedAt    DateTime         @updatedAt @map("updated_at")
   vendor       Vendor?          @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  contract     Contract?        @relation(fields: [contractId], references: [id], onDelete: SetNull)
   services     MonitorService[]
 
   @@index([expiresAt])
+  @@index([contractId])
   @@map("monitor_domains")
 }

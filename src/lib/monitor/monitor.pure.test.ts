@@ -7,13 +7,11 @@ import {
 
 const at = (iso: string) => Date.parse(iso);
 
-test("inMonitorWindow: จ.–ส. 08:00–18:00 เวลาไทย (เซิร์ฟเวอร์เป็น UTC)", () => {
-  assert.equal(inMonitorWindow(at("2026-11-12T01:00:00Z")), true);  // พฤ. 08:00 น.
-  assert.equal(inMonitorWindow(at("2026-11-12T00:59:00Z")), false); // พฤ. 07:59 น.
-  assert.equal(inMonitorWindow(at("2026-11-12T10:59:00Z")), true);  // 17:59 น.
-  assert.equal(inMonitorWindow(at("2026-11-12T11:00:00Z")), false); // 18:00 น.
-  assert.equal(inMonitorWindow(at("2026-11-15T03:00:00Z")), false); // อา.
-  assert.equal(inMonitorWindow(at("2026-11-14T03:00:00Z")), true);  // ส.
+test("inMonitorWindow: ตลอด 24 ชม. ทุกวัน (ผู้ใช้สั่ง 2569-11-12)", () => {
+  assert.equal(inMonitorWindow(at("2026-11-12T00:59:00Z")), true); // พฤ. 07:59 น.
+  assert.equal(inMonitorWindow(at("2026-11-12T16:30:00Z")), true); // ศ. 23:30 น.
+  assert.equal(inMonitorWindow(at("2026-11-14T17:00:00Z")), true); // อา. 00:00 น.
+  assert.equal(inMonitorWindow(at("2026-11-15T03:00:00Z")), true); // อา.
 });
 
 test("classifyResult: ล้ม = down · ช้ากว่าเกณฑ์ = slow", () => {
@@ -53,27 +51,29 @@ test("nextMonitorState: ช้า → เปิดเหตุช้า · ช�
   assert.equal(u.status, "unknown");
 });
 
-test("dayStrip: 120 ช่อง · ช่องที่ผ่านมาแล้วไม่มีผล = x · ช่องปัจจุบัน/อนาคตว่าง · ผลแย่สุดในช่อง", () => {
-  const now = at("2026-11-12T02:12:00Z"); // 09:12 น. → ช่องที่ 14 (09:10)
+test("dayStrip: 144 ช่อง (ช่องละ 10 นาที ตั้งแต่ 00:00) · ช่องที่ผ่านมาแล้วไม่มีผล = x · ช่องปัจจุบัน/อนาคตว่าง · ผลแย่สุดในช่อง", () => {
+  const now = at("2026-11-12T02:12:00Z"); // 09:12 น. → ช่องที่ 55 (09:10)
   const cells = dayStrip([
-    { atMs: at("2026-11-12T01:01:00Z"), result: "up" },   // 08:01 → ช่อง 0
-    { atMs: at("2026-11-12T01:06:00Z"), result: "up" },   // ช่อง 1
-    { atMs: at("2026-11-12T01:07:00Z"), result: "down" }, // ช่อง 1 แย่กว่า
-    { atMs: at("2026-11-12T02:11:00Z"), result: "slow" }, // ช่อง 14
+    { atMs: at("2026-11-11T17:01:00Z"), result: "up" },   // 00:01 → ช่อง 0
+    { atMs: at("2026-11-11T17:12:00Z"), result: "up" },   // 00:12 → ช่อง 1
+    { atMs: at("2026-11-11T17:17:00Z"), result: "down" }, // ช่อง 1 แย่กว่า
+    { atMs: at("2026-11-12T02:11:00Z"), result: "slow" }, // ช่อง 55
+    { atMs: at("2026-11-11T16:59:00Z"), result: "down" }, // 23:59 เมื่อวาน ไม่นับ
   ], now);
   assert.equal(cells.length, MONITOR_SLOTS);
+  assert.equal(MONITOR_SLOTS, 144);
   assert.equal(cells[0], "u");
   assert.equal(cells[1], "d");
-  assert.equal(cells[2], "x");
-  assert.equal(cells[13], "x");
-  assert.equal(cells[14], "s");
-  assert.equal(cells[15], "");
+  assert.equal(cells[2], "x"); // เครื่องปิดตอนกลางคืน = ไม่ได้ตรวจ ไม่ใช่ล่ม
+  assert.equal(cells[54], "x");
+  assert.equal(cells[55], "s");
+  assert.equal(cells[56], "");
   // บริการเพิ่งเพิ่มตอน 09:00 — ช่องก่อนหน้านั้นไม่นับว่าขาด
   const fresh = dayStrip([], now, at("2026-11-12T02:00:00Z"));
-  assert.equal(fresh[5], "");
-  assert.equal(fresh[12], "x");
-  // วันอาทิตย์ไม่มีช่วงตรวจ
-  assert.ok(dayStrip([], at("2026-11-15T03:00:00Z")).every((c) => c === ""));
+  assert.equal(fresh[53], "");
+  assert.equal(fresh[54], "x");
+  // วันอาทิตย์ก็ตรวจ
+  assert.equal(dayStrip([], at("2026-11-15T03:00:00Z"))[0], "x");
 });
 
 test("uptimeOf: ช้าไม่นับเป็นล่ม · เวลาเฉลี่ยจากรอบที่ตอบ", () => {
@@ -115,6 +115,8 @@ test("expiryItems + buildDomainExpiryAlerts: ใบรับรองต่อ�
     domains: [
       { id: 1, name: "semed.co.th", expiresAt: new Date("2027-01-22T00:00:00Z"), vendorName: "hostneverdies", price: 999, billingCycle: "yearly", registeredAt: new Date("2013-01-21T00:00:00Z"), autoRenew: false },
       { id: 2, name: "semedcareschool.com", expiresAt: new Date("2027-03-09T00:00:00Z"), vendorName: "Hostatom", price: 450, billingCycle: "yearly", registeredAt: null, autoRenew: false },
+      // ผูกสัญญาแล้ว — ไม่เตือนซ้ำ (contractExpiring เตือน) และกดไปหน้าสัญญา
+      { id: 4, name: "semedcheckup.com", expiresAt: new Date("2027-01-15T00:00:00Z"), vendorName: "Hostatom", price: 450, billingCycle: "yearly", registeredAt: null, autoRenew: false, contractNo: "CT-2569-0006" },
     ],
     services: [
       { id: 5, name: "เว็บองค์กร", checkType: "http", target: "https://semed.co.th", sslNotBefore: "2026-09-30T00:00:00Z", sslNotAfter: "2026-12-29T00:00:00Z", sslIssuer: "WE1", sslErrors: "None" },
@@ -134,6 +136,9 @@ test("expiryItems + buildDomainExpiryAlerts: ใบรับรองต่อ�
   assert.equal(byKey.get("s7")?.alert, true);  // ใบรายปี 19 วัน
   assert.equal(byKey.get("s8")?.alert, true);  // ต่ออายุเองแต่เหลือ 6 วัน
   assert.equal(byKey.get("c3")?.alert, false);
+  assert.equal(byKey.get("d4")?.alert, false); // 64 วัน แต่ผูกสัญญา
+  assert.equal(byKey.get("d4")?.href, "/contracts/CT-2569-0006");
+  assert.match(byKey.get("d4")?.sub ?? "", /CT-2569-0006/);
   assert.match(byKey.get("d1")?.source ?? "", /999 บาท\/ปี/);
   assert.deepEqual(items.map((i) => i.days), [...items.map((i) => i.days)].sort((a, b) => a - b));
   const alerts = buildDomainExpiryAlerts(items);

@@ -134,15 +134,15 @@ export function MonitorServiceDialog({
 
 // ── โดเมน ───────────────────────────────────────────────────────────────────
 
-type DomDraft = { name: string; vendorName: string; registeredAt: string; expiresAt: string; price: string; billingCycle: string; autoRenew: boolean; nameservers: string; note: string };
+type DomDraft = { contractId: string; name: string; vendorName: string; registeredAt: string; expiresAt: string; price: string; billingCycle: string; autoRenew: boolean; nameservers: string; note: string };
 const domDraft = (d: MonitorDomainRow | null): DomDraft => d
-  ? { name: d.name, vendorName: d.vendorName ?? "", registeredAt: d.registeredAt ?? "", expiresAt: d.expiresAt, price: d.price != null ? String(d.price) : "", billingCycle: d.billingCycle ?? "yearly", autoRenew: d.autoRenew, nameservers: d.nameservers ?? "", note: d.note ?? "" }
-  : { name: "", vendorName: "", registeredAt: "", expiresAt: "", price: "", billingCycle: "yearly", autoRenew: false, nameservers: "", note: "" };
+  ? { contractId: d.contractId != null ? String(d.contractId) : "", name: d.name, vendorName: d.vendorName ?? "", registeredAt: d.registeredAt ?? "", expiresAt: d.expiresAt, price: d.price != null ? String(d.price) : "", billingCycle: d.billingCycle ?? "yearly", autoRenew: d.autoRenew, nameservers: d.nameservers ?? "", note: d.note ?? "" }
+  : { contractId: "", name: "", vendorName: "", registeredAt: "", expiresAt: "", price: "", billingCycle: "yearly", autoRenew: false, nameservers: "", note: "" };
 
 export function MonitorDomainDialog({
-  open, onOpenChange, domain, vendors, canDelete, onSubmit, onDelete,
+  open, onOpenChange, domain, vendors, contracts, canDelete, onSubmit, onDelete,
 }: {
-  open: boolean; onOpenChange: (v: boolean) => void; domain: MonitorDomainRow | null; vendors: string[]; canDelete: boolean;
+  open: boolean; onOpenChange: (v: boolean) => void; domain: MonitorDomainRow | null; vendors: string[]; contracts: MonitorOption[]; canDelete: boolean;
   onSubmit: (input: MonitorDomainInput) => Promise<string | null>; onDelete: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<DomDraft>(() => domDraft(domain));
@@ -158,15 +158,16 @@ export function MonitorDomainDialog({
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!draft.name.trim()) errs.name = "กรุณากรอกชื่อโดเมน";
-    if (!draft.expiresAt) errs.expiresAt = "กรุณาเลือกวันหมดอายุ (หรือวันครบกำหนดชำระรอบถัดไป)";
-    const price = draft.price.trim() ? Number(draft.price.replace(/,/g, "")) : null;
+    const linked = !!draft.contractId;
+    if (!linked && !draft.expiresAt) errs.expiresAt = "กรุณาเลือกวันหมดอายุ (หรือวันครบกำหนดชำระรอบถัดไป)";
+    const price = linked ? null : draft.price.trim() ? Number(draft.price.replace(/,/g, "")) : null;
     if (price != null && (!Number.isFinite(price) || price < 0)) errs.price = "ใส่ตัวเลข เช่น 450";
     setErrors(errs);
     if (Object.keys(errs).length) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const err = await onSubmit({
         name: draft.name, vendorName: draft.vendorName || null, registeredAt: draft.registeredAt, expiresAt: draft.expiresAt,
-        price, billingCycle: draft.billingCycle || null, autoRenew: draft.autoRenew, nameservers: draft.nameservers || null, note: draft.note || null,
+        price, billingCycle: draft.billingCycle || null, contractId: linked ? Number(draft.contractId) : null, autoRenew: draft.autoRenew, nameservers: draft.nameservers || null, note: draft.note || null,
       });
       if (err) setErrors({ form: err });
     });
@@ -192,15 +193,21 @@ export function MonitorDomainDialog({
               <Input value={draft.vendorName} onChange={(e) => set("vendorName", e.target.value)} list="monitor-vendors" autoComplete="off" />
             </Field>
             <datalist id="monitor-vendors">{vendors.map((v) => <option key={v} value={v} />)}</datalist>
+            <Field label="สัญญาค่าจดโดเมน" hint={draft.contractId ? "วันหมดอายุ ราคา และการแจ้งเตือนใช้ตามสัญญา — ต่ออายุแล้วแก้วันหมดที่หน้าสัญญา" : "แนะนำ — ลงค่าจดโดเมนเป็นสัญญาในทะเบียนสัญญาก่อน แล้วเลือกที่นี่ ค่าใช้จ่ายจะแยกจากค่าโฮสติ้ง"}>
+              <Select value={draft.contractId} onChange={(e) => set("contractId", e.target.value)}>
+                <option value="">— ไม่ผูก (กรอกวันหมดเอง) —</option>
+                {contracts.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </Select>
+            </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="วันที่จดทะเบียน" hint="ไม่บังคับ">
                 <DatePicker value={draft.registeredAt} onChange={(v) => set("registeredAt", v)} quick="past" />
               </Field>
-              <Field id="f-expiresAt" label="วันหมดอายุ" required error={errors.expiresAt} hint="วันครบกำหนดชำระรอบถัดไป">
+              {!draft.contractId && <Field id="f-expiresAt" label="วันหมดอายุ" required error={errors.expiresAt} hint="วันครบกำหนดชำระรอบถัดไป">
                 <DatePicker value={draft.expiresAt} onChange={(v) => set("expiresAt", v)} />
-              </Field>
+              </Field>}
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {!draft.contractId && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field id="f-price" label="ราคาต่อรอบ (บาท)" error={errors.price} hint="ไม่บังคับ">
                 <Input value={draft.price} onChange={(e) => set("price", e.target.value)} inputMode="decimal" />
               </Field>
@@ -209,7 +216,7 @@ export function MonitorDomainDialog({
                   {DOMAIN_BILLING_CYCLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </Select>
               </Field>
-            </div>
+            </div>}
             <label className="flex min-h-11 items-center gap-2.5 text-sm"><input type="checkbox" className="size-5" checked={draft.autoRenew} onChange={(e) => set("autoRenew", e.target.checked)} />ตั้งต่ออายุอัตโนมัติไว้กับผู้รับจด</label>
             <Field label="Nameserver" hint="ไม่บังคับ เช่น th55.hostatom.com, th56.hostatom.com">
               <Input value={draft.nameservers} onChange={(e) => set("nameservers", e.target.value)} spellCheck={false} />

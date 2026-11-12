@@ -5,7 +5,7 @@
  * - เครื่องสแกนของโรงพยาบาล (Agent ที่ isNetworkScanner บนสาขา HOSPITAL — ตอนนี้ PC-50-01) ได้รายการบริการ
  *   ในคำตอบ heartbeat (งาน AgentComputers-IpScanPoll ทุก 5 นาที) แล้วตรวจใน process แยก (-Mode monitor)
  *   ส่งผลกลับที่ /api/agent/monitor — ไม่ต้องเพิ่ม cron (Vercel จำกัด 2 ตัว)
- * - ตรวจเฉพาะ MONITOR_WINDOW (ผู้ใช้ยืนยัน 2569-11-12: ไม่มีงานนอกเวลาทำการ)
+ * - ตรวจตลอด 24 ชม. ทุกวัน ตราบที่เครื่องตรวจเปิดอยู่ (ผู้ใช้สั่ง 2569-11-12 — เดิมตรวจแค่ จ.–ส. 08:00–18:00)
  * - ล้มรอบเดียวยังไม่นับว่าล่ม ต้องล้มติดกัน MONITOR_DOWN_AFTER รอบ (กันเน็ตกระตุก) · ช้าไม่แจ้งเตือน
  * - ช่วงที่เครื่องตรวจไม่ส่งผล = "ไม่ได้ตรวจ" ไม่ใช่ล่ม
  */
@@ -25,11 +25,13 @@ export const MONITOR_DOWN_AFTER = 2;
 export const MONITOR_INTERVAL_MIN = 5;
 export const MONITOR_TIMEOUT_MS = 10_000;
 export const MONITOR_DEFAULT_SLOW_MS = 3000;
-/** จ.–ส. 08:00–18:00 เวลาไทย — ชุดเดียวกับการสแกน IP (ip-scanner/vlans.ts SCAN_SCHEDULE) */
-export const MONITOR_WINDOW = { days: [1, 2, 3, 4, 5, 6] as readonly number[], startHour: 8, endHour: 18 };
-export const MONITOR_SLOTS = ((MONITOR_WINDOW.endHour - MONITOR_WINDOW.startHour) * 60) / MONITOR_INTERVAL_MIN;
-export const MONITOR_WINDOW_LABEL = `ทุก ${MONITOR_INTERVAL_MIN} นาที จ.–ส. ${String(MONITOR_WINDOW.startHour).padStart(2, "0")}:00–${MONITOR_WINDOW.endHour}:00`;
-/** ผลล่าสุดเก่ากว่านี้ (ในเวลาตรวจ) = เครื่องตรวจไม่ส่งผล · สถานะ "ล่ม" ที่เก่ากว่านี้ไม่ขึ้นแจ้งเตือน */
+/** ตลอด 24 ชม. ทุกวัน (เวลาไทย) — เครื่องปิดอยู่ช่วงไหน ช่วงนั้นเป็น "ไม่ได้ตรวจ" ไม่ใช่ล่ม */
+export const MONITOR_WINDOW = { days: [0, 1, 2, 3, 4, 5, 6] as readonly number[], startHour: 0, endHour: 24 };
+/** แถบวันนี้ช่องละ 10 นาที (144 ช่อง) — ช่องละ 5 นาที 288 ช่องเล็กเกินไปบนจอมือถือ · ผลที่แย่ที่สุดในช่องชนะ */
+export const MONITOR_SLOT_MIN = 10;
+export const MONITOR_SLOTS = ((MONITOR_WINDOW.endHour - MONITOR_WINDOW.startHour) * 60) / MONITOR_SLOT_MIN;
+export const MONITOR_WINDOW_LABEL = `ตรวจทุก ${MONITOR_INTERVAL_MIN} นาที ตลอด 24 ชม. (ขณะเครื่องตรวจเปิดอยู่)`;
+/** ผลล่าสุดเก่ากว่านี้ = เครื่องตรวจไม่ส่งผล · สถานะ "ล่ม" ที่เก่ากว่านี้ไม่ขึ้นแจ้งเตือน */
 export const MONITOR_STALE_MIN = 30;
 /** heartbeat มาถี่กว่านี้ ไม่ส่งรายการตรวจซ้ำ (งาน heartbeat ปกติของเครื่องกับงาน poll ทุก 5 นาทีชนกันได้) */
 export const MONITOR_MIN_GAP_MS = 4 * 60_000;
@@ -95,7 +97,7 @@ export type StripCell = "u" | "s" | "d" | "x" | "";
 const RANK: Record<MonitorResult, number> = { up: 0, slow: 1, down: 2 };
 const CELL: Record<MonitorResult, StripCell> = { up: "u", slow: "s", down: "d" };
 
-/** แถบ MONITOR_SLOTS ช่อง (ช่องละ 5 นาที) ของวันที่ nowMs อยู่ — เลือกผลที่แย่ที่สุดในช่อง */
+/** แถบ MONITOR_SLOTS ช่อง (ช่องละ MONITOR_SLOT_MIN นาที) ของวันที่ nowMs อยู่ — เลือกผลที่แย่ที่สุดในช่อง */
 export function dayStrip(checks: { atMs: number; result: MonitorResult }[], nowMs: number, sinceMs?: number): StripCell[] {
   const { dow, minutes, dayStartMs } = thClock(nowMs);
   const cells: StripCell[] = new Array(MONITOR_SLOTS).fill("");
@@ -103,17 +105,17 @@ export function dayStrip(checks: { atMs: number; result: MonitorResult }[], nowM
   const start = dayStartMs + MONITOR_WINDOW.startHour * 3600_000;
   const best: (MonitorResult | null)[] = new Array(MONITOR_SLOTS).fill(null);
   for (const c of checks) {
-    const i = Math.floor((c.atMs - start) / (MONITOR_INTERVAL_MIN * 60_000));
+    const i = Math.floor((c.atMs - start) / (MONITOR_SLOT_MIN * 60_000));
     if (i < 0 || i >= MONITOR_SLOTS) continue;
     const cur = best[i];
     if (cur == null || RANK[c.result] > RANK[cur]) best[i] = c.result;
   }
   // ช่องที่ "ผ่านมาแล้ว" = จบช่องก่อนเวลานี้ · ช่องปัจจุบันยังไม่มีผลก็ยังไม่นับว่าขาด
-  const nowSlot = Math.floor((minutes - MONITOR_WINDOW.startHour * 60) / MONITOR_INTERVAL_MIN);
+  const nowSlot = Math.floor((minutes - MONITOR_WINDOW.startHour * 60) / MONITOR_SLOT_MIN);
   for (let i = 0; i < MONITOR_SLOTS; i++) {
     const r = best[i];
     if (r) cells[i] = CELL[r];
-    else if (i < nowSlot && (sinceMs == null || start + (i + 1) * MONITOR_INTERVAL_MIN * 60_000 > sinceMs)) cells[i] = "x";
+    else if (i < nowSlot && (sinceMs == null || start + (i + 1) * MONITOR_SLOT_MIN * 60_000 > sinceMs)) cells[i] = "x";
   }
   return cells;
 }
@@ -234,7 +236,9 @@ export type ExpiryItem = {
   refId: number;
 };
 
-export type ExpiryDomainIn = { id: number; name: string; expiresAt: Date | string; vendorName: string | null; price: number | null; billingCycle: string | null; registeredAt: Date | string | null; autoRenew: boolean };
+export type ExpiryDomainIn = { id: number; name: string; expiresAt: Date | string; vendorName: string | null; price: number | null; billingCycle: string | null; registeredAt: Date | string | null; autoRenew: boolean;
+  /** ผูกสัญญาแล้ว — ผู้เรียกส่งวันหมด/ราคาของสัญญามาแทน และไม่เตือนซ้ำ (contractExpiring เตือนแล้ว) */
+  contractNo?: string | null };
 export type ExpiryServiceIn = { id: number; name: string; checkType: string; target: string; sslNotBefore: Date | string | null; sslNotAfter: Date | string | null; sslIssuer: string | null; sslErrors: string | null };
 export type ExpiryContractIn = { id: number; contractNo: string; title: string; endDate: Date | string; vendorName: string | null; value: number | null; billingCycle: string | null };
 
@@ -272,8 +276,8 @@ export function expiryItems(input: { domains: ExpiryDomainIn[]; services: Expiry
     out.push({
       key: `d${d.id}`, kind: "domain", name: d.name, date: ymdDate(d.expiresAt), days,
       source: [d.vendorName ?? "ยังไม่ระบุผู้รับจด", priceText(d.price, d.billingCycle)].filter(Boolean).join(" · "),
-      sub: [reg, d.autoRenew ? "ตั้งต่ออายุอัตโนมัติไว้" : null].filter(Boolean).join(" · ") || null,
-      auto: false, alert: days <= EXPIRY_ALERT_DAYS, href: null, refId: d.id,
+      sub: [d.contractNo ? `สัญญา ${d.contractNo} — แจ้งเตือนจากทะเบียนสัญญา` : null, reg, d.autoRenew ? "ตั้งต่ออายุอัตโนมัติไว้" : null].filter(Boolean).join(" · ") || null,
+      auto: false, alert: !d.contractNo && days <= EXPIRY_ALERT_DAYS, href: d.contractNo ? `/contracts/${d.contractNo}` : null, refId: d.id,
     });
   }
   const seenHost = new Set<string>();
@@ -310,7 +314,7 @@ export function expiryItems(input: { domains: ExpiryDomainIn[]; services: Expiry
 export type MonitorAlertItem = { entityId: number; conditionParts: string; name: string; sub: string; href: string; days: number | null };
 const HREF = "/network/monitor";
 
-/** หมวด serviceDown — บริการที่ล่มอยู่และผลยังสด (เก่ากว่า MONITOR_STALE_MIN ไม่นับ: นอกเวลาตรวจสถานะค้าง ยืนยันไม่ได้) */
+/** หมวด serviceDown — บริการที่ล่มอยู่และผลยังสด (เก่ากว่า MONITOR_STALE_MIN ไม่นับ: เครื่องตรวจปิด/หลุด สถานะค้าง ยืนยันไม่ได้) */
 export function buildServiceDownAlerts(
   services: { id: number; name: string; target: string; status: string; statusSince: Date | null; failSince: Date | null; lastCheckedAt: Date | null; lastError: string | null; pausedUntil: Date | null }[],
   nowMs: number,

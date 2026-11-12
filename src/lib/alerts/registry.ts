@@ -139,7 +139,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // จอประชาสัมพันธ์หลุดในเวลาเปิด (หมวดที่ 47) — กติกาที่ signage/signage-alerts.ts · ต้องลงมือวันนี้ (จอเปล่าหน้าผู้ป่วย) จึงบวกเลขแดง
   { key: "screenOffline", title: "จอประชาสัมพันธ์หลุด", digestLabel: "📺 จอประชาสัมพันธ์หลุดในเวลาเปิด", icon: MonitorOff, severity: "warning", empty: "จอประชาสัมพันธ์ทุกจอทำงานปกติ", href: "/signage", surfaces: ALL, kind: "state", entity: "signage", redRule: "always" },
   // เฝ้าระวังบริการ (/network/monitor, หมวดที่ 50) — HIS/CRM/เว็บล่มติดกัน 2 รอบ (10 นาที) และผลยังสด · กติกาที่ monitor/monitor.pure.ts
-  // บริการล่ม = ผู้ใช้ทั้งองค์กรทำงานไม่ได้ ต้องลงมือทันที จึงบวกเลขแดง (นอกเวลาตรวจผลเก่าเกิน 30 นาที รายการหายเอง)
+  // บริการล่ม = ผู้ใช้ทั้งองค์กรทำงานไม่ได้ ต้องลงมือทันที จึงบวกเลขแดง (เครื่องตรวจไม่ส่งผลเกิน 30 นาที รายการหายเอง)
   { key: "serviceDown", title: "บริการล่ม", digestLabel: "🔴 บริการล่ม (HIS/CRM/เว็บ)", icon: Activity, severity: "critical", empty: "ทุกบริการที่เฝ้าดูทำงานปกติ", href: "/network/monitor", surfaces: ALL, kind: "state", entity: "monitor_service", redRule: "always" },
   { key: "pdpaRequestDue", title: "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", digestLabel: "📄 คำขอเจ้าของข้อมูล (PDPA) ใกล้ครบกำหนดตอบ", icon: ScrollText, severity: "warning", empty: "ไม่มีคำขอเจ้าของข้อมูลใกล้ครบกำหนด", href: "/pdpa?tab=dsr", surfaces: ALL, kind: "state", entity: "pdpa_request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },

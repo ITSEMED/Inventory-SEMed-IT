@@ -76,7 +76,7 @@ export async function sendMonitorNotices(notices: MonitorNotice[]): Promise<void
       fields: discordFields([
         ["ที่อยู่", n.target],
         [n.kind === "down" ? "อาการ" : "ล่มไปนาน", n.kind === "down" ? n.detail : n.minutes != null ? `${n.minutes} นาที` : null],
-        ["ตรวจจาก", "เครื่องสแกนของโรงพยาบาล (ทุก 5 นาที ในเวลาทำการ)"],
+        ["ตรวจจาก", "เครื่องสแกนของโรงพยาบาล (ทุก 5 นาที ตลอด 24 ชม.)"],
       ]),
       timestamp: new Date().toISOString(),
     })),

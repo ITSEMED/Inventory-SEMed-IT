@@ -15,7 +15,7 @@ export function isMonitorProbe(d: { isNetworkScanner: boolean; scanPrefix: strin
 
 /**
  * รายการตรวจสำหรับคำตอบ heartbeat — undefined = รอบนี้ไม่ต้องตรวจ
- * (นอกเวลาตรวจ · ไม่มีบริการ · เพิ่งตรวจไปไม่ถึง 4 นาที: งาน heartbeat ปกติกับงาน poll 5 นาทีชนกันได้)
+ * (ไม่มีบริการ · เพิ่งตรวจไปไม่ถึง 4 นาที: งาน heartbeat ปกติกับงาน poll 5 นาทีชนกันได้)
  */
 export async function monitorTargetsFor(d: { isNetworkScanner: boolean; scanPrefix: string | null }, now: Date): Promise<MonitorTarget[] | undefined> {
   if (!isMonitorProbe(d) || !inMonitorWindow(now.getTime())) return undefined;

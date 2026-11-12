@@ -145,6 +145,8 @@ export async function resumeMonitorService(id: number): Promise<Result> {
 export type MonitorDomainInput = {
   name: string; vendorName: string | null; registeredAt: string; expiresAt: string;
   price: number | null; billingCycle: string | null; autoRenew: boolean; nameservers: string | null; note: string | null;
+  /** สัญญาค่าจดโดเมน — ผูกแล้ววันหมด/ราคาคัดลอกจากสัญญา (หน้าจอและแจ้งเตือนอ่านจากสัญญาเสมอ) */
+  contractId?: number | null;
 };
 
 function normDomain(raw: string): string {
@@ -155,7 +157,7 @@ function validateDomain(i: MonitorDomainInput): string | null {
   const name = normDomain(i.name);
   if (!name) return "กรุณากรอกชื่อโดเมน";
   if (!/^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/.test(name)) return "ชื่อโดเมนไม่ถูกต้อง เช่น semed.co.th (โดเมนภาษาไทยให้ใช้แบบ xn--)";
-  if (!parseDateInput(i.expiresAt)) return "กรุณาเลือกวันหมดอายุ";
+  if (!i.contractId && !parseDateInput(i.expiresAt)) return "กรุณาเลือกวันหมดอายุ";
   if (i.registeredAt && !parseDateInput(i.registeredAt)) return "วันที่จดทะเบียนไม่ถูกต้อง";
   if (i.price != null && (!Number.isFinite(i.price) || i.price < 0 || i.price > 10_000_000)) return "ราคาไม่ถูกต้อง";
   if (i.nameservers && i.nameservers.length > 300) return "Nameserver ยาวเกิน 300 ตัวอักษร";
@@ -166,7 +168,19 @@ const dupDomain = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" ? "มีโดเมนนี้ในทะเบียนแล้ว" : (e as Error).message;
 
 async function domainData(i: MonitorDomainInput) {
+  if (i.contractId) {
+    const c = await prisma.contract.findFirst({ where: { id: i.contractId, deletedAt: null }, select: { id: true, endDate: true, value: true, billingCycle: true } });
+    if (!c) throw new Error("ไม่พบสัญญาที่เลือก (อาจถูกลบไปแล้ว)");
+    return {
+      name: normDomain(i.name),
+      vendorId: await findOrCreateVendorId(prisma, i.vendorName),
+      registeredAt: i.registeredAt ? parseDateInput(i.registeredAt) : null,
+      expiresAt: c.endDate, price: c.value, billingCycle: c.billingCycle === "yearly" ? "yearly" : "other", autoRenew: i.autoRenew,
+      nameservers: i.nameservers?.trim() || null, note: i.note?.trim() || null, contractId: c.id,
+    };
+  }
   return {
+    contractId: null,
     name: normDomain(i.name),
     vendorId: await findOrCreateVendorId(prisma, i.vendorName),
     registeredAt: i.registeredAt ? parseDateInput(i.registeredAt) : null,
@@ -182,7 +196,7 @@ export async function createMonitorDomain(input: MonitorDomainInput): Promise<Re
     const err = validateDomain(input);
     if (err) return { ok: false, error: err };
     const row = await prisma.monitorDomain.create({ data: await domainData(input) });
-    await logAudit({ entity: "monitor_domain", entityId: row.id, entityRef: row.name, action: "create", byEmail: op.email, summary: `เพิ่มโดเมน ${row.name} หมดอายุ ${input.expiresAt}` });
+    await logAudit({ entity: "monitor_domain", entityId: row.id, entityRef: row.name, action: "create", byEmail: op.email, summary: `เพิ่มโดเมน ${row.name} หมดอายุ ${row.expiresAt.toISOString().slice(0, 10)}${row.contractId ? ` (ผูกสัญญา id ${row.contractId})` : ""}` });
     touched();
     return { ok: true, id: row.id };
   } catch (e) {
@@ -195,11 +209,13 @@ export async function updateMonitorDomain(id: number, input: MonitorDomainInput)
     const op = await requireCap("network:update");
     const err = validateDomain(input);
     if (err) return { ok: false, error: err };
-    const before = await prisma.monitorDomain.findUnique({ where: { id }, select: { expiresAt: true } });
+    const before = await prisma.monitorDomain.findUnique({ where: { id }, select: { expiresAt: true, contractId: true } });
     if (!before) return { ok: false, error: "ไม่พบโดเมนนี้ (อาจถูกลบไปแล้ว)" };
     const row = await prisma.monitorDomain.update({ where: { id }, data: await domainData(input) });
     const was = before.expiresAt.toISOString().slice(0, 10);
-    await logAudit({ entity: "monitor_domain", entityId: id, entityRef: row.name, action: "update", byEmail: op.email, summary: was !== input.expiresAt ? `ต่ออายุ/แก้วันหมดอายุโดเมน ${row.name}: ${was} → ${input.expiresAt}` : `แก้ข้อมูลโดเมน ${row.name}` });
+    const now = row.expiresAt.toISOString().slice(0, 10);
+    const link = before.contractId !== row.contractId ? (row.contractId ? ` · ผูกสัญญา id ${row.contractId}` : " · เลิกผูกสัญญา") : "";
+    await logAudit({ entity: "monitor_domain", entityId: id, entityRef: row.name, action: "update", byEmail: op.email, summary: (was !== now ? `ต่ออายุ/แก้วันหมดอายุโดเมน ${row.name}: ${was} → ${now}` : `แก้ข้อมูลโดเมน ${row.name}`) + link });
     touched();
     return { ok: true, id };
   } catch (e) {

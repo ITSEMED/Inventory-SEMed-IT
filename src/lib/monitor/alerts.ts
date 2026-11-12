@@ -5,7 +5,7 @@ import { MONITOR_STALE_MIN, buildDomainExpiryAlerts, buildServiceDownAlerts, exp
 
 /**
  * หมวด serviceDown + domainExpiring (หมวดที่ 50–51) — ใช้ใน getAlerts() · กติกาอยู่ที่ monitor.pure.ts
- * ใบรับรองอ่านจากคอลัมน์ ssl* ของบริการ (ผลตรวจจริง) · โดเมนจากทะเบียน · สัญญาโฮสติ้งไม่รวม (contractExpiring)
+ * ใบรับรองอ่านจากคอลัมน์ ssl* ของบริการ (ผลตรวจจริง) · โดเมนจากทะเบียน · สัญญาโฮสติ้งและโดเมนที่ผูกสัญญาไม่รวม (contractExpiring เตือนแล้ว)
  */
 export async function loadMonitorAlerts(now: Date): Promise<{ serviceDown: AlertItem[]; domainExpiring: AlertItem[] }> {
   const [services, domains] = await Promise.all([
@@ -16,11 +16,11 @@ export async function loadMonitorAlerts(now: Date): Promise<{ serviceDown: Alert
       },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     }),
-    prisma.monitorDomain.findMany({ select: { id: true, name: true, expiresAt: true, price: true, billingCycle: true, registeredAt: true, autoRenew: true, vendor: { select: { name: true } } } }),
+    prisma.monitorDomain.findMany({ select: { id: true, name: true, expiresAt: true, price: true, billingCycle: true, registeredAt: true, autoRenew: true, vendor: { select: { name: true } }, contract: { select: { contractNo: true, deletedAt: true } } } }),
   ]);
   if (!services.length && !domains.length) return { serviceDown: [], domainExpiring: [] };
   const items = expiryItems({
-    domains: domains.map((d) => ({ id: d.id, name: d.name, expiresAt: d.expiresAt, vendorName: d.vendor?.name ?? null, price: d.price == null ? null : Number(d.price), billingCycle: d.billingCycle, registeredAt: d.registeredAt, autoRenew: d.autoRenew })),
+    domains: domains.map((d) => ({ id: d.id, name: d.name, expiresAt: d.expiresAt, vendorName: d.vendor?.name ?? null, price: d.price == null ? null : Number(d.price), billingCycle: d.billingCycle, registeredAt: d.registeredAt, autoRenew: d.autoRenew, contractNo: d.contract && !d.contract.deletedAt ? d.contract.contractNo : null })),
     services,
     contracts: [],
   }, now);

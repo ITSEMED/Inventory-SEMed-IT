@@ -48,7 +48,7 @@
 .nxmt-tag.w { color: var(--nx-warn); border-color: color-mix(in srgb, var(--nx-warn) 45%, transparent); }
 .nxmt-tag.c { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
 .nxmt-strip { display: grid; gap: 6px; min-width: 0; }
-.nxmt-rib { display: grid; grid-template-columns: repeat(120, minmax(0, 1fr)); gap: 1px; height: 26px; border-radius: 6px; overflow: hidden; }
+.nxmt-rib { display: grid; grid-template-columns: repeat(144, minmax(0, 1fr)); gap: 1px; height: 26px; border-radius: 6px; overflow: hidden; }
 .nxmt-rib i { background: rgb(var(--nx-w) / .05); }
 .nxmt-rib i.u { background: color-mix(in srgb, var(--nx-ok) 70%, transparent); }
 .nxmt-rib i.s { background: var(--nx-warn); }
@@ -56,6 +56,7 @@
 .nxmt-rib i.x { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .16) 0 2px, transparent 2px 4px); }
 .nxmt-rib.off { display: flex; align-items: center; padding: 0 12px; background: rgb(var(--nx-w) / .04); font-size: 13px; color: var(--nx-muted); }
 .nxmt-axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nasx .nxmt-upd { font-weight: 400; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
 .nxmt-num { display: flex; justify-content: flex-end; gap: 20px; }
 .nxmt-num div { display: grid; justify-items: end; }
 .nxmt-num b { font-size: 22px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
