@@ -11,11 +11,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { StockIdentityFields } from "./stock-identity-fields";
+import { StockIdentityFields, StockImagePicker } from "./stock-identity-fields";
 import { Select } from "@/components/ui/select";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
-import { updateStockItem } from "@/lib/actions/stock";
+import { updateStockItem, uploadStockItemImage } from "@/lib/actions/stock";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,8 @@ export type EditableStock = {
   id: number; name: string; brand: string | null; model: string | null; variantLabel: string | null;
   sku: string | null; barcode: string | null; categoryId: number | null;
   unit: string; reorderLevel: number; location: string | null; unitPrice: number | null; canConvertToAsset: boolean;
+  /** signed URL ของรูปปัจจุบัน — แสดงในกล่องรูปของฟอร์ม (ไม่ส่ง = กล่องว่าง ยังใส่รูปใหม่ได้) */
+  imageSrc?: string | null;
 };
 
 type Category = { id: number; code: string; nameTh: string };
@@ -49,12 +51,14 @@ export type EditStockItemData = {
   names?: string[]; models?: string[];
 };
 
-export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenChange, categories = [], brands = [], units = [], locations = [], variantLabels = [], names = [], models = [] }: {
+export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenChange, focusId, categories = [], brands = [], units = [], locations = [], variantLabels = [], names = [], models = [] }: {
   item: EditableStock; label?: string;
   /** ส่งคู่กับ onOpenChange = ควบคุมจากข้างนอกและไม่วาดปุ่มเปิดเอง — ใช้เมื่อปุ่มเปิดอยู่ในเมนูของ <StockRowActions variant="nx">
    *  (หน้าต่างต้องอยู่นอกเมนู: ถ้าวางไว้ใต้ DropdownMenuContent มันจะถูกถอดออกพร้อมเมนูตอนเมนูปิด เปิดไม่ขึ้นหรือขึ้นแล้วหาย — เจอบน production 2569-10-08) */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** id ของช่องที่ต้องการโฟกัสตอนเปิด (ป้าย "ยังขาด" บนหน้าคลัง → f-unitPrice / f-location / f-reorderLevel) */
+  focusId?: string;
   /** true = render trigger เป็น <DropdownMenuItem> แทนปุ่มในตัว — ใช้รวม "แก้ไข" เข้าเมนู "⋮ เพิ่มเติม"
    *  ของ <StockRowActions> แทนที่จะเป็นไอคอนดินสอแยกท้ายแถว (เดิมเป็นไอคอนที่ 6 ต่อจากปุ่มจัดการอื่นๆ
    *  ในตาราง /stock ทำให้แถวปุ่มยาวและแยกไอคอนยากขึ้นไปอีก) ไดอะล็อกแก้ไขยังเปิด/ปิดด้วย state ภายใน
@@ -76,14 +80,16 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
   };
   const [f, setF] = useState(initialF);
+  const [image, setImage] = useState<File | null>(null);
   // ค่าในฟอร์มต้องตามข้อมูลล่าสุดของรายการเมื่อหน้าต่างปิดอยู่ — เดิมจำค่าตอน mount ไว้ตลอด รับเข้าด้วยราคาใหม่แล้วเปิดแก้ไข ฟอร์มยังเป็นราคาเก่า กดบันทึกแล้วราคาถูกเขียนทับกลับ
   const itemKey = JSON.stringify(initialF);
   const [syncedKey, setSyncedKey] = useState(itemKey);
   if (!open && syncedKey !== itemKey) { setSyncedKey(itemKey); setF(initialF); }
+  if (!open && image) setImage(null);
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
   const unitIsNumeric = NUMERIC_ONLY.test(f.unit.trim());
   const missingCategoryForAsset = f.canConvertToAsset && !f.categoryId;
-  const isDirty = open && JSON.stringify(f) !== JSON.stringify(initialF);
+  const isDirty = open && (JSON.stringify(f) !== JSON.stringify(initialF) || image != null);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -108,13 +114,20 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
           canConvertToAsset: f.canConvertToAsset,
         },
       });
-      if (res.ok) { toast.success("บันทึกแล้ว"); setOpen(false); router.refresh(); }
-      else toast.error(res.error ?? "ผิดพลาด");
+      if (!res.ok) { toast.error(res.error ?? "ผิดพลาด"); return; }
+      if (image) {
+        const fd = new FormData();
+        fd.append("file", image);
+        const up = await uploadStockItemImage(item.id, fd);
+        if (!up.ok) toast.error(`บันทึกข้อมูลแล้ว แต่อัปโหลดรูปไม่สำเร็จ: ${up.error ?? "ผิดพลาด"}`);
+        else toast.success("บันทึกแล้ว");
+      } else toast.success("บันทึกแล้ว");
+      setImage(null); setOpen(false); router.refresh();
     });
   }
 
   const field = (label: string, k: keyof typeof f, type = "text") => (
-    <Field label={label}>
+    <Field label={label} id={`f-${k}`}>
       <Input type={type} value={f[k] as string} onChange={(e) => set(k, e.target.value)} />
     </Field>
   );
@@ -135,7 +148,11 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[760px]")} onClick={(e) => e.stopPropagation()}>
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxqd max-w-[760px]")} onClick={(e) => e.stopPropagation()}
+          onOpenAutoFocus={focusId ? (e) => {
+            const el = document.getElementById(focusId);
+            if (el) { e.preventDefault(); el.focus(); el.scrollIntoView({ block: "center" }); }
+          } : undefined}>
           <DialogHeader>
             <DialogTitle>แก้ไขรายการ</DialogTitle>
             <DialogDescription>{item.name}</DialogDescription>
@@ -150,6 +167,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
                 nameError={errors.name} brands={brands} names={names} models={models} variantLabels={variantLabels}
                 categoryName={categories.find((c) => String(c.id) === f.categoryId)?.nameTh ?? null}
               />
+              <StockImagePicker file={image} onChange={setImage} currentSrc={item.imageSrc ?? null} pendingNote="จะอัปโหลดเมื่อกดบันทึก" />
             </section>
             <section className="nxpw-sec">
               <div className="nxpw-sh"><h3>นับและเก็บ</h3></div>
@@ -161,7 +179,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
                 {field("ราคา/หน่วย", "unitPrice", "number")}
               </div>
               <div className="nxpw-g2">
-                <Field label="ที่จัดเก็บ">
+                <Field label="ที่จัดเก็บ" id="f-location">
                   <Combobox value={f.location} onChange={(v) => set("location", v)} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ" />
                 </Field>
                 <Field

@@ -44,6 +44,7 @@ export function StockRowActions({
   variant = "compact",
   extraMenuItems,
   edit,
+  editRequest,
 }: {
   stockItemId: number;
   unit: string;
@@ -67,6 +68,8 @@ export function StockRowActions({
    * (ผู้ใช้แจ้งว่าปุ่มท้ายแถวเยอะเกินไปจนสับสน โดยเฉพาะ "รับเข้า"/"คืนของ" ที่หน้าตาคล้ายกัน)
    */
   extraMenuItems?: ReactNode;
+  /** ขอเปิดหน้าต่างแก้ไขจากข้างนอก (ป้าย "ยังขาด" บนหน้าคลัง) — n เปลี่ยน = เปิดใหม่ · focusId = ช่องที่โฟกัส */
+  editRequest?: { n: number; focusId?: string } | null;
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -74,6 +77,9 @@ export function StockRowActions({
   // ป้ายของในหัวหน้าต่าง: ผู้เรียกที่ส่งข้อมูลของหน้าต่างแก้ไขมา (edit) มีรายละเอียดครบ ไม่งั้นแสดงเท่าที่มีคือชื่อ
   const info: StockPlateInfo = edit?.item ?? { name: itemName };
   const [editOpen, setEditOpen] = useState(false);
+  const [seenReq, setSeenReq] = useState(editRequest?.n ?? 0);
+  const [editFocus, setEditFocus] = useState<string | undefined>(undefined);
+  if (editRequest && editRequest.n !== seenReq) { setSeenReq(editRequest.n); setEditFocus(editRequest.focusId); setEditOpen(true); }
   const [pending, startTransition] = useTransition();
   const [newOnHand, setNewOnHand] = useState("");
   const [note, setNote] = useState("");
@@ -253,7 +259,7 @@ export function StockRowActions({
                 <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปรับยอดให้ตรงของจริง
               </DropdownMenuItem>
               {edit && (
-                <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                <DropdownMenuItem onSelect={() => { setEditFocus(undefined); setEditOpen(true); }}>
                   <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> แก้ไข
                 </DropdownMenuItem>
               )}
@@ -315,7 +321,7 @@ export function StockRowActions({
           {moreMenu}
         </div>
       )}
-      {edit && <EditStockItem {...edit} open={editOpen} onOpenChange={setEditOpen} />}
+      {edit && <EditStockItem {...edit} open={editOpen} onOpenChange={setEditOpen} focusId={editFocus} />}
       {confirmDialog}
 
       {/* เบิก */}

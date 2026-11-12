@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { nameRepeats, stockSwatch, STOCK_QUICK_COLORS } from "@/lib/stock/stock-view.pure";
+import { nameRepeats, similarStockNames, stockSwatch, STOCK_QUICK_COLORS } from "@/lib/stock/stock-view.pure";
 import "./stock-identity.css";
 
 /**
@@ -27,6 +27,8 @@ export function StockIdentityFields({
   categoryName?: string | null;
 }) {
   const repeats = nameRepeats(value.name, value.brand, value.model);
+  // ชื่อสะกดคล้ายของเดิม = จะแยกกลุ่มในหน้าคลัง — เตือนพร้อมปุ่มใช้ชื่อเดิม ไม่บังคับ (docs/mockups/stock-complete.html ข้อ 3)
+  const similar = similarStockNames(value.name, names);
   const sw = stockSwatch(value.variantLabel);
   const brand = value.brand.trim();
   return (
@@ -42,6 +44,14 @@ export function StockIdentityFields({
           <Combobox value={value.model} onChange={(v) => onChange("model", v)} options={models} placeholder="เลือก/พิมพ์รุ่น" />
         </Field>
       </div>
+      {similar.length > 0 && (
+        <div className="nxsi-like" role="status">
+          <span>มีชื่อคล้ายกันในคลังแล้ว — ถ้าเป็นของชนิดเดียวกัน ใช้ชื่อเดิมจะรวมกลุ่มให้</span>
+          {similar.map((n) => (
+            <button key={n} type="button" onClick={() => onChange("name", n)}>ใช้ “{n}”</button>
+          ))}
+        </div>
+      )}
       {repeats.length > 0 && (
         <p className="nxsi-warn" role="status">
           ชื่อมี {repeats.map((r) => `“${r}”`).join(" และ ")} ซ้ำกับช่องยี่ห้อ/รุ่น — ชื่อใส่แค่ว่าเป็นของอะไร (บันทึกได้ตามเดิม)
@@ -78,8 +88,19 @@ export function StockIdentityFields({
 export const STOCK_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
 const MAX_BYTES = 2 * 1024 * 1024;
 
+/** เช็กไฟล์รูปก่อนรับ — ใช้ร่วมกล่องรูปและหน้าต่างใส่รูป (วางจากคลิปบอร์ดที่ตัวหน้าต่าง) · undefined = ไม่มีไฟล์ */
+export function takeStockImage(f: File | undefined): { file: File; error: null } | { file: null; error: string } | undefined {
+  if (!f) return undefined;
+  if (!STOCK_IMAGE_TYPES.includes(f.type)) return { file: null, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF/SVG)" };
+  if (f.size > MAX_BYTES) return { file: null, error: "ไฟล์ต้องไม่เกิน 2MB" };
+  return { file: f, error: null };
+}
+
 /** กล่องเลือกรูปของรายการใหม่ — ยังไม่อัปโหลด (รายการยังไม่มี id) ฟอร์มส่งไฟล์ไป uploadStockItemImage หลังสร้างรายการสำเร็จ */
-export function StockImagePicker({ file, onChange }: { file: File | null; onChange: (f: File | null) => void }) {
+/** currentSrc = รูปที่มีอยู่แล้ว (ฟอร์มแก้ไข/หน้าต่างเปลี่ยนรูป) · pendingNote = ข้อความเมื่อเลือกไฟล์แล้ว บอกว่าอัปโหลดตอนไหน */
+export function StockImagePicker({ file, onChange, currentSrc = null, pendingNote = "จะอัปโหลดหลังกดเพิ่มรายการ" }: {
+  file: File | null; onChange: (f: File | null) => void; currentSrc?: string | null; pendingNote?: string;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -92,12 +113,13 @@ export function StockImagePicker({ file, onChange }: { file: File | null; onChan
   }, [file]);
 
   function take(f: File | undefined) {
-    if (!f) return;
-    if (!STOCK_IMAGE_TYPES.includes(f.type)) { setErr("รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF/SVG)"); return; }
-    if (f.size > MAX_BYTES) { setErr("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    const r = takeStockImage(f);
+    if (!r) return;
+    if (!r.file) { setErr(r.error); return; }
     setErr(null);
-    onChange(f);
+    onChange(r.file);
   }
+  const shown = url ?? currentSrc;
 
   return (
     <div
@@ -108,14 +130,16 @@ export function StockImagePicker({ file, onChange }: { file: File | null; onChan
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}
-      onPaste={(e) => take(e.clipboardData.files?.[0])}
+      onPaste={(e) => { e.stopPropagation(); take(e.clipboardData.files?.[0]); }}
     >
       <input ref={inputRef} type="file" accept={STOCK_IMAGE_TYPES.join(",")} hidden
         onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
-      <div className="nxsi-thumb">{url ? <img src={url} alt="รูปที่เลือก" /> : <ImagePlus aria-hidden="true" />}</div>
+      {/* eslint-disable-next-line @next/next/no-img-element -- blob:/signed URL ไม่ผ่าน next/image */}
+      <div className={`nxsi-thumb${shown ? " has" : ""}`}>{shown ? <img src={shown} alt={file ? "รูปที่เลือก" : "รูปปัจจุบัน"} /> : <ImagePlus aria-hidden="true" />}</div>
       <p>
-        {file ? file.name : "เพิ่มรูปอุปกรณ์"}
-        {err ? <small className="err" role="alert">{err}</small> : <small>{file ? "จะอัปโหลดหลังกดเพิ่มรายการ" : "ลากรูปมาวาง วางจากคลิปบอร์ด หรือกดเลือกไฟล์ · ไม่เกิน 2MB · ไม่บังคับ"}</small>}
+        {file ? file.name : currentSrc ? "รูปปัจจุบัน" : "เพิ่มรูปอุปกรณ์"}
+        {err ? <small className="err" role="alert">{err}</small>
+          : <small>{file ? pendingNote : currentSrc ? "ลากรูปใหม่มาวาง วางจากคลิปบอร์ด หรือกดเพื่อเปลี่ยน · ไม่เกิน 2MB" : "ลากรูปมาวาง วางจากคลิปบอร์ด หรือกดเลือกไฟล์ · ไม่เกิน 2MB · ไม่บังคับ"}</small>}
       </p>
       {file && <button type="button" className="nxsi-imgx" onClick={(e) => { e.stopPropagation(); onChange(null); }}>เอาออก</button>}
     </div>

@@ -55,16 +55,17 @@ export function bulletScale(onHand: number, reorderLevel: number): { scale: numb
  * instock = มีของ (ok + low) เป็นมุมมองเริ่มต้น — อะไหล่ที่สั่งมาเฉพาะงานเหลือ 0 หลังเบิกเข้าใบซ่อมและสะสมขึ้นเรื่อย ๆ
  * จึงไม่ให้ของหมดปนในมุมมองหลัก (docs/adr/0017) ของหมดดูได้ที่ out และ all
  */
-export type StockFilter = "instock" | "all" | "ok" | "low" | "out" | "noreorder";
+export type StockFilter = "instock" | "all" | "ok" | "low" | "out" | "noreorder" | "incomplete";
 
 type Leveled = { onHand: number; reorderLevel: number };
 
-export function matchesStockFilter(r: Leveled, filter: StockFilter): boolean {
+export function matchesStockFilter(r: Leveled & Partial<Missable>, filter: StockFilter): boolean {
   const lv = stockLevel(r.onHand, r.reorderLevel);
   switch (filter) {
     case "all": return true;
     case "instock": return lv !== "out";
     case "noreorder": return r.reorderLevel <= 0;
+    case "incomplete": return stockMissing(r as Missable).length > 0;
     default: return lv === filter;
   }
 }
@@ -164,4 +165,58 @@ export const STOCK_QUICK_COLORS = ["ดำ", "ขาว", "เทา", "น้�
 export function nameRepeats(name: string, brand: string, model: string): string[] {
   const n = name.toLowerCase();
   return [brand, model].map((v) => v.trim()).filter((v) => v.length >= 2 && n.includes(v.toLowerCase()));
+}
+
+/** ข้อมูลที่รายการยังขาด — ตัวกรอง "ข้อมูลไม่ครบ" และป้าย "ยังขาด" บนบัตร (docs/mockups/stock-complete.html) */
+export type StockMissing = "image" | "price" | "location" | "reorder";
+type Missable = { imageSrc: string | null; unitPrice: number | null; location: string | null; reorderLevel: number };
+export const STOCK_MISSING_LABEL: Record<StockMissing, string> = { image: "รูป", price: "ราคา", location: "ที่เก็บ", reorder: "จุดสั่งซื้อ" };
+
+export function stockMissing(r: Missable): StockMissing[] {
+  const out: StockMissing[] = [];
+  if (!r.imageSrc) out.push("image");
+  if (r.unitPrice == null) out.push("price");
+  if (!r.location?.trim()) out.push("location");
+  if (r.reorderLevel <= 0) out.push("reorder");
+  return out;
+}
+
+/** คีย์เทียบชื่อแบบหลวม: ไม่สนตัวพิมพ์ ช่องว่าง เครื่องหมาย และวรรณยุกต์/การันต์ (ไดร์ฟ = ไดรฟ์) */
+function looseKey(s: string): string {
+  return s.toLowerCase().replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, "").replace(/[\s\-_.,/()+]/g, "");
+}
+
+function editDistance(a: string, b: string, cap: number): number {
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]);
+    }
+    if (rowMin > cap) return cap + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** ชื่อในคลังที่ "คล้าย" ชื่อที่พิมพ์แต่ไม่ตรงกัน (stockGroupKey ต่างกัน = จะแยกกลุ่ม) — ใช้เตือนในฟอร์ม
+ *  คล้าย = คีย์หลวมตรงกัน หรือต่างกันไม่เกิน 2 ตัวอักษรเมื่อชื่อยาวพอ (≥ 6 ตัว) · ใกล้สุดก่อน สูงสุด 3 ชื่อ */
+export function similarStockNames(input: string, names: string[]): string[] {
+  const key = stockGroupKey(input);
+  const lk = looseKey(input);
+  if (lk.length < 3) return [];
+  const seen = new Set<string>();
+  const hits: { name: string; d: number }[] = [];
+  for (const n of names) {
+    const gk = stockGroupKey(n);
+    if (gk === key || seen.has(gk)) continue;
+    seen.add(gk);
+    const nk = looseKey(n);
+    const d = nk === lk ? 0 : Math.min(lk.length, nk.length) >= 6 ? editDistance(lk, nk, 2) : 3;
+    if (d <= 2) hits.push({ name: n.trim(), d });
+  }
+  return hits.sort((a, b) => a.d - b.d || a.name.localeCompare(b.name, "th")).slice(0, 3).map((h) => h.name);
 }

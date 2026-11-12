@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { bulletScale, compareStock, countLevels, groupStockRows, inventoryValue, matchesStockFilter, nameRepeats, stockGroupSummary, stockLevel, stockSwatch, stockTarget } from "./stock-view.pure";
+import { bulletScale, compareStock, countLevels, groupStockRows, inventoryValue, matchesStockFilter, nameRepeats, similarStockNames, stockGroupSummary, stockLevel, stockMissing, stockSwatch, stockTarget } from "./stock-view.pure";
 import { suggestedOrderQty } from "../stock-reorder";
 
 const item = (name: string, onHand: number, reorderLevel: number, unitPrice: number | null = null, location: string | null = null) => ({ name, onHand, reorderLevel, unitPrice, location });
@@ -90,4 +90,33 @@ describe("stockSwatch / nameRepeats", () => {
     assert.deepEqual(nameRepeats("เมาส์ RAPOO X130PRO", "Rapoo", "X130PRO"), ["Rapoo", "X130PRO"]);
     assert.deepEqual(nameRepeats("เมาส์", "RAPOO", ""), []);
   });
+});
+
+describe("stockMissing / ตัวกรองข้อมูลไม่ครบ", () => {
+  const full = { imageSrc: "x", unitPrice: 10, location: "ห้องไอที", reorderLevel: 1, onHand: 3 };
+  it("ครบ = ไม่ขาดอะไร และไม่ผ่านตัวกรอง", () => {
+    assert.deepEqual(stockMissing(full), []);
+    assert.equal(matchesStockFilter(full, "incomplete"), false);
+  });
+  it("บอกครบทุกอย่างที่ขาด ตามลำดับ รูป ราคา ที่เก็บ จุดสั่งซื้อ", () => {
+    const r = { imageSrc: null, unitPrice: null, location: "  ", reorderLevel: 0, onHand: 0 };
+    assert.deepEqual(stockMissing(r), ["image", "price", "location", "reorder"]);
+    assert.equal(matchesStockFilter(r, "incomplete"), true);
+  });
+  it("ราคา 0 นับว่ามีราคา (ของแถม)", () => assert.deepEqual(stockMissing({ ...full, unitPrice: 0 }), []));
+});
+
+describe("similarStockNames", () => {
+  const names = ["แฟลชไดรฟ์ USB 2.0 32 GB", "แฟลชไดรฟ์ USB 2.0 64 GB", "เมาส์", "สายแลน ยาว 10 เมตร"];
+  it("สะกดการันต์ต่าง + ช่องว่างต่าง = คล้าย", () => {
+    assert.deepEqual(similarStockNames("แฟลชไดร์ฟ USB 2.0 32GB", names)[0], "แฟลชไดรฟ์ USB 2.0 32 GB");
+  });
+  it("ชื่อตรงกันเป๊ะ (รวมกลุ่มอยู่แล้ว) ไม่เตือน", () => {
+    assert.deepEqual(similarStockNames(" แฟลชไดรฟ์ usb 2.0 32 gb ", names).includes("แฟลชไดรฟ์ USB 2.0 32 GB"), false);
+  });
+  it("ชื่อสั้นไม่เทียบแบบต่างตัวอักษร (เมาส์ ≠ เมาส์ไร้สาย)", () => {
+    assert.deepEqual(similarStockNames("เมาส์ไร้สาย", names), []);
+    assert.deepEqual(similarStockNames("ม", names), []);
+  });
+  it("ต่างกันเกิน 2 ตัวอักษรไม่นับ", () => assert.deepEqual(similarStockNames("สายแลน ยาว 3 เมตร แบบแบน", names), []));
 });

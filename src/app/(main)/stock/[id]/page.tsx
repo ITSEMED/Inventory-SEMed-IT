@@ -167,7 +167,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             sku: item.sku, barcode: item.barcode, categoryId: item.categoryId,
             unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
             unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
-            canConvertToAsset: item.canConvertToAsset,
+            canConvertToAsset: item.canConvertToAsset, imageSrc: imageUrl,
           },
           categories, brands: stockBrands, units: unitOptions, locations: stockLocations, variantLabels: stockVariantLabels,
           names: stockNamesModels.names, models: stockNamesModels.models,

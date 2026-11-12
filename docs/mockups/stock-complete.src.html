@@ -1,0 +1,156 @@
+<title>คลัง: ข้อมูลไม่ครบ · ใส่รูปด่วน · ชื่อคล้ายกัน</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600;700&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap">
+<style>
+/* /stock รอบ 2569-11-12 — 3 เรื่องที่ผู้ใช้สั่ง "ทำหมดทุกข้อ":
+   1) ใส่รูปจากหน้าคลังได้ทันที (กดกรอบเส้นประ → หน้าต่างเล็ก ลาก/วาง/เลือก แล้วบันทึกรูปเลย) + ฟอร์มแก้ไขเปลี่ยนรูปได้
+   2) ตัวกรอง "ข้อมูลไม่ครบ" (ขาดรูป ราคา ที่เก็บ หรือจุดสั่งซื้อ) — บัตรบอกว่าขาดอะไร กดป้ายแล้วไปเติมตรงนั้น
+   3) ชื่อสะกดคล้ายของเดิม → เตือนใต้ช่องชื่อ กดใช้ชื่อเดิมได้ (กันแยกกลุ่มเพราะสะกดต่าง)
+   ข้อมูลเป็นของจริงในคลังหลังแก้ราคา/ที่เก็บ 2569-11-12 (ขาดข้อมูล 8 จาก 13 รายการ) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__CSS:src/components/stock/nx-stock.css__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.65; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 34px; container-type: inline-size; }
+.mk-h { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+.mk-sub { margin: 0 0 14px; font-size: 14px; color: var(--nx-muted); line-height: 1.6; }
+.mk-btns .nxsk-btn { pointer-events: none; }
+@container (max-width: 760px) { .mk-btns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; gap: 6px; } }
+.mk-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; align-items: start; }
+
+/*__NEW_START__ ของใหม่ — ต่อท้าย nx-stock.css ตอนลงโค้ด */
+/* 2) ป้าย "ยังขาด" ใต้ชื่อ เมื่อกรอง "ข้อมูลไม่ครบ" — กดได้ ไปเติมข้อมูลนั้นตรง ๆ */
+.nxsk-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--nx-muted); }
+.nxsk-miss button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px dashed color-mix(in srgb, var(--nx-warn) 70%, var(--nx-line-hi)); background: color-mix(in srgb, var(--nx-warn) 10%, transparent); color: var(--nx-text); font: inherit; font-size: 13px; cursor: pointer; position: relative; }
+.nxsk-miss button::before { content: "+"; color: var(--nx-warn); font-weight: 600; }
+.nxsk-miss button::after { content: ""; position: absolute; inset: -7px -2px; }
+.nxsk-miss button:hover { border-style: solid; }
+
+/* หน้าต่าง (จำลอง) — ของจริงใช้ Dialog กลาง ขนาดเล็ก */
+.mk-dlg { width: min(460px, 100%); padding: 22px 22px 18px; border-radius: 20px; background: var(--nx-surface); border: 1px solid var(--nx-line-hi); box-shadow: var(--nx-sh-pop); display: grid; gap: 14px; }
+.mk-dlg h4 { margin: 0; font-size: 17px; font-weight: 600; }
+.mk-dlg .who { margin: -8px 0 0; font-size: 14px; color: var(--nx-soft); }
+.mk-dlg .who b { color: var(--nx-text); font-weight: 700; }
+.mk-drop { display: grid; justify-items: center; gap: 8px; padding: 24px 16px; border-radius: 16px; border: 1.5px dashed var(--nx-line-hi); text-align: center; font-size: 14.5px; }
+.mk-drop svg { width: 30px; height: 30px; fill: none; stroke: var(--nx-muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mk-drop small { display: block; font-size: 13px; color: var(--nx-muted); }
+.mk-drop.has { grid-template-columns: 120px minmax(0, 1fr); justify-items: start; text-align: left; align-items: center; padding: 12px; }
+.mk-drop.has .im { width: 120px; height: 120px; border-radius: 12px; background: #fff; display: grid; place-items: center; overflow: hidden; }
+.mk-drop.has .im img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.mk-foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.mk-foot span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font-size: 14px; }
+.mk-foot .solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; font-weight: 500; }
+.mk-cap { font-size: 13px; color: var(--nx-muted); margin: 8px 0 0; }
+
+/* 3) ชื่อคล้ายกัน — ใต้ช่องชื่อในฟอร์มเพิ่ม/แก้ไข */
+.mk-fld { display: grid; gap: 6px; }
+.mk-fld label { font-size: 14px; font-weight: 500; }
+.mk-fld .in { min-height: 44px; display: flex; align-items: center; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font-size: 15px; }
+.mk-fld small { font-size: 13px; color: var(--nx-muted); }
+.nxsi-like { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--nx-warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--nx-warn) 45%, transparent); font-size: 13.5px; line-height: 1.5; }
+.nxsi-like b { font-weight: 600; }
+.nxsi-like span.use { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nx-text); font-size: 13.5px; font-weight: 500; margin-left: auto; }
+</style>
+
+<div class="nasx">
+  <div class="mk-bar">
+    <p><b>3 เรื่องรอบนี้</b> — ข้อมูลจริงหลังแก้ราคา/ที่เก็บแล้ว (ยังขาดข้อมูล 8 จาก 13 รายการ ส่วนใหญ่ขาดรูป) · <b>1</b> กรองดูรายการที่ข้อมูลไม่ครบ บัตรบอกว่าขาดอะไร กดแล้วไปเติมตรงนั้น · <b>2</b> ใส่รูปจากหน้าคลังได้เลย · <b>3</b> เตือนเมื่อพิมพ์ชื่อคล้ายของเดิม</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" data-t="dark">มืด</button><button type="button" data-t="light">สว่าง</button></div>
+  </div>
+  <div class="mk-wrap nxsk">
+
+  <section>
+    <h3 class="mk-h">1 · ตัวกรอง "ข้อมูลไม่ครบ"</h3>
+    <p class="mk-sub">ช่องใหม่ในแถบฐานะคลัง ข้าง "ยังไม่ตั้งจุดสั่งซื้อ" · นับรายการที่ขาดอย่างใดอย่างหนึ่ง: รูป ราคา ที่เก็บ จุดสั่งซื้อ · กดแล้วชั้นวางกรองให้ และบัตรแสดงป้าย "ยังขาด" · ป้าย <b>รูป</b> เปิดหน้าต่างใส่รูป (ข้อ 2) · ป้ายอื่นเปิดฟอร์มแก้ไขแล้วเลื่อนไปช่องนั้น</p>
+    <section class="nxsk-box nxsk-pos" aria-label="ฐานะคลัง">
+      <div class="nxsk-segs">
+        <button type="button" class="nxsk-seg ok" style="--n:6"><i></i><span><b>6</b> มีของพอ</span></button>
+        <button type="button" class="nxsk-seg low" style="--n:2"><i></i><span><b>2</b> ถึงจุดสั่งซื้อ</span></button>
+        <button type="button" class="nxsk-seg out" style="--n:5"><i></i><span><b>5</b> หมด</span></button>
+      </div>
+      <div class="nxsk-side">
+        <div class="nxsk-kv"><small>มูลค่าคงคลัง</small><b>฿8,063.00</b></div>
+        <button type="button" class="nxsk-kv"><small>ยังไม่ตั้งจุดสั่งซื้อ</small><b>2 รายการ</b></button>
+        <button type="button" class="nxsk-kv" aria-pressed="true"><small>ข้อมูลไม่ครบ</small><b>8 รายการ</b></button>
+        <a class="nxsk-kv" href="#"><small>คำขอเบิกรอจ่าย</small><b>1 ชิ้น</b></a>
+      </div>
+    </section>
+    <div class="nxsk-bar" style="margin-top:14px">
+      <div class="nxsk-filters"><span class="nxsk-pick">มีของ<i>8</i></span><span class="nxsk-pick">ทั้งหมด<i>13</i></span><span class="nxsk-clear">กำลังดู: ข้อมูลไม่ครบ · ล้าง</span></div>
+    </div>
+    <div class="nxsk-shelf grouped" style="margin-top:12px">
+      <div class="nxsk-unit"><article class="nxsk-card has-th ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก AOC ชุดเมาส์ + คีย์บอร์ด KM230"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูป — กดเพื่อเพิ่มรูป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg></a>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">AOC</b><a href="#">ชุดเมาส์ + คีย์บอร์ด</a><em class="sw" style="--sw:#111318">ดำ</em></div><div class="nxsk-meta"><span class="md">KM230</span><span class="ct">คีย์บอร์ด / เมาส์</span></div>
+          <div class="nxsk-miss">ยังขาด<button type="button">รูป</button></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>15<small>ชิ้น</small></b><span class="nxsk-st ok">มีของ</span></div><div class="nxsk-bul"><span class="z" style="width:29%"></span><i style="width:87%"></i><u style="left:calc(29% - 1px)"></u></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿250.00 / ชิ้น</small></div>
+        <div><div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับ</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div></div>
+      </article></div>
+      <div class="nxsk-unit"><article class="nxsk-card has-th ok">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก RAPOO เมาส์ X130PRO"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูป — กดเพื่อเพิ่มรูป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg></a>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">RAPOO</b><a href="#">เมาส์</a></div><div class="nxsk-meta"><span class="md">X130PRO</span><span class="ct">คีย์บอร์ด / เมาส์</span></div>
+          <div class="nxsk-miss">ยังขาด<button type="button">รูป</button><button type="button">จุดสั่งซื้อ</button></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>1<small>ชิ้น</small></b><span class="nxsk-st ok">มีของ</span></div><div class="nxsk-bul"><i style="width:87%"></i></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿320.00 / ชิ้น</small></div>
+        <div><div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับ</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div></div>
+      </article></div>
+      <div class="nxsk-unit"><article class="nxsk-card has-th out">
+        <label class="nxsk-chk"><input type="checkbox" aria-label="เลือก Signo เมาส์ไร้สาย WM-121"></label>
+        <a href="#" class="nxsk-th none" aria-label="ยังไม่มีรูป — กดเพื่อเพิ่มรูป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg></a>
+        <div class="nxsk-nm"><div class="nxsk-t"><b class="brt">Signo</b><a href="#">เมาส์ไร้สาย</a></div><div class="nxsk-meta"><span class="md">WM-121</span><span class="ct">คีย์บอร์ด / เมาส์</span></div>
+          <div class="nxsk-miss">ยังขาด<button type="button">รูป</button><button type="button">จุดสั่งซื้อ</button></div></div>
+        <div class="nxsk-gauge"><div class="nxsk-gt"><b>0<small>ชิ้น</small></b><span class="nxsk-st out">หมด</span></div><div class="nxsk-bul"><i style="width:0%"></i></div></div>
+        <div class="nxsk-loc">ห้องเซิฟเวอร์ IT<small>฿150.00 / ชิ้น</small></div>
+        <div><div class="nxsk-rowacts mk-btns"><span class="nxsk-btn sm">จ่าย</span><span class="nxsk-btn sm">รับ</span><span class="nxsk-btn sm ic" aria-hidden="true">⋯</span></div></div>
+      </article></div>
+    </div>
+  </section>
+
+  <section>
+    <h3 class="mk-h">2 · ใส่รูปจากหน้าคลัง และเปลี่ยนรูปในฟอร์มแก้ไข</h3>
+    <p class="mk-sub">กดกรอบเส้นประหน้าแถว หรือป้าย "+ รูป" → หน้าต่างเล็กนี้ · ลากรูปมาวาง กด Ctrl+V หรือกดเลือกไฟล์ → เห็นรูปก่อน → "บันทึกรูป" อัปโหลดทันที ภาพย่อในคลังขึ้นเลย · เดิมต้องเข้าหน้ารายการทีละชิ้น</p>
+    <div class="mk-two">
+      <div>
+        <div class="mk-dlg" role="dialog" aria-label="ใส่รูปอุปกรณ์ (ยังไม่เลือก)">
+          <h4>ใส่รูปอุปกรณ์</h4>
+          <p class="who"><b>RAPOO</b> · เมาส์ · X130PRO</p>
+          <div class="mk-drop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>ลากรูปมาวาง หรือกด Ctrl+V<small>หรือกดตรงนี้เพื่อเลือกไฟล์ · PNG JPG WebP · ไม่เกิน 2MB</small></div>
+          <div class="mk-foot"><span>ยกเลิก</span><span class="solid" style="opacity:.45">บันทึกรูป</span></div>
+        </div>
+        <p class="mk-cap">ยังไม่เลือกรูป — ปุ่มบันทึกจางไว้ (กดแล้วขึ้นข้อความใต้กล่องว่ายังไม่ได้เลือกรูป)</p>
+      </div>
+      <div>
+        <div class="mk-dlg" role="dialog" aria-label="แก้ไขรายการ — ส่วนรูป">
+          <h4>แก้ไขรายการ · ส่วนรูป</h4>
+          <p class="who"><b>Sandisk</b> · แฟลชไดรฟ์ USB 2.0 64 GB · Cruzer Blade</p>
+          <div class="mk-drop has"><div class="im"><img src="__IMG_51__" alt="รูปปัจจุบัน"></div><div>รูปปัจจุบัน<small>ลากรูปใหม่มาวาง Ctrl+V หรือกดเพื่อเปลี่ยน · รูปใหม่บันทึกพร้อมกดบันทึกการแก้ไข</small></div></div>
+          <div class="mk-foot"><span>ยกเลิก</span><span class="solid">บันทึกการแก้ไข</span></div>
+        </div>
+        <p class="mk-cap">ฟอร์มแก้ไขรายการ (หน้าต่างเดิม) เพิ่มกล่องรูปไว้ท้ายส่วน "ของชิ้นนี้คืออะไร" — กล่องเดียวกับฟอร์มเพิ่มรายการ</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h3 class="mk-h">3 · เตือนชื่อคล้ายของเดิม</h3>
+    <p class="mk-sub">เทียบชื่อที่พิมพ์กับชื่อที่มีในคลัง โดยไม่สนช่องว่าง ตัวพิมพ์ และวรรณยุกต์/การันต์ (ไดร์ฟ = ไดรฟ์) และยอมให้ต่างกัน 1–2 ตัวอักษร · ถ้าคล้ายแต่ไม่ตรงเป๊ะ เตือนใต้ช่อง กด "ใช้ชื่อนี้" แทนที่ให้ · ไม่บังคับ บันทึกชื่อใหม่ได้ตามเดิม</p>
+    <div class="mk-dlg" style="width:min(640px,100%)">
+      <div class="mk-fld"><label>ชื่อรายการ *</label><div class="in">แฟลชไดร์ฟ USB 2.0 32GB</div>
+        <div class="nxsi-like" role="status">มีชื่อคล้ายกันในคลังแล้ว: <b>แฟลชไดรฟ์ USB 2.0 32 GB</b> — ถ้าเป็นของชนิดเดียวกัน ใช้ชื่อเดิมจะรวมกลุ่มให้<span class="use">ใช้ชื่อนี้</span></div>
+        <small>ของนี้คืออะไร ไม่ต้องใส่ยี่ห้อหรือรุ่น · เลือกชื่อเดิมได้ ของชื่อเดียวกันจะรวมกลุ่มให้</small></div>
+    </div>
+  </section>
+
+  </div>
+</div>
+<script>
+(function(){const r=document.documentElement;const setT=t=>{r.classList.toggle('dark',t==='dark');document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))};document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setT(b.dataset.t));setT('dark');})();
+</script>

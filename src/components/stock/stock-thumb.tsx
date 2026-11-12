@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { Cable, Mouse, Package, Usb, Wrench, type LucideIcon } from "lucide-react";
 import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import type { ViewerImage } from "@/lib/image-viewer.pure";
@@ -19,10 +18,10 @@ const PREVIEW = 216; // ขนาดรูปลอย (px) รวมขอบ
 
 /** ภาพย่อหน้าแถวของคลัง (docs/mockups/stock-thumbs.html แบบ A, ผู้ใช้เลือก 2569-11-12)
  *  มีรูป: ชี้ = รูปลอยขึ้น (เฉพาะอุปกรณ์ที่ชี้ได้) · กด = เปิดหน้าต่างดูรูปตัวกลาง เลื่อนดูรูปอื่นในหน้าได้
- *  ไม่มีรูป: ไอคอนหมวดในกรอบเส้นประ กดไปหน้ารายการเพื่อใส่รูป
+ *  ไม่มีรูป: ไอคอนหมวดในกรอบเส้นประ กดเปิดหน้าต่างใส่รูป (onAdd — docs/mockups/stock-complete.html ข้อ 2)
  *  รูปลอยวาดผ่าน portal แบบ fixed เพราะกล่องกลุ่มตัดส่วนเกิน (overflow: hidden) */
-export function StockThumb({ id, label, src, images, categoryName }: {
-  id: number; label: string; src: string | null; images: ViewerImage[]; categoryName: string | null;
+export function StockThumb({ label, src, images, categoryName, onAdd }: {
+  label: string; src: string | null; images: ViewerImage[]; categoryName: string | null; onAdd: () => void;
 }) {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
@@ -30,9 +29,9 @@ export function StockThumb({ id, label, src, images, categoryName }: {
   if (!src) {
     const Icon = (categoryName && CATEGORY_ICON[categoryName]) || Package;
     return (
-      <Link href={`/stock/${id}`} className="nxsk-th none" aria-label={`ยังไม่มีรูปของ ${label} — กดเพื่อเพิ่มรูป`} title="ยังไม่มีรูป — กดเพื่อเพิ่ม">
+      <button type="button" className="nxsk-th none" onClick={onAdd} aria-label={`ยังไม่มีรูปของ ${label} — กดเพื่อใส่รูป`} title="ยังไม่มีรูป — กดเพื่อใส่รูป">
         <Icon aria-hidden="true" />
-      </Link>
+      </button>
     );
   }
 

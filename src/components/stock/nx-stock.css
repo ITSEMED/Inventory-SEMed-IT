@@ -344,3 +344,11 @@ a.nxsk-li:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .nxsk-thpop img { display: block; width: 100%; height: 100%; object-fit: contain; }
 @keyframes nxsk-thpop { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .nxsk-thpop { animation: none; } .nxsk-th { transition: none; } .nxsk-th:hover { transform: none; } }
+
+/* ── ข้อมูลไม่ครบ: ป้าย "ยังขาด" ใต้ชื่อ กดแล้วไปเติมตรงนั้น (docs/mockups/stock-complete.html ข้อ 1) ── */
+.nxsk-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--nx-muted); }
+.nasx .nxsk-miss button { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px dashed color-mix(in srgb, var(--nx-warn) 70%, var(--nx-line-hi)); background: color-mix(in srgb, var(--nx-warn) 10%, transparent); color: var(--nx-text); font-size: 13px; cursor: pointer; }
+.nxsk-miss button::before { content: "+"; color: var(--nx-warn); font-weight: 600; }
+.nxsk-miss button::after { content: ""; position: absolute; inset: -7px -2px; }
+.nasx .nxsk-miss button:hover { border-style: solid; }
+.nasx button.nxsk-th.none { background: transparent; }

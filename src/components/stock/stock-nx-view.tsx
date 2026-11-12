@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDown, ArrowRight, MoreHorizontal, Search } from "lucide-react";
+import { ArrowDown, ArrowRight, ImagePlus, MoreHorizontal, Search } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { deleteStockTransaction } from "@/lib/actions/stock";
@@ -13,13 +13,14 @@ import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { formatCurrency, todayISOInThailand } from "@/lib/utils";
 import type { ReorderRow, UnlinkedWaiting } from "@/lib/stock-reorder";
 import {
-  bulletScale, compareStock, countLevels, groupStockRows, inventoryValue, matchesStockFilter, stockGroupSummary, stockLevel, stockSwatch, stockTarget,
+  bulletScale, compareStock, countLevels, groupStockRows, inventoryValue, matchesStockFilter, stockGroupSummary, stockLevel, stockMissing, stockSwatch, stockTarget, STOCK_MISSING_LABEL, type StockMissing,
   STOCK_LEVEL_LABEL, STOCK_SORT_LABEL, type StockFilter, type StockLevel, type StockRow, type StockSort,
 } from "@/lib/stock/stock-view.pure";
 import { NewStockItem } from "./new-stock-item";
 import { StockRowActions } from "./stock-row-actions";
 import { StockScanButton } from "./stock-scan-button";
 import { StockThumb } from "./stock-thumb";
+import { StockImageDialog, type StockImageTarget } from "./stock-image-dialog";
 import type { ViewerImage } from "@/lib/image-viewer.pure";
 import { ReceiveStockDialog } from "./receive-stock-dialog";
 import "@/styles/nx-theme.css";
@@ -112,6 +113,9 @@ export function StockNxView({
   /** รายการในมุมมองต้องสั่งที่ถูกติ๊กออก (ค่าเริ่มต้น = เลือกทุกรายการที่คิดยอดได้) */
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
   const [receiving, setReceiving] = useState<ReorderRow | null>(null);
+  /** หน้าต่างใส่/เปลี่ยนรูป (วาดครั้งเดียวที่ระดับหน้า) · คำขอเปิดฟอร์มแก้ไขจากป้าย "ยังขาด" */
+  const [imageFor, setImageFor] = useState<StockImageTarget | null>(null);
+  const [editReq, setEditReq] = useState<{ id: number; n: number; focusId: string } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // ปุ่มลัด "/" ไปช่องค้นหา (ไม่ทำงานตอนกำลังพิมพ์อยู่ในช่องอื่น)
@@ -128,6 +132,7 @@ export function StockNxView({
   }, []);
 
   const counts = useMemo(() => countLevels(rows), [rows]);
+  const incompleteCount = useMemo(() => rows.filter((r) => stockMissing(r).length > 0).length, [rows]);
   const totalValue = useMemo(() => rows.reduce((s, r) => s + inventoryValue(r), 0), [rows]);
   const categoryOptions = useMemo(() => [...new Set(rows.map((r) => r.categoryName ?? "ไม่ระบุหมวด"))].sort((a, b) => a.localeCompare(b, "th")), [rows]);
   const reorderById = useMemo(() => new Map(reorder.rows.map((r) => [r.stockItemId, r])), [reorder.rows]);
@@ -220,16 +225,17 @@ export function StockNxView({
   const priceById = useMemo(() => new Map(rows.map((r) => [r.id, r.unitPrice])), [rows]);
   const priceOf = (r: ReorderRow) => r.lastUnitPrice ?? priceById.get(r.stockItemId) ?? null;
   const orderSum = orderPicked.reduce((s, r) => s + r.suggested * (priceOf(r) ?? 0), 0);
-  const filterName: Partial<Record<StockFilter, string>> = { ok: "มีของพอ", low: "ถึงจุดสั่งซื้อ", out: "หมด", noreorder: "ยังไม่ตั้งจุดสั่งซื้อ", all: "ทั้งหมด" };
+  const filterName: Partial<Record<StockFilter, string>> = { ok: "มีของพอ", low: "ถึงจุดสั่งซื้อ", out: "หมด", noreorder: "ยังไม่ตั้งจุดสั่งซื้อ", incomplete: "ข้อมูลไม่ครบ", all: "ทั้งหมด" };
   /** บัตรหนึ่งรายการ: ยี่ห้อตัวหนานำหน้าชื่อ + ป้ายสี · บรรทัดสอง รุ่น + หมวด (ซ่อนหมวดเมื่อหัวกล่องบอกแล้ว) */
   const shelfCard = (r: StockRow, hideCategory: boolean) => {
     const lv = stockLevel(r.onHand, r.reorderLevel);
     const on = picked.has(r.id);
     const sw = stockSwatch(r.variantLabel);
+    const miss = activeFilter === "incomplete" ? stockMissing(r) : [];
     return (
       <article key={r.id} className={`nxsk-card has-th ${lv}${on ? " sel" : ""}`}>
         <label className="nxsk-chk"><input type="checkbox" checked={on} onChange={(e) => togglePick(r.id, e.target.checked)} aria-label={`เลือก ${[r.brand, r.name, r.model].filter(Boolean).join(" ")}`} /></label>
-        <StockThumb id={r.id} label={[r.brand, r.name, r.model].filter(Boolean).join(" ")} src={r.imageSrc} images={pageImages} categoryName={r.categoryName} />
+        <StockThumb label={[r.brand, r.name, r.model].filter(Boolean).join(" ")} src={r.imageSrc} images={pageImages} categoryName={r.categoryName} onAdd={() => setImageFor(r)} />
         <div className="nxsk-nm">
           <div className="nxsk-t">
             <b className={r.brand ? "brt" : "brt none"}>{r.brand || "ไม่ระบุยี่ห้อ"}</b>
@@ -241,6 +247,11 @@ export function StockNxView({
               {r.model && <span className="md">{r.model}</span>}
               {!hideCategory && <span className="ct">{r.categoryName ?? "ไม่ระบุหมวด"}</span>}
             </div>
+          )}
+          {activeFilter === "incomplete" && miss.length > 0 && (
+            <div className="nxsk-miss">ยังขาด{miss.map((m) => (
+              <button key={m} type="button" onClick={() => fillMissing(r, m)}>{STOCK_MISSING_LABEL[m]}</button>
+            ))}</div>
           )}
         </div>
         <div className="nxsk-gauge">
@@ -258,10 +269,17 @@ export function StockNxView({
           variant="nx" stockItemId={r.id} unit={r.unit} onHand={r.onHand} itemName={r.name} warrantyEnd={r.warrantyEnd}
           departments={departments} canConvertToAsset={r.canConvertToAsset} employees={employees} sites={sites} vendorNames={vendorNames}
           edit={{ item: r, categories, brands, units, locations, variantLabels, names: nameOptions, models: modelOptions }}
+          editRequest={editReq?.id === r.id ? editReq : null}
+          extraMenuItems={<DropdownMenuItem onSelect={() => setImageFor(r)}><ImagePlus className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> {r.imageSrc ? "เปลี่ยนรูป" : "ใส่รูป"}</DropdownMenuItem>}
         />
       </article>
     );
   };
+  const MISSING_FIELD: Record<Exclude<StockMissing, "image">, string> = { price: "f-unitPrice", location: "f-location", reorder: "f-reorderLevel" };
+  function fillMissing(r: StockRow, m: StockMissing) {
+    if (m === "image") setImageFor(r);
+    else setEditReq((p) => ({ id: r.id, n: (p?.n ?? 0) + 1, focusId: MISSING_FIELD[m] }));
+  }
   const seg = (k: StockLevel, label: string) => counts[k] > 0 && (
     <button type="button" className={`nxsk-seg ${k}`} style={{ ["--n" as string]: counts[k] }} aria-pressed={view === "shelf" && filter === k} onClick={() => pickFilter(k)}>
       <i /><span><b>{counts[k].toLocaleString()}</b>{label}</span>
@@ -299,6 +317,10 @@ export function StockNxView({
             <div className="nxsk-kv"><small>มูลค่าคงคลัง</small><b>{formatCurrency(totalValue)}</b></div>
             <button type="button" className="nxsk-kv" aria-pressed={view === "shelf" && filter === "noreorder"} onClick={() => pickFilter("noreorder")}>
               <small>ยังไม่ตั้งจุดสั่งซื้อ</small><b>{counts.noReorder.toLocaleString()} รายการ</b>
+            </button>
+            <button type="button" className="nxsk-kv" aria-pressed={view === "shelf" && filter === "incomplete"} onClick={() => pickFilter("incomplete")}
+              title="ขาดรูป ราคา ที่เก็บ หรือจุดสั่งซื้อ อย่างใดอย่างหนึ่ง">
+              <small>ข้อมูลไม่ครบ</small><b>{incompleteCount.toLocaleString()} รายการ</b>
             </button>
             <Link className="nxsk-kv" href="/procurement">
               <small>คำขอเบิกรอจ่าย</small><b>{pendingReady.toLocaleString()} ชิ้น{pendingWaiting > 0 ? ` · รอของ ${pendingWaiting.toLocaleString()}` : ""}</b>
@@ -477,6 +499,7 @@ export function StockNxView({
         )}
       </div>
 
+      <StockImageDialog target={imageFor} onClose={() => setImageFor(null)} />
       {receiving && (
         <ReceiveStockDialog
           open onOpenChange={(o) => { if (!o) setReceiving(null); }}
