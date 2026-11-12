@@ -50,6 +50,7 @@ export type TodayData = {
   pdpaBreachUnreported: AlertItem[];
   pdpaRequestDue: AlertItem[];
   screenOffline: AlertItem[];
+  serviceDown: AlertItem[];
 };
 
 type Key = keyof TodayData;
@@ -61,6 +62,7 @@ type Tone = "crit" | "warn" | "info";
 // ลำดับในรายการนี้ = ลำดับการ์ดในแต่ละส่วน (การ์ดจับคู่ซ้าย-ขวาตามลำดับ)
 const MODULES: { key: Key; title: string; urgency: Urgency; tone?: Tone }[] = [
   { key: "pdpaBreachUnreported", title: "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", urgency: "overdue", tone: "crit" },   // เส้นตายตามกฎหมาย 72 ชม.
+  { key: "serviceDown", title: "บริการล่ม (HIS/CRM/เว็บ)", urgency: "overdue", tone: "crit" },   // ทั้งองค์กรใช้งานไม่ได้ ต้องลงมือทันที
   { key: "overdueRepair", title: "ส่งซ่อมเกินกำหนดคืน", urgency: "overdue" },
   { key: "pmOverdue", title: "PM เกินกำหนด", urgency: "overdue" },
   { key: "ackOverdue", title: "เกิน SLA ตอบรับ ยังไม่มีใครรับ", urgency: "overdue" },

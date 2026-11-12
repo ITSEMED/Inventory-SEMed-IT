@@ -99,6 +99,7 @@ export default async function DashboardPage() {
     ...alerts.sim.filter((s) => isRedTier(s.days)),
     ...alerts.contractExpiring.filter((c) => isRedTier(c.days)),
     ...alerts.ispContract.filter((i) => isRedTier(i.days)),
+    ...alerts.domainExpiring.filter((i) => isRedTier(i.days)),
   ];
   const pmDue = alerts.pmOverdue.length + alerts.pmDueToday.length;
   const nasIssues = alerts.nasDegraded.length + alerts.nasOffline.length + alerts.nasLowSpace.length;
@@ -108,6 +109,8 @@ export default async function DashboardPage() {
     ...(nasIssues > 0 ? [{ href: "/network/nas", label: "NAS ต้องตรวจสอบ", count: nasIssues, sub: alerts.nasDegraded.length > 0 ? "ดิสก์หรือ RAID ผิดปกติ" : alerts.nasOffline.length > 0 ? `ข้อมูลไม่เข้า — ${alerts.nasOffline[0].sub}`.slice(0, 90) : "พื้นที่เหลือต่ำ", tone: (alerts.nasDegraded.length > 0 || alerts.nasOffline.length > 0 ? "crit" : "warn") as NxTone }] : []),
     // PDPA — เหตุละเมิดมีเส้นตาย 72 ชม. ตามกฎหมาย แดงเมื่อมีเหตุค้างแจ้ง · คำขอเจ้าของข้อมูลใกล้ครบ 30 วันเป็นสีส้ม
     ...(pdpaIssues > 0 ? [{ href: alerts.pdpaBreachUnreported.length > 0 ? "/pdpa?tab=breach" : "/pdpa?tab=dsr", label: "PDPA ต้องดำเนินการ", count: pdpaIssues, sub: alerts.pdpaBreachUnreported.length > 0 ? `เหตุละเมิดยังไม่แจ้ง สคส. ${alerts.pdpaBreachUnreported.length}` : "คำขอเจ้าของข้อมูลใกล้ครบกำหนดตอบ", tone: (alerts.pdpaBreachUnreported.length > 0 ? "crit" : "warn") as NxTone }] : []),
+    // บริการล่ม (หมวดที่ 50) — ขึ้นแดงก่อนการ์ดอื่นที่เหลือ บอกชื่อบริการแรก
+    ...(alerts.serviceDown.length > 0 ? [{ href: "/network/monitor", label: "บริการล่ม", count: alerts.serviceDown.length, sub: alerts.serviceDown.map((s) => s.name).join(" · ").slice(0, 90), tone: "crit" as NxTone }] : []),
     ...(alerts.screenOffline.length > 0 ? [{ href: "/signage", label: "จอประชาสัมพันธ์หลุด", count: alerts.screenOffline.length, sub: alerts.screenOffline[0].sub.slice(0, 90), tone: "warn" as NxTone }] : []),
     ...(alerts.overdueLoan.length > 0 ? [{ href: "/loans", label: "ยืมอุปกรณ์เกินกำหนดคืน", count: alerts.overdueLoan.length, tone: "crit" as NxTone }] : []),
     ...(pmDue > 0 ? [{ href: "/pm", label: "PM เกินกำหนด / ครบวันนี้", count: pmDue, sub: alerts.pmOverdue.length > 0 ? `เกินกำหนด ${alerts.pmOverdue.length}` : undefined, tone: "warn" as NxTone }] : []),

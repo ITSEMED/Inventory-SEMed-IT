@@ -1,0 +1,236 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เฝ้าระวังบริการ — แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "แผงสถานะ + เส้นนับถอยหลัง" — หน้าใหม่ /network/monitor (ข้อ 1 ทะเบียนโดเมน/SSL + ข้อ 2 เฝ้าดูบริการ)
+   งานของหน้า: IT อยากรู้ 2 เรื่อง — (1) ตอนนี้บริการไหนล่มหรือช้า ก่อนผู้ใช้โทรมาบอก (2) โดเมน/ใบรับรองไหนใกล้หมดอายุ
+   โครง: บน = แถวบริการ แต่ละแถวมีแถบ 120 ช่องของวันนี้ (ตรวจทุก 5 นาที 08:00–18:00) · ล่าง = เส้นนับถอยหลัง 90 วัน
+   วางวันหมดอายุตามระยะที่เหลือ เส้นแบ่งตรงเกณฑ์แจ้งเตือนจริงของระบบ (ESCALATION_DAYS 90/60/30/14/7/3/1/0)
+   ข้อมูลจริง: ชื่อ/ที่อยู่ Inventory · เว็บตรวจระบบประจำวัน · FortiGate 192.168.1.1:10443 · เครื่องตรวจ PC-50-01 · สัญญา VPS CT-2568-0001 (หมด 17 มิ.ย. 2570)
+   · โดเมน semed.co.th (โดเมนอีเมลองค์กร) — นอกนั้น (สถานะ เวลาตอบ ที่อยู่ HIS/CRM/NAS วันหมดอายุใบรับรอง/โดเมน) เป็นตัวอย่าง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding: 16px 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 18px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 90ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-btn { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+
+/* ตัวย่อ class: nxmt- */
+.nxmt { container-type: inline-size; max-width: 1560px; margin: 0 auto; display: grid; gap: 22px; }
+.nxmt-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
+.nxmt-head h1 { margin: 0; font-size: clamp(26px, 3.2vw, 38px); font-weight: 300; letter-spacing: -0.02em; color: var(--nx-text); line-height: 1.15; }
+.nxmt-head h1 b { font-weight: 500; }
+.nxmt-head h1 b.c { color: var(--nx-crit); } .nxmt-head h1 b.w { color: var(--nx-warn); }
+.nxmt-probe { margin: 8px 0 0; font-size: 14px; color: var(--nx-muted); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.nxmt-probe span { display: inline-flex; align-items: center; gap: 7px; }
+.nxmt-probe span.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); }
+.nxmt-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxmt-chip { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-soft); font-size: 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.nasx .nxmt-chip[aria-pressed="true"] { background: rgb(var(--nx-w) / .1); color: var(--nx-text); border-color: var(--nx-line-hi); }
+.nxmt-chip i { font-style: normal; font-variant-numeric: tabular-nums; opacity: .75; }
+.nasx .nxmt-add { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); border: 0; font-size: 14.5px; font-weight: 500; cursor: pointer; }
+.nasx .nxmt-ghost { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font-size: 14px; cursor: pointer; }
+
+.nxmt-card { border-radius: 24px; border: 1px solid var(--nx-line); background: var(--nx-surface); box-shadow: 0 10px 30px -18px rgb(0 0 0 / .45); overflow: hidden; }
+.nxmt-ch { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; justify-content: space-between; padding: 18px 22px 14px; border-bottom: 1px solid var(--nx-line); }
+.nxmt-ch h2 { margin: 0; font-size: 17px; font-weight: 500; color: var(--nx-text); }
+.nxmt-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-muted); }
+.nxmt-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.nxmt-legend span::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+
+/* แถวบริการ */
+.nasx .nxmt-row { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr) minmax(0, 200px); gap: 8px 26px; align-items: center; width: 100%; padding: 16px 22px; border: 0; border-top: 1px solid var(--nx-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .18s; overflow: hidden; }
+.nasx .nxmt-row:first-of-type { border-top: 0; }
+.nasx .nxmt-row:hover { background: rgb(var(--nx-w) / .035); }
+.nasx .nxmt-row[aria-expanded="true"] { background: rgb(var(--nx-w) / .06); }
+.nasx .nxmt-row:focus-visible { outline: 2px solid var(--nx-info); outline-offset: -2px; }
+.nxmt-who { min-width: 0; }
+.nxmt-who b { display: flex; align-items: center; gap: 9px; font-size: 15.5px; font-weight: 500; color: var(--nx-text); }
+.nxmt-who b::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--t); flex: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--t) 18%, transparent); }
+.nxmt-who em { display: block; margin-top: 4px; padding-left: 18px; font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 13px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxmt-row.up { --t: var(--nx-ok); } .nxmt-row.slow { --t: var(--nx-warn); } .nxmt-row.down { --t: var(--nx-crit); } .nxmt-row.paused { --t: var(--nx-line-hi); }
+.nxmt-strip { display: grid; gap: 6px; min-width: 0; }
+.nxmt-rib { display: grid; grid-template-columns: repeat(120, minmax(0, 1fr)); gap: 1px; height: 26px; border-radius: 6px; overflow: hidden; }
+.nxmt-rib i { background: rgb(var(--nx-w) / .05); }
+.nxmt-rib i.u { background: color-mix(in srgb, var(--nx-ok) 70%, transparent); }
+.nxmt-rib i.s { background: var(--nx-warn); }
+.nxmt-rib i.d { background: var(--nx-crit); }
+.nxmt-rib i.x { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / .14) 0 2px, transparent 2px 4px); }
+.nxmt-axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxmt-num { display: flex; justify-content: flex-end; gap: 20px; }
+.nxmt-num div { display: grid; justify-items: end; }
+.nxmt-num b { font-size: 22px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--nx-text); white-space: nowrap; }
+.nxmt-num b.w { color: var(--nx-warn); } .nxmt-num b.c { color: var(--nx-crit); } .nxmt-num b.z { color: var(--nx-muted); }
+.nxmt-num span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+
+/* รายละเอียดที่กาง */
+.nxmt-drawer { border-top: 1px solid var(--nx-line); padding: 18px 22px 22px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px 30px; background: rgb(var(--nx-w) / .02); }
+.nxmt-drawer h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); }
+.nxmt-ev { display: grid; }
+.nxmt-ev div { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto; gap: 12px; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14px; align-items: baseline; }
+.nxmt-ev div:first-of-type { border-top: 0; }
+.nxmt-ev .t { font-variant-numeric: tabular-nums; color: var(--nx-text); }
+.nxmt-ev .m { color: var(--nx-soft); min-width: 0; overflow-wrap: anywhere; }
+.nxmt-ev .k { white-space: nowrap; display: inline-flex; gap: 7px; align-items: center; color: var(--nx-soft); }
+.nxmt-ev .k::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.nxmt-dl { display: grid; grid-template-columns: minmax(0, 130px) minmax(0, 1fr); gap: 8px 14px; margin: 0; font-size: 14px; }
+.nxmt-dl dt { color: var(--nx-muted); } .nxmt-dl dd { margin: 0; color: var(--nx-text); min-width: 0; overflow-wrap: anywhere; }
+.nxmt-dact { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* เส้นนับถอยหลัง */
+.nxmt-line { position: relative; margin: 26px 22px 6px; height: 64px; }
+.nxmt-track { position: absolute; left: 0; right: 0; top: 30px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--nx-crit) 0 7.8%, var(--nx-warn) 7.8% 33.3%, rgb(var(--nx-w) / .16) 33.3%); }
+.nxmt-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 13px; color: var(--nx-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxmt-tick::after { content: ""; position: absolute; left: 50%; top: 22px; width: 1px; height: 20px; background: var(--nx-line-hi); }
+.nxmt-pin { position: absolute; top: 24px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--nx-surface); border: 3px solid var(--c); }
+.nxmt-pin.dom { border-radius: 4px; } .nxmt-pin.host { border-radius: 2px; transform: rotate(45deg); }
+.nxmt-list { display: grid; }
+.nasx .nxmt-x { display: grid; grid-template-columns: 92px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 150px); gap: 6px 18px; align-items: center; width: 100%; padding: 14px 22px; border: 0; border-top: 1px solid var(--nx-line); background: none; color: inherit; font: inherit; text-align: left; overflow: hidden; }
+.nxmt-days { display: grid; justify-items: start; }
+.nxmt-days b { font-size: 26px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; color: var(--c); }
+.nxmt-days span { font-size: 13px; color: var(--nx-muted); }
+.nxmt-what { min-width: 0; }
+.nxmt-what b { display: block; font-size: 15px; font-weight: 500; color: var(--nx-text); overflow-wrap: anywhere; }
+.nxmt-what span { display: inline-flex; gap: 6px; align-items: center; margin-top: 3px; font-size: 13px; color: var(--nx-muted); }
+.nxmt-tag { display: inline-block; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13px; color: var(--nx-soft); }
+.nxmt-src { font-size: 13.5px; color: var(--nx-soft); min-width: 0; line-height: 1.5; }
+.nxmt-src small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxmt-when { font-size: 14px; color: var(--nx-text); text-align: right; font-variant-numeric: tabular-nums; }
+.nxmt-foot { padding: 14px 22px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+
+@container (max-width: 980px) {
+  .nasx .nxmt-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who num" "strip strip"; }
+  .nxmt-who { grid-area: who; } .nxmt-strip { grid-area: strip; } .nxmt-num { grid-area: num; }
+  .nxmt-drawer { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxmt-x { grid-template-columns: 80px minmax(0, 1fr) auto; } .nxmt-src { display: none; }
+}
+@container (max-width: 560px) {
+  .nasx .nxmt-row { padding: 14px 16px; }
+  .nxmt-num { gap: 14px; } .nxmt-num b { font-size: 19px; }
+  .nxmt-num div:nth-child(2) { display: none; }
+  .nxmt-drawer, .nxmt-ch, .nxmt-foot { padding-left: 16px; padding-right: 16px; }
+  .nasx .nxmt-x { grid-template-columns: 64px minmax(0, 1fr); padding: 14px 16px; } .nxmt-when { grid-column: 2; text-align: left; font-size: 13.5px; color: var(--nx-soft); }
+  .nxmt-days b { font-size: 22px; }
+  .nxmt-line { margin: 22px 16px 4px; } .nxmt-tick.t60, .nxmt-tick.t7 { display: none; } .nxmt-axis span:nth-child(even) { visibility: hidden; }
+  .nxmt-ev div { grid-template-columns: minmax(0, 1fr) auto; } .nxmt-ev .m { grid-column: 1 / -1; }
+}
+</style>
+
+<div class="mk-bar">
+  <p><b>แบบ A "แผงสถานะ + เส้นนับถอยหลัง"</b> · หน้าใหม่ <b>/network/monitor</b> ในหมวดเครือข่าย & ผัง · บน: บริการ แต่ละแถบ = วันนี้ 120 ช่อง (ตรวจทุก 5 นาที 08:00–18:00) กดแถวเพื่อดูประวัติล่มและวิธีตรวจ · ล่าง: วันหมดอายุของโดเมนและใบรับรอง วางตามจำนวนวันที่เหลือ เส้นแบ่งตรงเกณฑ์แจ้งเตือนจริง · <b>ข้อมูลจริง:</b> ที่อยู่บริการทั้ง 8 · โดเมน ใบรับรอง โฮสติ้ง VPS พร้อมวันหมดอายุและราคา (จากที่ผู้ใช้ให้ 2569-11-12) — <b>ตัวอย่าง:</b> สถานะ ล่ม/ช้า และเวลาตอบของวันนี้ (ยังไม่มีระบบตรวจจริง)</p>
+  <button type="button" class="mk-btn" onclick="document.documentElement.classList.toggle('dark')">สลับโหมดสี</button>
+</div>
+<div class="nasx"><div class="nxmt">
+  <div class="nxmt-head">
+    <div>
+      <h1><b>8 บริการ</b> · ล่ม <b class="c" id="n-down">1</b> · ช้า <b class="w" id="n-slow">1</b> · หมดอายุใน 90 วัน <b>5</b></h1>
+      <p class="nxmt-probe"><span class="on">ตรวจจาก PC-50-01 · ล่าสุด 14:05 น.</span><span>ทุก 5 นาที จ.–ส. 08:00–18:00 (นอกเวลาไม่ตรวจ)</span></p>
+    </div>
+    <div class="nxmt-tools">
+      <div class="nxmt-tools" role="group" aria-label="กรองบริการ" id="filt"></div>
+      <button type="button" class="nxmt-add">เพิ่มบริการ</button>
+    </div>
+  </div>
+
+  <section class="nxmt-card" aria-labelledby="h-svc">
+    <div class="nxmt-ch"><h2 id="h-svc">วันนี้ 12 พ.ย. 2569</h2>
+      <div class="nxmt-legend" aria-hidden="true"><span style="--c:color-mix(in srgb,var(--nx-ok) 70%,transparent)">ปกติ</span><span style="--c:var(--nx-warn)">ช้า (เกิน 2 วินาที)</span><span style="--c:var(--nx-crit)">ล่ม</span><span style="--c:rgb(var(--nx-w)/.22)">ไม่ได้ตรวจ</span><span style="--c:rgb(var(--nx-w)/.07)">ยังไม่ถึงเวลา</span></div>
+    </div>
+    <div id="svc" role="list"></div>
+  </section>
+
+  <section class="nxmt-card" aria-labelledby="h-exp">
+    <div class="nxmt-ch"><h2 id="h-exp">วันหมดอายุ · โดเมน ใบรับรอง และโฮสติ้ง</h2>
+      <div class="nxmt-legend" aria-hidden="true"><span style="--c:var(--nx-info)">● ใบรับรอง SSL (อ่านจากของจริงทุกวัน)</span><span style="--c:var(--nx-soft)">■ โดเมน (กรอกเอง)</span><span style="--c:var(--nx-soft)">◆ โฮสติ้ง/VPS (จากทะเบียนสัญญา)</span></div>
+    </div>
+    <div class="nxmt-line" id="line" role="img" aria-label="เส้นนับถอยหลัง 0 ถึง 90 วัน"></div>
+    <div class="nxmt-list" id="exp"></div>
+    <div class="nxmt-foot">แจ้งเตือนที่เหลือ 90 · 60 · 30 · 14 · 7 · 3 · 1 · 0 วัน (เกณฑ์เดียวกับประกันและสัญญา) · ใบรับรองรอบ 90 วันที่ "ต่ออายุเอง" แจ้งเฉพาะเมื่อเหลือไม่ถึง 14 วัน — แปลว่าการต่ออายุเองล้มเหลว · เกิน 90 วันแสดงในรายการแต่ไม่วางบนเส้น</div>
+  </section>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const NOW=73; /* 14:05 น. = ช่องที่ 74 ของ 120 */
+function rib(kind){const c=[];for(let i=0;i<120;i++){if(i>NOW){c.push("");continue;}
+  let v="u";
+  if(kind==="down"&&i>=67)v="d";
+  if(kind==="down"&&(i===21||i===22))v="d";
+  if(kind==="slow"&&(i>=55&&i<=60||i>=70))v="s";
+  if(kind==="probe-gap"&&i>=30&&i<=33)v="x";
+  if(kind==="nas"&&i===40)v="s";
+  c.push(v);}return c;}
+const SVC=[
+  {id:"his",name:"HIS",addr:"https://semedhis.azurewebsites.net",where:"ภายนอก",st:"down",kind:"down",ms:null,up:"96.8%",note:"ล่มตั้งแต่ 13:40 น. · 25 นาที",
+    ev:[["วันนี้ 13:40 –","ล่มอยู่ · ไม่ตอบภายใน 10 วินาที 2 รอบติด (สถานะตัวอย่าง)","var(--nx-crit)","ยังล่ม"],["วันนี้ 09:45–09:55","ไม่ตอบ 10 นาที แล้วกลับมาเอง","var(--nx-crit)","10 นาที"],["10 พ.ย. 11:20–11:35","HTTP 502","var(--nx-crit)","15 นาที"]],
+    how:"HTTP ต้องได้สถานะ 200–399 ภายใน 10 วินาที",host:"Azure App Service · ใบรับรองของ Microsoft ต่ออายุเอง",alert:"ล่ม 2 รอบติด (10 นาที) → Discord ทันที + เลขแดง"},
+  {id:"crm",name:"CRM",addr:"https://crm.semedcheckup.com",where:"ภายนอก",st:"slow",kind:"slow",ms:2410,up:"100%",
+    ev:[["วันนี้ 13:50 –","ตอบช้า 2.4 วินาที (สถานะตัวอย่าง)","var(--nx-warn)","ยังช้า"],["วันนี้ 12:35–13:00","ตอบช้า 2.1–3.0 วินาที","var(--nx-warn)","25 นาที"]],
+    how:"HTTP 200–399 · ช้าเมื่อเกิน 2 วินาที",host:"โดเมน semedcheckup.com (Hostatom)",alert:"ช้าไม่แจ้ง (แสดงในหน้านี้อย่างเดียว)"},
+  {id:"chk",name:"ระบบตรวจต่างด้าว",addr:"https://semedcheckup.com",where:"ภายนอก",st:"up",kind:"probe-gap",ms:310,up:"100%",
+    ev:[["วันนี้ 10:30–10:45","ไม่ได้ตรวจ — PC-50-01 ไม่ส่งผล (ไม่นับเป็นล่ม)","rgb(var(--nx-w)/.4)","15 นาที"]],
+    how:"HTTP 200–399",host:"VPS Hostatom 147.50.230.51 · Windows Server 2022 + Plesk · สัญญาหมด 14 มิ.ย. 2570",alert:"ล่ม 2 รอบติด → Discord + เลขแดง"},
+  {id:"school",name:"เว็บไซต์โรงเรียน",addr:"https://www.semedcareschool.com",where:"ภายนอก",st:"up",kind:"up",ms:620,up:"100%",ev:[],how:"HTTP 200–399",host:"WordPress Hosting WP Plus (Hostatom) · หมด 25 ก.พ. 2570",alert:"ล่ม 2 รอบติด → Discord + เลขแดง"},
+  {id:"web",name:"เว็บไซต์องค์กร",addr:"https://semed.co.th",where:"ภายนอก",st:"paused",kind:"paused",ms:null,up:"—",ev:[["วันนี้ 08:00 – 18:00","หยุดตรวจชั่วคราว: ปรับปรุงเว็บ (ตัวอย่างการใช้ปุ่มหยุดตรวจ)","rgb(var(--nx-w)/.4)","ทั้งวัน"]],how:"HTTP 200–399",host:"โดเมนจดกับ hostneverdies",alert:"หยุดชั่วคราว ไม่แจ้งจนถึง 18:00 น."},
+  {id:"inv",name:"ระบบ Inventory (Nexus)",addr:"https://inventory-se-med-it.vercel.app",where:"ภายนอก",st:"up",kind:"up",ms:182,up:"100%",ev:[],how:"HTTP 200–399 ภายใน 10 วินาที",host:"Vercel · ใบรับรองต่ออายุเอง",alert:"ล่ม 2 รอบติด → Discord + เลขแดง"},
+  {id:"daily",name:"เว็บตรวจระบบ IT ประจำวัน",addr:"https://semed-it-daily-check.vercel.app",where:"ภายนอก",st:"up",kind:"up",ms:240,up:"100%",ev:[],how:"HTTP 200–399",host:"Vercel · ใบรับรองต่ออายุเอง",alert:"ล่ม 2 รอบติด → Discord + เลขแดง"},
+  {id:"fg",name:"FortiGate หน้าจัดการ",addr:"https://192.168.1.1:10443",where:"ภายใน",st:"up",kind:"up",ms:35,up:"100%",ev:[],how:"เปิดพอร์ต TCP 10443 ได้",host:"ทรัพย์สิน 13001 FortiGate 121G",alert:"ล่ม 2 รอบติด → Discord + เลขแดง"},
+];
+for(const s of SVC)s.cells=s.kind==="paused"?Array.from({length:120},(_,i)=>i>NOW?"":"x"):rib(s.kind);
+const ST={up:"ปกติ",slow:"ช้า",down:"ล่ม",paused:"หยุดตรวจ"};
+const st={open:"his",f:"all"};
+const FILT=[{k:"all",l:"ทั้งหมด"},{k:"attn",l:"ล่มหรือช้า"},{k:"ภายใน",l:"ภายใน"},{k:"ภายนอก",l:"ภายนอก"}];
+const vis=(s,f=st.f)=>f==="all"||(f==="attn"?(s.st==="down"||s.st==="slow"):s.where===f);
+function render(){
+  $("filt").innerHTML=FILT.map(f=>`<button type="button" class="nxmt-chip" data-f="${f.k}" aria-pressed="${st.f===f.k}">${f.l} <i>${SVC.filter(s=>vis(s,f.k)).length}</i></button>`).join("");
+  $("svc").innerHTML=SVC.filter(s=>vis(s)).map(s=>{const open=st.open===s.id;
+    const ms=s.ms==null?`<b class="${s.st==="down"?"c":"z"}">${s.st==="down"?"ไม่ตอบ":"—"}</b>`:`<b class="${s.ms>2000?"w":""}">${s.ms>=1000?(s.ms/1000).toFixed(1)+" วิ":s.ms+" ms"}</b>`;
+    return `<button type="button" class="nxmt-row ${s.st}" role="listitem" aria-expanded="${open}" data-s="${s.id}">
+      <div class="nxmt-who"><b>${esc(s.name)}${s.ex?` <span class="nxmt-tag">ตัวอย่าง</span>`:""}</b><em>${esc(s.addr)}</em></div>
+      <div class="nxmt-strip"><div class="nxmt-rib" role="img" aria-label="${esc(s.name)} วันนี้: ${ST[s.st]}${s.note?" · "+s.note:""}">${s.cells.map(c=>`<i class="${c}"></i>`).join("")}</div>
+        <div class="nxmt-axis" aria-hidden="true"><span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span></div></div>
+      <div class="nxmt-num"><div>${ms}<span>${ST[s.st]} · ตอนนี้</span></div><div><b class="z">${s.up}</b><span>ใช้ได้ 7 วัน</span></div></div>
+    </button>`+(open?drawer(s):"");}).join("");
+}
+function drawer(s){
+  const ev=s.ev.length?s.ev.map(e=>`<div><span class="t">${e[0]}</span><span class="m">${esc(e[1])}</span><span class="k" style="--c:${e[2]}">${e[3]}</span></div>`).join(""):`<div><span class="m">ไม่มีเหตุขัดข้องใน 7 วัน</span></div>`;
+  return `<div class="nxmt-drawer">
+    <div><h3>เหตุการณ์ 7 วันล่าสุด</h3><div class="nxmt-ev">${ev}</div></div>
+    <div><h3>วิธีตรวจ</h3><dl class="nxmt-dl"><dt>ตรวจอย่างไร</dt><dd>${esc(s.how)}</dd><dt>ตรวจจาก</dt><dd>PC-50-01 (เครื่องสแกนของโรงพยาบาล)</dd><dt>แจ้งเตือน</dt><dd>${esc(s.alert)}</dd><dt>อยู่ที่</dt><dd>${esc(s.host)}</dd></dl></div>
+    <div class="nxmt-dact"><button type="button" class="nxmt-ghost">แก้ไข</button><button type="button" class="nxmt-ghost">${s.st==="paused"?"ตรวจต่อ":"หยุดตรวจชั่วคราว"}</button>${s.st==="down"?`<button type="button" class="nxmt-ghost">เปิดเหตุขัดข้อง</button>`:""}</div>
+  </div>`;
+}
+/* วันหมดอายุ — วันนี้ 12 พ.ย. 2569 */
+const EXP=[
+  {k:"ssl",name:"semed.co.th",days:47,date:"29 ธ.ค. 2569",src:"อ่านจากใบรับรองจริง · ผู้ออก WE1",sub:"รอบละ 90 วัน ต่ออายุเอง — แจ้งเมื่อเหลือไม่ถึง 14 วัน",auto:true},
+  {k:"dom",name:"semed.co.th",days:71,date:"22 ม.ค. 2570",src:"hostneverdies · 999 บาท (งวดแรก)",sub:"จดทะเบียน 21 ม.ค. 2556"},
+  {k:"dom",name:"semedcheckup.com",days:64,date:"15 ม.ค. 2570",src:"Hostatom · 450 บาท/ปี",sub:"ใช้กับระบบตรวจต่างด้าวและ CRM"},
+  {k:"ssl",name:"semedcheckup.com",days:84,date:"4 ก.พ. 2570",src:"อ่านจากใบรับรองจริง · ผู้ออก YR1",sub:"รอบละ 90 วัน ต่ออายุเอง",auto:true},
+  {k:"ssl",name:"www.semedcareschool.com",days:84,date:"4 ก.พ. 2570",src:"อ่านจากใบรับรองจริง · ผู้ออก YE1",sub:"รอบละ 90 วัน ต่ออายุเอง",auto:true},
+  {k:"host",name:"WordPress Hosting WP Plus",days:105,date:"25 ก.พ. 2570",src:"Hostatom · 1,390 บาท/ปี",sub:"สัญญาในทะเบียนสัญญา (ลงเพิ่ม)"},
+  {k:"dom",name:"semedcareschool.com",days:117,date:"9 มี.ค. 2570",src:"Hostatom · 450 บาท/ปี",sub:"จดทะเบียน 9 มี.ค. 2569"},
+  {k:"host",name:"VPS semedcheckup (147.50.230.51)",days:214,date:"14 มิ.ย. 2570",src:"Hostatom · 39,864 บาท/ปี",sub:"Windows Server 2022 · Plesk 10 โดเมน · สัญญาในทะเบียนสัญญา"},
+];
+EXP.sort((a,b)=>a.days-b.days);
+const col=d=>d<=7?"var(--nx-crit)":d<=30?"var(--nx-warn)":"var(--nx-info)";
+const pos=d=>(d/90*100);
+function renderExp(){
+  const ticks=[[0,"t0","วันนี้"],[7,"t7","7"],[14,"t14","14"],[30,"t30","30 วัน"],[60,"t60","60"],[90,"t90","90 วัน"]];
+  $("line").innerHTML=`<div class="nxmt-track"></div>`+ticks.map(([d,c,l])=>`<span class="nxmt-tick ${c}" style="left:${pos(d)}%">${l}</span>`).join("")
+    +EXP.filter(e=>e.days<=90).map(e=>`<span class="nxmt-pin ${e.k}" style="left:${pos(e.days)}%;--c:${e.k!=="ssl"?"var(--nx-soft)":col(e.days)}" title="${esc(e.name)} · ${e.days} วัน"></span>`).join("");
+  $("exp").innerHTML=EXP.map(e=>`<div class="nxmt-x">
+    <div class="nxmt-days" style="--c:${e.auto&&e.days>14?"var(--nx-soft)":col(e.days)}"><b>${e.days}</b><span>วัน</span></div>
+    <div class="nxmt-what"><b>${esc(e.name)}</b><span><span class="nxmt-tag">${e.k==="dom"?"โดเมน":e.k==="host"?"โฮสติ้ง/VPS":"SSL"}</span>${e.ex?`<span class="nxmt-tag">ตัวอย่าง</span>`:""}</span></div>
+    <div class="nxmt-src">${esc(e.src)}<small>${esc(e.sub)}</small></div>
+    <div class="nxmt-when">หมด ${e.date}</div></div>`).join("");
+}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.s){st.open=st.open===t.dataset.s?null:t.dataset.s;render();}
+  else if(t.dataset.f){st.f=t.dataset.f;render();}});
+render();renderExp();
+</script>

@@ -36,6 +36,7 @@ export type AlertsData = {
   pendingLoanRequests: AlertItem[]; procurementStockArrived: AlertItem[];
   nasDegraded: AlertItem[]; nasOffline: AlertItem[]; nasLowSpace: AlertItem[]; resignedHolding: AlertItem[];
   pdpaBreachUnreported: AlertItem[]; pdpaRequestDue: AlertItem[]; screenOffline: AlertItem[]; restoreDrillDue: AlertItem[]; onboardingNotReady: AlertItem[];
+  serviceDown: AlertItem[]; domainExpiring: AlertItem[];
   notInspected: number;
   suppressed: SuppressedAlert[];
 };

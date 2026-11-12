@@ -59,6 +59,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
       warrantySoon, upsSoon, simSoon, pendingAccessRequests, hisPending, crmPending, designPendingRequests, designOverdue,
       procurementPending, loanPending, nasDegraded, nasOffline, nasLowSpace, pdpaBreachOpen, pdpaRequestDue, facilityPending, screenOffline,
+      serviceDown,
     } = shared;
 
     // ส่วนที่ผูกผู้ใช้ — นับสดเสมอ (ห้ามย้ายเข้าแคชกลาง): "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" เฉพาะหมวดที่เปิดป๊อปอัปได้
@@ -139,6 +140,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       expiry: warrantySoon + upsSoon + simSoon,
       pdpa: pdpaBreachOpen + pdpaRequestDue,
       signage: screenOffline,
+      monitor: serviceDown,
       backlog: 0,
     };
     // รายการที่ผู้ใช้กด "ล้าง" ไว้และยังค้างอยู่ หักออกจากเลขแดงของคนนี้ (bell-dismiss.ts) — รายการใหม่ยังนับสดจากจำนวนข้างบน
@@ -162,6 +164,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       "/procurement": procurementPending,
       "/loans": loanPending,
       "/pdpa": pdpaBreachOpen + pdpaRequestDue,
+      "/network/monitor": serviceDown,
     };
     const menuDots: MenuDots = Object.fromEntries(
       Object.entries(allDots).filter(([href]) => { const k = MENU_DOT_SCOPE[href]; return !k || scope.has(k); }),
@@ -245,6 +248,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("nasDegraded", "NAS ดิสก์หรือ RAID ผิดปกติ", "red", "today", "/network/nas", w("nasDegraded", a.nasDegraded)),
       g("nasOffline", "NAS ข้อมูลไม่เข้าเกิน 3 ชม.", "amber", "today", "/network/nas", w("nasOffline", a.nasOffline)),
       g("nasLowSpace", "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", "amber", "today", "/network/nas", w("nasLowSpace", a.nasLowSpace)),
+      g("serviceDown", "บริการล่ม (HIS/CRM/เว็บ)", "red", "today", "/network/monitor", w("serviceDown", a.serviceDown)),
       g("screenOffline", "จอประชาสัมพันธ์หลุดในเวลาเปิด", "amber", "today", "/signage", w("screenOffline", a.screenOffline)),
       g("pdpaBreach", "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", "red", "today", "/pdpa?tab=breach", w("pdpaBreachUnreported", a.pdpaBreachUnreported)),
       g("pdpaRequest", "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", "amber", "today", "/pdpa?tab=dsr", w("pdpaRequestDue", a.pdpaRequestDue)),
@@ -257,6 +261,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
         ...w("componentWarranty", a.componentWarranty).filter((c) => isRedTier(c.days)),
         ...w("ispContract", a.ispContract).filter((i) => isRedTier(i.days)),
         ...w("contractExpiring", a.contractExpiring).filter((c) => isRedTier(c.days)),
+        ...w("domainExpiring", a.domainExpiring).filter((c) => isRedTier(c.days)),
       ]),
 
       // ── กองงานสะสม — เห็นได้แต่ไม่บวกเลขแดง ทำวันนี้ก็ไม่จบ ──
@@ -272,6 +277,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
         ...w("software", a.software).filter((s) => !isRedTier(s.days)),
         ...w("ispContract", a.ispContract).filter((i) => !isRedTier(i.days)),
         ...w("contractExpiring", a.contractExpiring).filter((c) => !isRedTier(c.days)),
+        ...w("domainExpiring", a.domainExpiring).filter((c) => !isRedTier(c.days)),
       ]),
     ];
 

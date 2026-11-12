@@ -494,6 +494,7 @@ model Vendor {
   budgetExpenses           Expense[]
   stockTransactions        StockTransaction[]
   contracts                Contract[]
+  monitorDomains           MonitorDomain[]
   maintenanceVisits        MaintenanceVisit[]
   systemIncidents          SystemIncident[]
   procurementRequests      ProcurementRequest[]
@@ -1673,7 +1674,8 @@ model Contract {
   site        Site?                @relation(fields: [siteId], references: [id])
   assets      ContractAsset[]
   attachments ContractAttachment[]
-  licenses    SoftwareLicense[]
+  licenses        SoftwareLicense[]
+  monitorServices MonitorService[]
 
   @@index([siteId])
   @@index([vendorId])
@@ -6130,4 +6132,105 @@ model OnboardingReservation {
 
   @@index([planId])
   @@map("onboarding_reservations")
+}
+
+// ── เฝ้าระวังบริการ + ทะเบียนโดเมน (/network/monitor) — ตรรกะ src/lib/monitor/monitor.pure.ts ──
+
+/// บริการที่เครื่องสแกนของโรงพยาบาลตรวจทุก 5 นาทีในเวลาทำการ (Agent -Mode monitor → /api/agent/monitor)
+/// คอลัมน์สถานะล่าสุด (status ... ssl*) เขียนโดยผลตรวจเท่านั้น — ฟอร์มแก้ได้แค่ส่วนตั้งค่า
+model MonitorService {
+  id             Int               @id @default(autoincrement())
+  name           String            @db.VarChar(120)
+  /// http = เรียก URL ต้องได้สถานะ 200-399 · tcp = เปิดพอร์ตได้ (target = host:port)
+  checkType      String            @default("http") @map("check_type") @db.VarChar(10)
+  target         String            @db.VarChar(300)
+  /// ตอบช้ากว่านี้ (มิลลิวินาที) = ช้า — ค่าเริ่มต้นตาม MONITOR_DEFAULT_SLOW_MS
+  slowMs         Int               @default(3000) @map("slow_ms")
+  contractId     Int?              @map("contract_id")
+  domainId       Int?              @map("domain_id")
+  note           String?
+  sortOrder      Int               @default(0) @map("sort_order")
+  /// หยุดตรวจชั่วคราวถึงเวลานี้ (ไม่ส่งให้เครื่องตรวจ ไม่แจ้งเตือน) — null = ตรวจปกติ
+  pausedUntil    DateTime?         @map("paused_until")
+  pauseReason    String?           @map("pause_reason") @db.VarChar(200)
+  /// up | slow | down | unknown — down ยืนยันเมื่อล้มติดกัน MONITOR_DOWN_AFTER รอบ
+  status         String            @default("unknown") @db.VarChar(10)
+  statusSince    DateTime?         @map("status_since")
+  failStreak     Int               @default(0) @map("fail_streak")
+  /// เวลาที่ล้มครั้งแรกของชุดที่ล้มติดกันอยู่ — ใช้เป็นเวลาเริ่มของเหตุล่ม
+  failSince      DateTime?         @map("fail_since")
+  lastCheckedAt  DateTime?         @map("last_checked_at")
+  lastMs         Int?              @map("last_ms")
+  lastHttpStatus Int?              @map("last_http_status")
+  lastError      String?           @map("last_error") @db.VarChar(300)
+  sslNotBefore   DateTime?         @map("ssl_not_before")
+  sslNotAfter    DateTime?         @map("ssl_not_after")
+  sslIssuer      String?           @map("ssl_issuer") @db.VarChar(200)
+  sslSubject     String?           @map("ssl_subject") @db.VarChar(300)
+  /// ผลตรวจใบรับรอง (SslPolicyErrors ของ .NET) — "None" = ถูกต้อง
+  sslErrors      String?           @map("ssl_errors") @db.VarChar(120)
+  sslCheckedAt   DateTime?         @map("ssl_checked_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  contract       Contract?         @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  domain         MonitorDomain?    @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  checks         MonitorCheck[]
+  incidents      MonitorIncident[]
+
+  @@index([status])
+  @@map("monitor_services")
+}
+
+/// ผลตรวจดิบรายรอบ — เก็บ 35 วัน (งานรายวันลบ) ใช้วาดแถบของวันและคิด % ใช้ได้
+model MonitorCheck {
+  id         Int            @id @default(autoincrement())
+  serviceId  Int            @map("service_id")
+  at         DateTime
+  /// up | slow | down (ผลดิบของรอบนี้ ยังไม่ผ่านกติกาล้มติดกัน)
+  result     String         @db.VarChar(10)
+  ms         Int?
+  httpStatus Int?           @map("http_status")
+  error      String?        @db.VarChar(300)
+  service    MonitorService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, at])
+  @@index([at])
+  @@map("monitor_checks")
+}
+
+/// เหตุล่ม/ช้า — เปิดเมื่อสถานะเปลี่ยนเข้า down/slow ปิดเมื่อกลับมา (endedAt)
+model MonitorIncident {
+  id        Int            @id @default(autoincrement())
+  serviceId Int            @map("service_id")
+  /// down | slow
+  kind      String         @db.VarChar(10)
+  startedAt DateTime       @map("started_at")
+  endedAt   DateTime?      @map("ended_at")
+  detail    String?        @db.VarChar(300)
+  service   MonitorService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, startedAt])
+  @@map("monitor_incidents")
+}
+
+/// ทะเบียนโดเมน — วันหมดอายุ/ราคากรอกเอง (ผู้รับจดไม่มี API กลาง) · ผู้รับจดผูกกับทะเบียนผู้ให้บริการ
+model MonitorDomain {
+  id           Int              @id @default(autoincrement())
+  name         String           @unique @db.VarChar(253)
+  vendorId     Int?             @map("vendor_id")
+  registeredAt DateTime?        @map("registered_at") @db.Date
+  expiresAt    DateTime         @map("expires_at") @db.Date
+  price        Decimal?         @db.Decimal(12, 2)
+  /// yearly | biennial | other
+  billingCycle String?          @map("billing_cycle") @db.VarChar(20)
+  autoRenew    Boolean          @default(false) @map("auto_renew")
+  nameservers  String?          @db.VarChar(300)
+  note         String?
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  vendor       Vendor?          @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  services     MonitorService[]
+
+  @@index([expiresAt])
+  @@map("monitor_domains")
 }

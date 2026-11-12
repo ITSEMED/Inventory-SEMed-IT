@@ -26,6 +26,7 @@ import { addBusinessMinutes, withStreamLeave } from "@/lib/business-hours";
 import { buildNasAlerts } from "@/lib/nas/nas-alerts";
 import { loadIpScanNewUnknownAlerts } from "@/lib/ip-scanner/alert";
 import { loadSignageOfflineAlerts } from "@/lib/signage/signage-alerts-load";
+import { loadMonitorAlerts } from "@/lib/monitor/alerts";
 import { loadRestoreDrillAlerts } from "@/lib/backup-drill-alerts";
 import { loadOnboardingAlerts } from "@/lib/onboarding/alerts";
 import { buildPdpaBreachAlerts, buildPdpaRequestAlerts, PDPA_REQUEST_ALERT_DAYS } from "@/lib/pdpa-alerts";
@@ -89,6 +90,8 @@ export type Alerts = {
   agentEdrMissing: AlertItem[]; // เครื่องที่ไม่พบ EDR
   agentCriticalChange: AlertItem[]; // การเปลี่ยนแปลงระดับ critical ใน 24 ชม.ล่าสุด
   screenOffline: AlertItem[]; // จอประชาสัมพันธ์ที่หลุดในเวลาเปิด (signage/signage-alerts.ts)
+  serviceDown: AlertItem[]; // บริการที่เฝ้าดูล่มอยู่ (monitor/monitor.pure.ts)
+  domainExpiring: AlertItem[]; // โดเมน/ใบรับรอง SSL ใกล้หมดอายุ (monitor/monitor.pure.ts)
   ipScanNewUnknown: AlertItem[]; // เครื่องไม่รู้จักที่เพิ่งโผล่ในวง VLAN 1 (หน้าสแกน IP)
   m365OrphanLicense: AlertItem[]; // พนักงานพ้นสภาพแต่ยังถือ M365 license (เสียค่า seat เปล่า)
   m365VanishedAccount: AlertItem[]; // บัญชี M365 ถูกลบทั้งบัญชีแล้ว แต่พนักงานยังตั้ง active ในระบบ
@@ -646,6 +649,9 @@ export async function getAlerts(): Promise<Alerts> {
   // จอประชาสัมพันธ์หลุด (หมวดที่ 47) — query แยกเหมือนกัน · กติกาที่ signage/signage-alerts.ts
   const screenOffline = await loadSignageOfflineAlerts(now);
 
+  // เฝ้าระวังบริการ (หมวดที่ 50–51) — query แยกหลัง Promise.all เหมือนกัน · กติกาที่ monitor/monitor.pure.ts
+  const { serviceDown, domainExpiring } = await loadMonitorAlerts(now);
+
   // ซ้อมกู้คืนข้อมูล (หมวดที่ 48) — query แยกเหมือนกัน · กติกาที่ backup-drill.pure.ts (drillAlertState)
   const restoreDrillDue = await loadRestoreDrillAlerts(now);
 
@@ -766,7 +772,7 @@ export async function getAlerts(): Promise<Alerts> {
     hisPendingRequests, crmPendingRequests, facilityPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
-    nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue, screenOffline, restoreDrillDue, onboardingNotReady,
+    nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue, screenOffline, restoreDrillDue, onboardingNotReady, serviceDown, domainExpiring,
   }, now, ackRows);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

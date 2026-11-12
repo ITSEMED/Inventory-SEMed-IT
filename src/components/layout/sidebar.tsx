@@ -17,7 +17,7 @@ import {
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
   Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale, Radar,
   HardDrive, DatabaseBackup, Cctv, FileStack, ShieldCheck, ShieldAlert, GitPullRequestArrow,
-  Compass, Headset, Monitor, Package, Network, SlidersHorizontal, MonitorPlay,
+  Compass, Headset, Monitor, Package, Network, SlidersHorizontal, MonitorPlay, Activity,
 } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "@/styles/nx-shell.css";
@@ -145,6 +145,8 @@ const navGroups = [
       { href: "/network/ipam",            label: "แผนผัง IP (IPAM)",      icon: Globe },
       { href: "/network/racks",           label: "ตู้แร็กและพอร์ตสวิตช์", icon: Server },
       { href: "/network/nas",             label: "ที่เก็บข้อมูล NAS",     icon: HardDrive },
+      // เฝ้าระวังบริการ (HIS/CRM/เว็บ ล่ม-ช้า) + วันหมดอายุโดเมน/SSL — ตรวจจากเครื่องสแกนของโรงพยาบาล
+      { href: "/network/monitor",         label: "เฝ้าระวังบริการ",       icon: Activity },
       { href: "/network/floorplan",       label: "แผนผังอาคาร 3 มิติ",    icon: Layers },
       { href: "/network/phone-directory", label: "ทะเบียนเบอร์โทรภายใน", icon: Phone },
       // รหัส WiFi ของแต่ละสาขา + user/รหัสเข้าอุปกรณ์เครือข่าย (ดูรหัสต้องมี secret:reveal)

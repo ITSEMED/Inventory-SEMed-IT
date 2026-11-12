@@ -5,6 +5,7 @@ import { verifyAgentAuth, isAgentRateLimited, canEnrollNewAgentDevice } from "@/
 import { AGENT_ENROLLMENT } from "@/lib/agent-computers/enrollment";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 import { SCAN_DISPATCH_TIMEOUT_MS, netsForScanner } from "@/lib/ip-scanner/vlans";
+import { monitorTargetsFor } from "@/lib/monitor/targets";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -110,7 +111,10 @@ export async function POST(request: NextRequest) {
     const scanNets = device.isNetworkScanner
       ? netsForScanner(device.scanPrefix, device.scanSiteId).map((v) => ({ id: v.id, prefix: v.prefix, source: v.source }))
       : undefined;
-    return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, forceFullScan, scanner: device.isNetworkScanner, scanNow, scanNets });
+    // monitorTargets = บริการที่ต้องตรวจรอบนี้ (หน้า /network/monitor) — เฉพาะเครื่องสแกนของโรงพยาบาลในเวลาตรวจ
+    // สคริปต์ Agent 1.10.0+ เก็บลงไฟล์แล้วตรวจใน process แยก (-Mode monitor) ไม่ถ่วง heartbeat · รุ่นเก่าไม่รู้จักช่องนี้ก็ข้ามไปเอง
+    const monitorTargets = device.isNetworkScanner ? await monitorTargetsFor(device, new Date()) : undefined;
+    return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, forceFullScan, scanner: device.isNetworkScanner, scanNow, scanNets, monitorTargets });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "heartbeat failed" },

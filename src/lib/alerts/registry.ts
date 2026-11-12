@@ -3,7 +3,7 @@ import {
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
   ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
-  HardDrive, ServerCrash, Unplug, Siren, ScrollText, Radar, MonitorOff,
+  HardDrive, ServerCrash, Unplug, Siren, ScrollText, Radar, MonitorOff, Activity, Globe2,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -33,7 +33,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request" | "ip_scan_host" | "signage" | "backup";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request" | "nas" | "nas_volume" | "pdpa_breach" | "pdpa_request" | "ip_scan_host" | "signage" | "backup" | "monitor_service" | "monitor";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -79,7 +79,9 @@ export type AlertCategoryKey =
   | "pdpaRequestDue"
   | "screenOffline"
   | "restoreDrillDue"
-  | "onboardingNotReady";
+  | "onboardingNotReady"
+  | "serviceDown"
+  | "domainExpiring";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -136,6 +138,9 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "pdpaBreachUnreported", title: "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", digestLabel: "🚨 เหตุละเมิด PDPA ยังไม่แจ้ง สคส. (72 ชม.)", icon: Siren, severity: "critical", empty: "ไม่มีเหตุละเมิดที่ค้างแจ้ง สคส.", href: "/pdpa?tab=breach", surfaces: ALL, kind: "state", entity: "pdpa_breach", redRule: "always" },
   // จอประชาสัมพันธ์หลุดในเวลาเปิด (หมวดที่ 47) — กติกาที่ signage/signage-alerts.ts · ต้องลงมือวันนี้ (จอเปล่าหน้าผู้ป่วย) จึงบวกเลขแดง
   { key: "screenOffline", title: "จอประชาสัมพันธ์หลุด", digestLabel: "📺 จอประชาสัมพันธ์หลุดในเวลาเปิด", icon: MonitorOff, severity: "warning", empty: "จอประชาสัมพันธ์ทุกจอทำงานปกติ", href: "/signage", surfaces: ALL, kind: "state", entity: "signage", redRule: "always" },
+  // เฝ้าระวังบริการ (/network/monitor, หมวดที่ 50) — HIS/CRM/เว็บล่มติดกัน 2 รอบ (10 นาที) และผลยังสด · กติกาที่ monitor/monitor.pure.ts
+  // บริการล่ม = ผู้ใช้ทั้งองค์กรทำงานไม่ได้ ต้องลงมือทันที จึงบวกเลขแดง (นอกเวลาตรวจผลเก่าเกิน 30 นาที รายการหายเอง)
+  { key: "serviceDown", title: "บริการล่ม", digestLabel: "🔴 บริการล่ม (HIS/CRM/เว็บ)", icon: Activity, severity: "critical", empty: "ทุกบริการที่เฝ้าดูทำงานปกติ", href: "/network/monitor", surfaces: ALL, kind: "state", entity: "monitor_service", redRule: "always" },
   { key: "pdpaRequestDue", title: "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", digestLabel: "📄 คำขอเจ้าของข้อมูล (PDPA) ใกล้ครบกำหนดตอบ", icon: ScrollText, severity: "warning", empty: "ไม่มีคำขอเจ้าของข้อมูลใกล้ครบกำหนด", href: "/pdpa?tab=dsr", surfaces: ALL, kind: "state", entity: "pdpa_request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
   // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง
@@ -161,6 +166,9 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", digestLabel: "🛡️ ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, severity: "warning", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
   { key: "componentWarranty", title: "ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", digestLabel: "🖥️ ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", icon: Cpu, severity: "warning", empty: "ไม่มีชิ้นส่วนที่ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "component", redRule: "byDays", throttleDigest: true },
   { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", digestLabel: "🌐 สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด", href: "/network", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  // โดเมน + ใบรับรอง SSL ใกล้หมด (หมวดที่ 51) — ใบรับรองรอบ 90 วันที่ต่ออายุเองเตือนเฉพาะ <14 วัน · โฮสติ้ง/VPS อยู่ contractExpiring
+  // entity "monitor": โดเมน = id ของโดเมน · ใบรับรอง = -id ของบริการ (buildDomainExpiryAlerts)
+  { key: "domainExpiring", title: "โดเมน/SSL ใกล้หมดอายุ (90 วัน)", digestLabel: "🌐 โดเมน/SSL ใกล้หมดอายุ (90 วัน)", icon: Globe2, severity: "warning", empty: "ไม่มีโดเมนหรือใบรับรองใกล้หมดอายุ", href: "/network/monitor", surfaces: ALL, kind: "countdown", entity: "monitor", redRule: "byDays", throttleDigest: true },
   { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด (60 วัน)", digestLabel: "📄 สัญญา/MA ใกล้หมด (60 วัน)", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด", href: "/contracts", surfaces: ALL, kind: "countdown", entity: "contract", redRule: "byDays", throttleDigest: true },
   { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", digestLabel: "💿 Software หมดอายุ (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ", href: "/software", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
   { key: "softwareRegister", title: "ทะเบียนซอฟต์แวร์ ISO ใกล้หมดอายุ (90 วัน)", digestLabel: "📋 ทะเบียนซอฟต์แวร์ ISO ใกล้หมด (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีรายการทะเบียนซอฟต์แวร์ใกล้หมดอายุ", href: "/software/register", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },

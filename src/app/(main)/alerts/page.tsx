@@ -67,6 +67,8 @@ export default async function AlertsPage() {
           pdpaBreachUnreported: a.pdpaBreachUnreported,
           pdpaRequestDue: a.pdpaRequestDue,
           screenOffline: a.screenOffline,
+          serviceDown: a.serviceDown,
+          domainExpiring: a.domainExpiring,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

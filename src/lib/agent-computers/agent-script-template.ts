@@ -11,7 +11,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.9.1";
+export const AGENT_CURRENT_VERSION = "1.10.0";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -124,6 +124,9 @@ $ScannerFlag   = Join-Path $DataDir "scanner.flag"
 # the fallback for the very first scan before any heartbeat reply has been saved (hospital networks).
 $ScanNetsFile  = Join-Path $DataDir "scan-nets.json"
 $ScanVlansJson = '${scanVlansJson}'
+# Service monitor targets (website page /network/monitor), sent in the heartbeat reply to the hospital
+# scanner during monitoring hours and saved here for the separate -Mode monitor process.
+$MonitorTargetsFile = Join-Path $DataDir "monitor-targets.json"
 $ScanPorts     = @(${SCAN_PORTS.join(", ")})
 
 # Renders $srcBitmap into one square PNG (with real alpha, high-quality resize) at each of $sizes,
@@ -359,6 +362,13 @@ function Send-Heartbeat {
   if ($response.scanNow) {
     Write-AgentLog "ip scan requested from the website - starting"
     Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode ipscan -Trigger manual"
+  }
+  # Service monitor round (website page /network/monitor) - also in its own hidden process.
+  if ($response.monitorTargets) {
+    try {
+      Set-Content -Path $MonitorTargetsFile -Value (ConvertTo-Json -InputObject @($response.monitorTargets) -Compress -Depth 3) -Encoding ASCII
+      Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode monitor"
+    } catch { Write-AgentLog "service monitor start failed: $($_.Exception.Message)" }
   }
 }
 
@@ -695,6 +705,127 @@ function Sync-ScannerTasks([bool]$IsScanner) {
     Write-AgentLog "network scanner - registered 5-minute poll task"
   }
   if (-not (Test-Path $ScannerFlag)) { Set-Content -Path $ScannerFlag -Value "network scanner (managed by the website)" }
+}
+
+# ---------------------------------------------------------------------------------------------
+# Service monitor (website page /network/monitor). Runs ONLY on the hospital network scanner: the
+# heartbeat reply carries monitorTargets (during monitoring hours only), Send-Heartbeat saves them
+# and starts this in a separate hidden process so the heartbeat is never held up by a slow site.
+# Each target: http = GET the URL, 200-399 within the timeout is up (certificate validated normally,
+# so an untrusted or expired certificate counts as down); https also reads the certificate dates
+# with its own TLS handshake. tcp = host:port accepts a connection.
+function Get-ShortError($Err) {
+  $ex = $Err.Exception
+  while ($ex.InnerException) { $ex = $ex.InnerException }
+  $msg = "$($ex.Message)" -replace "[^\\x20-\\x7e]", " "
+  if ($msg.Length -gt 280) { $msg = $msg.Substring(0, 280) }
+  return $msg.Trim()
+}
+
+function Get-TlsCertInfo([string]$Url, [int]$TimeoutMs) {
+  $u = [Uri]$Url
+  $client = New-Object System.Net.Sockets.TcpClient
+  try {
+    $ar = $client.BeginConnect($u.DnsSafeHost, $u.Port, $null, $null)
+    if (-not $ar.AsyncWaitHandle.WaitOne($TimeoutMs)) { return $null }
+    $client.EndConnect($ar)
+    $box = @{ errors = "None" }
+    $cb = { param($s, $c, $ch, $e) $box.errors = [string]$e; return $true }.GetNewClosure()
+    $ssl = New-Object System.Net.Security.SslStream($client.GetStream(), $false, ([System.Net.Security.RemoteCertificateValidationCallback]$cb))
+    try {
+      $ssl.ReadTimeout = $TimeoutMs
+      $ssl.WriteTimeout = $TimeoutMs
+      $ssl.AuthenticateAsClient($u.DnsSafeHost)
+      $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($ssl.RemoteCertificate)
+      $simple = [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName
+      return @{
+        notBefore = $cert.NotBefore.ToUniversalTime().ToString("o")
+        notAfter  = $cert.NotAfter.ToUniversalTime().ToString("o")
+        issuer    = ($cert.GetNameInfo($simple, $true) -replace "[^\\x20-\\x7e]", "?")
+        subject   = ($cert.GetNameInfo($simple, $false) -replace "[^\\x20-\\x7e]", "?")
+        errors    = $box.errors
+      }
+    } finally { $ssl.Dispose() }
+  } catch {
+    return $null
+  } finally {
+    $client.Close()
+  }
+}
+
+function Test-MonitorTarget($T) {
+  $timeout = [int]$T.timeoutMs
+  if ($timeout -le 0) { $timeout = 10000 }
+  $r = @{ id = [int]$T.id; ok = $false; ms = $null; status = $null; error = $null }
+  $watch = [System.Diagnostics.Stopwatch]::StartNew()
+  try {
+    if ($T.type -eq "tcp") {
+      $i = $T.target.LastIndexOf(":")
+      $hostName = $T.target.Substring(0, $i)
+      $port = [int]$T.target.Substring($i + 1)
+      $client = New-Object System.Net.Sockets.TcpClient
+      try {
+        $ar = $client.BeginConnect($hostName, $port, $null, $null)
+        if (-not $ar.AsyncWaitHandle.WaitOne($timeout)) { throw "no answer within $([int]($timeout / 1000)) seconds" }
+        $client.EndConnect($ar)
+        $r.ok = $true
+      } finally { $client.Close() }
+    } else {
+      $req = [System.Net.HttpWebRequest]::Create($T.target)
+      $req.Method = "GET"
+      $req.Timeout = $timeout
+      $req.ReadWriteTimeout = $timeout
+      $req.AllowAutoRedirect = $true
+      $req.MaximumAutomaticRedirections = 5
+      $req.UserAgent = "NexusServiceMonitor/1.0"
+      $resp = $null
+      try { $resp = $req.GetResponse() } catch {
+        $ex = $_.Exception
+        while ($ex.InnerException -and -not ($ex -is [System.Net.WebException])) { $ex = $ex.InnerException }
+        if ($ex -is [System.Net.WebException] -and $ex.Response) { $resp = $ex.Response } else { throw }
+      }
+      try {
+        $code = [int]$resp.StatusCode
+        $r.status = $code
+        $r.ok = ($code -ge 200 -and $code -lt 400)
+        if (-not $r.ok) { $r.error = "HTTP $code" }
+      } finally { $resp.Close() }
+    }
+  } catch {
+    $r.error = Get-ShortError $_
+  }
+  $r.ms = [int]$watch.ElapsedMilliseconds
+  if ($T.type -eq "http" -and $T.target -like "https://*") {
+    $info = Get-TlsCertInfo $T.target $timeout
+    if ($info) { $r.ssl = $info }
+  }
+  return $r
+}
+
+function Invoke-ServiceMonitor {
+  if (-not (Test-Path $MonitorTargetsFile)) { return }
+  try { $mutex = New-Object System.Threading.Mutex($false, "Global\\SEMedServiceMonitor") }
+  catch { Write-AgentLog "service monitor already running (held by another account) - skipped"; return }
+  $owned = $false
+  try { $owned = $mutex.WaitOne(0) } catch {
+    $ex = $_.Exception
+    if ($ex -is [System.Threading.AbandonedMutexException] -or $ex.InnerException -is [System.Threading.AbandonedMutexException]) { $owned = $true } else { throw }
+  }
+  if (-not $owned) { Write-AgentLog "service monitor already running - skipped"; $mutex.Dispose(); return }
+  try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $targets = @(Get-Content -Path $MonitorTargetsFile -Raw | ConvertFrom-Json)
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $results = New-Object System.Collections.ArrayList
+    foreach ($t in $targets) { [void]$results.Add((Test-MonitorTarget $t)) }
+    $payload = @{ deviceUid = Get-DeviceUid; agentVersion = $AgentVersion; results = @($results) }
+    $null = Invoke-AgentPost -Path "monitor" -Payload $payload
+    $down = @($results | Where-Object { -not $_.ok }).Count
+    Write-AgentLog ("service monitor sent ({0} targets, {1} failing, {2:N1}s)" -f $results.Count, $down, $watch.Elapsed.TotalSeconds)
+  } finally {
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+  }
 }
 
 # One-time interactive setup on the scanner machine (Administrator PowerShell):
@@ -1568,6 +1699,7 @@ try {
   if ($Install) { Write-VersionFile "install"; Install-Agent; exit 0 }
   if ($Mode -eq "setup-fortigate") { Set-FortiConfig; exit 0 }
   if ($Mode -eq "ipscan") { Invoke-IpScan $Trigger; exit 0 }
+  if ($Mode -eq "monitor") { Invoke-ServiceMonitor; exit 0 }
   # Machines enrolled before this shortcut existed get it added here on their next run after
   # self-update picks up this code - Install-FullScanShortcut already checks Test-Path itself.
   Install-FullScanShortcut

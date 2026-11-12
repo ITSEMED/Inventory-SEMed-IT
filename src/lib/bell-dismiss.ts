@@ -16,7 +16,7 @@ export type BellAlertLists = Record<
   | "pendingRequests" | "hisPendingRequests" | "crmPendingRequests" | "facilityPendingRequests" | "designPendingRequests" | "designOverdue" | "pendingAccessRequests"
   | "overdueRepair" | "dueTodayRepair" | "pmOverdue" | "pmDueToday" | "outOfStock" | "overdueLoan" | "pendingProcurementRequests" | "pendingLoanRequests"
   | "nasDegraded" | "nasOffline" | "nasLowSpace" | "warranty" | "upsBattery" | "sim" | "software" | "componentWarranty" | "ispContract" | "contractExpiring"
-  | "noOwner" | "warrantyExpired" | "lowStock" | "pdpaBreachUnreported" | "pdpaRequestDue" | "screenOffline",
+  | "noOwner" | "warrantyExpired" | "lowStock" | "pdpaBreachUnreported" | "pdpaRequestDue" | "screenOffline" | "serviceDown" | "domainExpiring",
   AlertItem[]
 >;
 
@@ -33,10 +33,11 @@ const COUNTED: Record<Exclude<BellScopeKey, "backlog">, [keyof BellAlertLists, "
   expiry: [["warranty", "red"], ["upsBattery", "red"], ["sim", "red"]],
   pdpa: [["pdpaBreachUnreported"], ["pdpaRequestDue"]],
   signage: [["screenOffline"]],
+  monitor: [["serviceDown"]],
 };
 /** หมวดที่แสดงใน popover แต่ไม่บวกเลขแดง (ล้างแล้วซ่อนด้วย) */
 const SHOWN_ONLY: { k: BellScopeKey; cat: keyof BellAlertLists; tier?: "red" | "later" }[] = [
-  { k: "expiry", cat: "software", tier: "red" }, { k: "expiry", cat: "componentWarranty", tier: "red" }, { k: "expiry", cat: "ispContract", tier: "red" }, { k: "expiry", cat: "contractExpiring", tier: "red" }, { k: "backlog", cat: "noOwner" }, { k: "backlog", cat: "warrantyExpired" }, { k: "backlog", cat: "lowStock" }, { k: "backlog", cat: "warranty", tier: "later" }, { k: "backlog", cat: "componentWarranty", tier: "later" }, { k: "backlog", cat: "software", tier: "later" }, { k: "backlog", cat: "ispContract", tier: "later" }, { k: "backlog", cat: "contractExpiring", tier: "later" },
+  { k: "expiry", cat: "software", tier: "red" }, { k: "expiry", cat: "componentWarranty", tier: "red" }, { k: "expiry", cat: "ispContract", tier: "red" }, { k: "expiry", cat: "contractExpiring", tier: "red" }, { k: "expiry", cat: "domainExpiring", tier: "red" }, { k: "backlog", cat: "noOwner" }, { k: "backlog", cat: "warrantyExpired" }, { k: "backlog", cat: "lowStock" }, { k: "backlog", cat: "warranty", tier: "later" }, { k: "backlog", cat: "componentWarranty", tier: "later" }, { k: "backlog", cat: "software", tier: "later" }, { k: "backlog", cat: "ispContract", tier: "later" }, { k: "backlog", cat: "contractExpiring", tier: "later" }, { k: "backlog", cat: "domainExpiring", tier: "later" },
 ];
 
 const pick = (items: AlertItem[] | undefined, tier?: "red" | "later") =>

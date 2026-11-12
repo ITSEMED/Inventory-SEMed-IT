@@ -228,6 +228,10 @@ export const BACKUP_TABLES = [
   // รับพนักงานใหม่ — หลัง employees/assets/accessRequests (อยู่ข้างบนแล้ว) แผนก่อนรายการจอง
   { key: "onboardingPlans", model: "OnboardingPlan" },
   { key: "onboardingReservations", model: "OnboardingReservation" },
+  // เฝ้าระวังบริการ — หลัง vendors/contracts (อยู่ข้างบนแล้ว) โดเมนก่อนบริการ บริการก่อนเหตุล่ม (ผลตรวจดิบอยู่ใน BACKUP_EXCLUDED)
+  { key: "monitorDomains", model: "MonitorDomain" },
+  { key: "monitorServices", model: "MonitorService" },
+  { key: "monitorIncidents", model: "MonitorIncident" },
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLES)[number]["key"];
@@ -245,6 +249,7 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   IpScanVlanState: "สถานะการสแกนล่าสุดของแต่ละวง — การสแกนรอบถัดไป (ทุกชั่วโมง) เขียนใหม่เอง",
   SignagePairing: "รหัสผูกจอชั่วคราว อายุ 10 นาที",
   SignagePlayBatch: "กันทีวีส่งชุดยอดการเล่นซ้ำ — อายุ 40 วัน งานรายวันลบทิ้ง",
+  MonitorCheck: "ผลตรวจบริการดิบรายรอบ 5 นาที — อายุ 35 วัน งานรายวันลบทิ้ง เครื่องตรวจสร้างใหม่ทุกรอบ (เหตุล่มเก็บใน monitor_incidents)",
 };
 
 /** คอลัมน์ที่ตัดทิ้งก่อนเขียนลงไฟล์ backup/snapshot (และไม่ถูกเติมกลับตอน restore) */

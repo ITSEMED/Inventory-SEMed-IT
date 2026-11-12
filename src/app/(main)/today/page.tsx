@@ -54,6 +54,7 @@ export default async function TodayPage() {
             pdpaBreachUnreported: a.pdpaBreachUnreported,
             pdpaRequestDue: a.pdpaRequestDue,
             screenOffline: a.screenOffline,
+            serviceDown: a.serviceDown,
           }}
         />
       </div>
