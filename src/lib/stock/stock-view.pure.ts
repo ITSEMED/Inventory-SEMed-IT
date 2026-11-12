@@ -203,16 +203,18 @@ function editDistance(a: string, b: string, cap: number): number {
 }
 
 /** ชื่อในคลังที่ "คล้าย" ชื่อที่พิมพ์แต่ไม่ตรงกัน (stockGroupKey ต่างกัน = จะแยกกลุ่ม) — ใช้เตือนในฟอร์ม
- *  คล้าย = คีย์หลวมตรงกัน หรือต่างกันไม่เกิน 2 ตัวอักษรเมื่อชื่อยาวพอ (≥ 6 ตัว) · ใกล้สุดก่อน สูงสุด 3 ชื่อ */
+ *  คล้าย = ตัวเลขในชื่อตรงกันทุกตัว (32 GB ≠ 64 GB, ยาว 3 ≠ 10 เมตร) และคีย์หลวมตรงกัน หรือต่างกันไม่เกิน 2 ตัวอักษรเมื่อชื่อยาวพอ (≥ 6 ตัว)
+ *  ใกล้สุดก่อน สูงสุด 3 ชื่อ */
 export function similarStockNames(input: string, names: string[]): string[] {
   const key = stockGroupKey(input);
   const lk = looseKey(input);
   if (lk.length < 3) return [];
+  const digits = input.replace(/\D/g, "");
   const seen = new Set<string>();
   const hits: { name: string; d: number }[] = [];
   for (const n of names) {
     const gk = stockGroupKey(n);
-    if (gk === key || seen.has(gk)) continue;
+    if (gk === key || seen.has(gk) || n.replace(/\D/g, "") !== digits) continue;
     seen.add(gk);
     const nk = looseKey(n);
     const d = nk === lk ? 0 : Math.min(lk.length, nk.length) >= 6 ? editDistance(lk, nk, 2) : 3;

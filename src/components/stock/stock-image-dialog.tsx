@@ -51,7 +51,7 @@ export function StockImageDialog({ target, onClose }: { target: StockImageTarget
           </DialogDescription>
         </DialogHeader>
         <StockImagePicker file={file} onChange={(f) => { setFile(f); setErr(null); }} currentSrc={target?.imageSrc ?? null}
-          pendingNote="จะอัปโหลดเมื่อกดบันทึกรูป" />
+          pendingNote="จะอัปโหลดเมื่อกดบันทึกรูป" optional={false} />
         {err && <p className="text-[13px] text-destructive" role="alert">{err}</p>}
         <div className="nxpw-foot">
           <div className="nxpw-out"><span>PNG JPG WebP · ไม่เกิน 2MB</span></div>

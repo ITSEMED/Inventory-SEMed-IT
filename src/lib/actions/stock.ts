@@ -178,9 +178,11 @@ export async function deactivateStockItem(id: number): Promise<ActionResult> {
 export async function deleteStockItemPermanently(id: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("stock:delete");
-    const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true } });
+    const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true, imageUrl: true } });
     if (!item) return { ok: false, error: "ไม่พบรายการนี้" };
     await prisma.stockItem.delete({ where: { id } });
+    // ลบรูปใน Storage ตามไปด้วยหลังลบแถวสำเร็จ (เดิมไฟล์ค้างเป็นขยะ — เจอตอนทดสอบ 2569-11-12) · ลบไม่ได้ไม่ทำให้การลบล้ม
+    if (item.imageUrl) await createAdminClient().storage.from(MEDIA_BUCKET).remove([item.imageUrl]).catch(() => {});
     await logAudit({ entity: "stock_item", entityId: id, entityRef: item.name, action: "delete", byEmail: email, summary: `ลบรายการคลังถาวร ${item.name}` });
     revalidateStock(id);
     revalidateStockLookups();
@@ -229,7 +231,7 @@ export async function deleteStockTransaction(id: number): Promise<ActionResult> 
 /** อัปโหลดรูปอุปกรณ์ในคลัง — เก็บ path ใน imageUrl (แพตเทิร์นเดียวกับ uploadSoftwareLogo) */
 export async function uploadStockItemImage(id: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("stock:create");
+    const { email } = await requireCap("stock:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
@@ -244,9 +246,10 @@ export async function uploadStockItemImage(id: number, formData: FormData): Prom
     });
     if (error) throw new Error(error.message);
 
-    const prev = await prisma.stockItem.findUnique({ where: { id }, select: { imageUrl: true } });
+    const prev = await prisma.stockItem.findUnique({ where: { id }, select: { imageUrl: true, name: true } });
     if (prev?.imageUrl && prev.imageUrl !== path) await admin.storage.from(MEDIA_BUCKET).remove([prev.imageUrl]).catch(() => {});
     await prisma.stockItem.update({ where: { id }, data: { imageUrl: path } });
+    await logAudit({ entity: "stock_item", entityId: id, entityRef: prev?.name ?? `#${id}`, action: "update", byEmail: email, summary: `${prev?.imageUrl ? "เปลี่ยนรูป" : "ใส่รูป"}รายการคลัง ${prev?.name ?? ""}` });
     revalidateStock(id);
     return { ok: true };
   } catch (e) {
@@ -256,13 +259,14 @@ export async function uploadStockItemImage(id: number, formData: FormData): Prom
 
 export async function removeStockItemImage(id: number): Promise<ActionResult> {
   try {
-    await requireCap("stock:update");
-    const prev = await prisma.stockItem.findUnique({ where: { id }, select: { imageUrl: true } });
+    const { email } = await requireCap("stock:update");
+    const prev = await prisma.stockItem.findUnique({ where: { id }, select: { imageUrl: true, name: true } });
     if (prev?.imageUrl) {
       const admin = createAdminClient();
       await admin.storage.from(MEDIA_BUCKET).remove([prev.imageUrl]).catch(() => {});
     }
     await prisma.stockItem.update({ where: { id }, data: { imageUrl: null } });
+    await logAudit({ entity: "stock_item", entityId: id, entityRef: prev?.name ?? `#${id}`, action: "update", byEmail: email, summary: `ลบรูปรายการคลัง ${prev?.name ?? ""}` });
     revalidateStock(id);
     return { ok: true };
   } catch (e) {

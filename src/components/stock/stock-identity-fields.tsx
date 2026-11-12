@@ -98,8 +98,10 @@ export function takeStockImage(f: File | undefined): { file: File; error: null }
 
 /** กล่องเลือกรูปของรายการใหม่ — ยังไม่อัปโหลด (รายการยังไม่มี id) ฟอร์มส่งไฟล์ไป uploadStockItemImage หลังสร้างรายการสำเร็จ */
 /** currentSrc = รูปที่มีอยู่แล้ว (ฟอร์มแก้ไข/หน้าต่างเปลี่ยนรูป) · pendingNote = ข้อความเมื่อเลือกไฟล์แล้ว บอกว่าอัปโหลดตอนไหน */
-export function StockImagePicker({ file, onChange, currentSrc = null, pendingNote = "จะอัปโหลดหลังกดเพิ่มรายการ" }: {
+export function StockImagePicker({ file, onChange, currentSrc = null, pendingNote = "จะอัปโหลดหลังกดเพิ่มรายการ", optional = true }: {
   file: File | null; onChange: (f: File | null) => void; currentSrc?: string | null; pendingNote?: string;
+  /** false = ไม่เขียน "ไม่บังคับ" (หน้าต่างใส่รูป ที่รูปคือสิ่งเดียวที่ต้องกรอก) */
+  optional?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -139,7 +141,7 @@ export function StockImagePicker({ file, onChange, currentSrc = null, pendingNot
       <p>
         {file ? file.name : currentSrc ? "รูปปัจจุบัน" : "เพิ่มรูปอุปกรณ์"}
         {err ? <small className="err" role="alert">{err}</small>
-          : <small>{file ? pendingNote : currentSrc ? "ลากรูปใหม่มาวาง วางจากคลิปบอร์ด หรือกดเพื่อเปลี่ยน · ไม่เกิน 2MB" : "ลากรูปมาวาง วางจากคลิปบอร์ด หรือกดเลือกไฟล์ · ไม่เกิน 2MB · ไม่บังคับ"}</small>}
+          : <small>{file ? pendingNote : currentSrc ? "ลากรูปใหม่มาวาง วางจากคลิปบอร์ด หรือกดเพื่อเปลี่ยน · ไม่เกิน 2MB" : `ลากรูปมาวาง วางจากคลิปบอร์ด หรือกดเลือกไฟล์ · ไม่เกิน 2MB${optional ? " · ไม่บังคับ" : ""}`}</small>}
       </p>
       {file && <button type="button" className="nxsi-imgx" onClick={(e) => { e.stopPropagation(); onChange(null); }}>เอาออก</button>}
     </div>

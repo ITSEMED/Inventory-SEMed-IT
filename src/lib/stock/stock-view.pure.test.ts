@@ -109,7 +109,11 @@ describe("stockMissing / ตัวกรองข้อมูลไม่คร�
 describe("similarStockNames", () => {
   const names = ["แฟลชไดรฟ์ USB 2.0 32 GB", "แฟลชไดรฟ์ USB 2.0 64 GB", "เมาส์", "สายแลน ยาว 10 เมตร"];
   it("สะกดการันต์ต่าง + ช่องว่างต่าง = คล้าย", () => {
-    assert.deepEqual(similarStockNames("แฟลชไดร์ฟ USB 2.0 32GB", names)[0], "แฟลชไดรฟ์ USB 2.0 32 GB");
+    assert.deepEqual(similarStockNames("แฟลชไดร์ฟ USB 2.0 32GB", names), ["แฟลชไดรฟ์ USB 2.0 32 GB"]);
+  });
+  it("ตัวเลขต่างกัน (ความจุ/ความยาว) ไม่นับว่าคล้าย", () => {
+    assert.deepEqual(similarStockNames("แฟลชไดรฟ์ USB 2.0 16 GB", names), []);
+    assert.deepEqual(similarStockNames("สายแลน ยาว 1 เมตร", names), []);
   });
   it("ชื่อตรงกันเป๊ะ (รวมกลุ่มอยู่แล้ว) ไม่เตือน", () => {
     assert.deepEqual(similarStockNames(" แฟลชไดรฟ์ usb 2.0 32 gb ", names).includes("แฟลชไดรฟ์ USB 2.0 32 GB"), false);
