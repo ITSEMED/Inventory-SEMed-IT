@@ -257,6 +257,8 @@ const ymdTh = (d: Date | string) => {
 };
 /** คอลัมน์ @db.Date (เที่ยงคืน UTC) เป็นวันที่อยู่แล้ว — อ่านตรง ๆ ไม่บวกเวลาไทย */
 const ymdDate = (d: Date | string) => new Date(d).toISOString().slice(0, 10);
+/** yyyy-mm-dd → "15 ม.ค. 2568" (ปฏิทินไทย ไม่ขึ้นกับเขตเวลาของเครื่องที่รัน) */
+export const thDayLabel = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("th-TH", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 
 /**
  * รายการวันหมดอายุทั้งหมด (โดเมน · ใบรับรองที่อ่านจากการตรวจจริง · สัญญาโฮสติ้ง/VPS ที่ผูกกับบริการ)
@@ -266,7 +268,7 @@ export function expiryItems(input: { domains: ExpiryDomainIn[]; services: Expiry
   const out: ExpiryItem[] = [];
   for (const d of input.domains) {
     const days = daysUntil(d.expiresAt, now) ?? 0;
-    const reg = d.registeredAt ? `จดทะเบียน ${ymdDate(d.registeredAt)}` : null;
+    const reg = d.registeredAt ? `จดทะเบียน ${thDayLabel(ymdDate(d.registeredAt))}` : null;
     out.push({
       key: `d${d.id}`, kind: "domain", name: d.name, date: ymdDate(d.expiresAt), days,
       source: [d.vendorName ?? "ยังไม่ระบุผู้รับจด", priceText(d.price, d.billingCycle)].filter(Boolean).join(" · "),
@@ -338,7 +340,7 @@ export function buildDomainExpiryAlerts(items: ExpiryItem[]): MonitorAlertItem[]
     entityId: i.kind === "ssl" ? -i.refId : i.refId,
     conditionParts: `${i.kind}|${i.date}`,
     name: `${i.kind === "ssl" ? "ใบรับรอง SSL" : "โดเมน"} ${i.name}`,
-    sub: i.days < 0 ? `หมดอายุไปแล้ว ${-i.days} วัน (${i.date})` : i.days === 0 ? `หมดอายุวันนี้` : `หมดอายุใน ${i.days} วัน (${i.date})`,
+    sub: i.days < 0 ? `หมดอายุไปแล้ว ${-i.days} วัน (${thDayLabel(i.date)})` : i.days === 0 ? `หมดอายุวันนี้` : `หมดอายุใน ${i.days} วัน (${thDayLabel(i.date)})`,
     href: HREF, days: i.days,
   }));
 }

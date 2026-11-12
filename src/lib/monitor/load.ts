@@ -33,7 +33,8 @@ export type MonitorDomainRow = {
 export type MonitorOption = { id: number; label: string };
 export type MonitorPageData = {
   nowMs: number; todayLabel: string; inWindow: boolean;
-  probe: { hostname: string; lastHeartbeatAt: string | null; lastReportAt: string | null; stale: boolean } | null;
+  /** outdated = Agent รุ่นเก่ากว่าที่ตรวจบริการได้ (ต้อง 1.10.0+) — อัปเดตเองตามรอบ heartbeat */
+  probe: { hostname: string; lastHeartbeatAt: string | null; lastReportAt: string | null; stale: boolean; agentVersion: string | null; outdated: boolean } | null;
   services: MonitorServiceRow[]; domains: MonitorDomainRow[]; expiry: ExpiryItem[];
   contracts: MonitorOption[]; vendors: string[];
   /** ค่าใช้จ่ายต่อปีที่รู้ (โดเมนรายปี + สัญญาที่ผูกกับบริการ) */
@@ -43,6 +44,13 @@ export type MonitorPageData = {
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const num = (v: unknown) => (v == null ? null : Number(v));
+/** a.b.c ≥ min — รุ่นที่ไม่รู้ถือว่าเก่า (รุ่นแรกที่ตรวจบริการได้ — ไม่ใช่ AGENT_CURRENT_VERSION ที่ขยับทุกครั้งที่แก้สคริปต์) */
+function versionAtLeast(v: string | null, min: string): boolean {
+  if (!v) return false;
+  const a = v.split(".").map(Number), b = min.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+}
 
 export async function getMonitorPageData(): Promise<MonitorPageData> {
   const now = new Date();
@@ -65,7 +73,7 @@ export async function getMonitorPageData(): Promise<MonitorPageData> {
     prisma.monitorDomain.findMany({ orderBy: { expiresAt: "asc" }, include: { vendor: { select: { name: true } }, _count: { select: { services: true } } } }),
     prisma.contract.findMany({ where: { deletedAt: null }, select: { id: true, contractNo: true, title: true }, orderBy: { contractNo: "desc" } }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
-    prisma.agentDevice.findFirst({ where: { isNetworkScanner: true, scanPrefix: null }, select: { hostname: true, lastHeartbeatAt: true } }),
+    prisma.agentDevice.findFirst({ where: { isNetworkScanner: true, scanPrefix: null }, select: { hostname: true, lastHeartbeatAt: true, agentVersion: true } }),
   ]);
 
   const checksBy = new Map<number, { atMs: number; result: MonitorResult; ms: number | null }[]>();
@@ -125,6 +133,8 @@ export async function getMonitorPageData(): Promise<MonitorPageData> {
     probe: probe ? {
       hostname: probe.hostname, lastHeartbeatAt: iso(probe.lastHeartbeatAt), lastReportAt: lastReport ? new Date(lastReport).toISOString() : null,
       stale: inWindow && services.length > 0 && (!lastReport || nowMs - lastReport > MONITOR_STALE_MIN * 60_000),
+      agentVersion: probe.agentVersion,
+      outdated: !versionAtLeast(probe.agentVersion, "1.10.0"),
     } : null,
     services: rows,
     domains: domains.map((d) => ({

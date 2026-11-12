@@ -116,8 +116,10 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
   const probe = data.probe;
   const probeLine = !probe
     ? <span className="off">ยังไม่ได้ตั้งเครื่องสแกนของโรงพยาบาล — ตั้งได้ที่หน้าสแกน IP เครือข่าย</span>
-    : probe.stale
-      ? <span className="off">ตรวจจาก {probe.hostname} · ไม่ส่งผลมาตั้งแต่ {probe.lastReportAt ? fmtWhen(probe.lastReportAt) : "—"} (เครื่องปิดอยู่หรือยังไม่อัปเดต Agent)</span>
+    : probe.outdated
+      ? <span className="off">ตรวจจาก {probe.hostname} · รอเครื่องอัปเดต Agent เป็นรุ่น 1.10.0 (ตอนนี้ {probe.agentVersion ?? "ไม่ทราบรุ่น"} — อัปเดตเองในรอบ heartbeat ถัดไป)</span>
+      : probe.stale
+      ? <span className="off">ตรวจจาก {probe.hostname} · {probe.lastReportAt ? `ไม่ส่งผลมาตั้งแต่ ${fmtWhen(probe.lastReportAt)} (เครื่องปิดอยู่หรือหลุดเครือข่าย)` : "ยังไม่มีผลตรวจรอบแรก — รอไม่เกิน 5 นาที"}</span>
       : <span className="on">ตรวจจาก {probe.hostname}{probe.lastReportAt ? ` · ล่าสุด ${sameThDay(probe.lastReportAt, nowMs) ? fmtTime(probe.lastReportAt) + " น." : fmtWhen(probe.lastReportAt)}` : " · ยังไม่มีผลตรวจ"}</span>;
 
   return (

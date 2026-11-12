@@ -11,7 +11,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.10.0";
+export const AGENT_CURRENT_VERSION = "1.10.1";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -814,10 +814,12 @@ function Invoke-ServiceMonitor {
   if (-not $owned) { Write-AgentLog "service monitor already running - skipped"; $mutex.Dispose(); return }
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $targets = @(Get-Content -Path $MonitorTargetsFile -Raw | ConvertFrom-Json)
+    # Not @(Get-Content | ConvertFrom-Json): PowerShell 5.1 emits a JSON array as ONE pipeline object, so
+    # @() would wrap it into a nested array and every target becomes the whole list.
+    $targets = ConvertFrom-Json (Get-Content -Path $MonitorTargetsFile -Raw)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $results = New-Object System.Collections.ArrayList
-    foreach ($t in $targets) { [void]$results.Add((Test-MonitorTarget $t)) }
+    foreach ($t in @($targets)) { [void]$results.Add((Test-MonitorTarget $t)) }
     $payload = @{ deviceUid = Get-DeviceUid; agentVersion = $AgentVersion; results = @($results) }
     $null = Invoke-AgentPost -Path "monitor" -Payload $payload
     $down = @($results | Where-Object { -not $_.ok }).Count
