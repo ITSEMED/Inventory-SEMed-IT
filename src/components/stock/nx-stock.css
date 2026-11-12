@@ -336,7 +336,8 @@ a.nxsk-li:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .nxsk-card.has-th { grid-template-columns: 28px 52px minmax(0, 1fr); }
   .nxsk-card.has-th .nxsk-thw, .nxsk-card.has-th > .nxsk-th { grid-row: 1; align-self: start; }
   .nxsk-card.has-th .nxsk-nm { grid-column: 3; }
-  .nxsk-card.has-th .nxsk-gauge, .nxsk-card.has-th .nxsk-loc, .nxsk-card.has-th .nxsk-rowacts { grid-column: 1 / -1; }
+  /* ปุ่มจ่าย/รับอยู่ใน <div> ห่อของ StockRowActions (ไม่มีคลาส) — ต้องให้ตัวห่อกินเต็มแถว ไม่งั้นตกไปช่อง 28px */
+  .nxsk-card.has-th .nxsk-gauge, .nxsk-card.has-th .nxsk-loc, .nxsk-card.has-th > div:last-child { grid-column: 1 / -1; }
 }
 /* รูปลอยตอนชี้ — วาดใน document.body (นอก .nasx) จึงใช้ token กลาง */
 .nxsk-thpop { position: fixed; z-index: 60; display: block; padding: 8px; border-radius: 14px; background: #fff; border: 1px solid hsl(var(--border)); box-shadow: 0 12px 32px rgb(0 0 0 / .28); pointer-events: none; animation: nxsk-thpop .14s ease-out; }
