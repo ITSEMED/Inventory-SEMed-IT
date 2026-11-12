@@ -29,6 +29,7 @@ import { NX_DLG } from "@/styles/nx-fonts";
 const BILLING_CYCLES: { value: string; label: string }[] = [
   { value: "monthly", label: "รายเดือน" },
   { value: "yearly", label: "รายปี" },
+  { value: "biennial", label: "ทุก 2 ปี" }, // ค่าจดโดเมนแบบเหมา 2 ปี (2569-11-12)
   { value: "one-time", label: "จ่ายครั้งเดียว" },
 ];
 

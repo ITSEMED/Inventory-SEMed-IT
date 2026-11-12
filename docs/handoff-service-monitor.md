@@ -25,7 +25,7 @@
 ## ข้อมูลจริงที่ลงไว้แล้ว (2569-11-12, ลง audit ครบ)
 - บริการ 8: HIS `https://semedhis.azurewebsites.net` · CRM `https://crm.semedcheckup.com` · ระบบตรวจต่างด้าว `https://semedcheckup.com` (ผูก CT-2568-0001) · เว็บโรงเรียน `https://www.semedcareschool.com` (ผูก CT-2569-0005, เกณฑ์ช้า 5 วิ — ตอนตั้งตอบ ~3 วิ) · เว็บองค์กร `https://semed.co.th` · Inventory · เว็บตรวจระบบประจำวัน · FortiGate `tcp 192.168.1.1:10443`
 - โดเมน 3: semed.co.th (hostneverdies, หมด 22/01/2027, 999 บาทงวดแรก) · semedcheckup.com (Hostatom, 15/01/2027, 450/ปี) · semedcareschool.com (Hostatom, 09/03/2027, 450/ปี)
-- สัญญาค่าจดโดเมน (เพิ่ม 2569-11-12 เย็น, kind other, รายปี): CT-2569-0006 semed.co.th (hostneverdies 999, 22/01/2026–22/01/2027) · CT-2568-0002 semedcheckup.com (Hostatom 450, 15/01/2025–15/01/2027 ตามที่ผู้ใช้ให้มา — **ยังไม่ได้ยืนยันว่า 450 ต่อปีหรือต่อ 2 ปี**) · CT-2569-0007 semedcareschool.com (Hostatom 450, 09/03/2026–09/03/2027)
+- สัญญาค่าจดโดเมน (เพิ่ม 2569-11-12 เย็น, kind other, รายปี): CT-2569-0006 semed.co.th (hostneverdies 999, 22/01/2026–22/01/2027) · CT-2568-0002 semedcheckup.com (Hostatom 450 **เหมา 2 ปี** — `billingCycle: "biennial"` ผู้ใช้ยืนยันแล้ว, 15/01/2025–15/01/2027) · CT-2569-0007 semedcareschool.com (Hostatom 450, 09/03/2026–09/03/2027)
 - สัญญา: CT-2568-0001 แก้วันหมด 17 → **14 มิ.ย. 2027** + รายละเอียดเซิร์ฟเวอร์ใน notes · **เพิ่ม CT-2569-0005** WordPress Hosting WP Plus (1,390/ปี, 25/02/2026–25/02/2027)
 - ผลตรวจจริงตอนตั้งค่า (รันฟังก์ชัน PowerShell บนเครื่องนี้): ทุกบริการตอบ 200 · ใบรับรอง HIS ของ Microsoft หมด 21/01/2027 · CRM YR2 หมด 22/01/2027 (คนละใบกับ semedcheckup.com) · Vercel WR1
 

@@ -175,7 +175,7 @@ async function domainData(i: MonitorDomainInput) {
       name: normDomain(i.name),
       vendorId: await findOrCreateVendorId(prisma, i.vendorName),
       registeredAt: i.registeredAt ? parseDateInput(i.registeredAt) : null,
-      expiresAt: c.endDate, price: c.value, billingCycle: c.billingCycle === "yearly" ? "yearly" : "other", autoRenew: i.autoRenew,
+      expiresAt: c.endDate, price: c.value, billingCycle: c.billingCycle === "yearly" || c.billingCycle === "biennial" ? c.billingCycle : "other", autoRenew: i.autoRenew,
       nameservers: i.nameservers?.trim() || null, note: i.note?.trim() || null, contractId: c.id,
     };
   }
