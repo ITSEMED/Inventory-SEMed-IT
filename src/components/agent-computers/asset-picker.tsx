@@ -44,7 +44,7 @@ export function AssetPicker({ onPick, placeholder, triggerClassName }: { onPick:
   }, []);
 
   return (
-    <div ref={boxRef} className="relative">
+    <div ref={boxRef} className="relative" data-picker-open={open ? "" : undefined}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

@@ -311,6 +311,9 @@
 .nxag-pair .side .nxag-tag { white-space: normal; align-items: baseline; }
 .nasx .nxag-pick-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 14px; color: var(--nx-muted); text-align: left; }
 .nasx .nxag-pick-btn:hover { background: rgb(var(--nx-w) / 0.08); }
+/* .nx-card ตั้ง isolation: isolate → z-50 ของรายการค้นหา (AssetPicker) ติดอยู่ในการ์ดของตัวเอง การ์ดแถวถัดไปเลยวาดทับจนดูโปร่งใส
+   ยกการ์ดที่รายการค้นหาเปิดอยู่ขึ้นเหนือการ์ดข้างเคียงแทน */
+.nasx .nx-card:has([data-picker-open]) { z-index: 30; }
 .nxag-err { font-size: 13.5px; color: var(--nx-crit); }
 .nxag-okmsg { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-ok); }
 .nxag-pair .res { grid-column: 2 / -1; }
