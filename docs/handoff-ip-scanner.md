@@ -2,6 +2,13 @@
 
 > เขียนทับไฟล์นี้ทุกรอบ ไม่เล่าประวัติ (git log เก็บแล้ว) · mockup ที่ผู้ใช้อนุมัติ: `docs/mockups/ip-scanner-nx-minimal.src.html` (แบบ A "ทะเบียนเทียบของจริง") · Artifact https://claude.ai/artifact/WBZQTaMXBBdgcx9zHZ4PDf
 
+## ย้ายเครื่องสแกนของโรงพยาบาล → PC-CLICKUP2 (2569-11-13)
+
+- ผู้ใช้สั่งย้ายเพราะ PC-CLICKUP2 เปิด 24 ชม. (เครื่องสแกนของโรงพยาบาล = เครื่องตรวจของ `/network/monitor` ด้วย)
+- **ทำแล้ว** (สคริปต์ครั้งเดียว + audit 2 แถว): อนุมัติ Agent PC-CLICKUP2 (AgentDevice id 38158, MSI MS-7E61, 192.168.1.76, Agent 1.10.1) · ผูกกับทรัพย์สิน **15001012** (ผู้ใช้เลือก — ชื่อในทะเบียนยังเป็น PC-50-03) · ปลด PC-50-01 (id 539) ตั้ง PC-CLICKUP2 เป็นเครื่องสแกน HOSPITAL · PC-50-01 ถอนงาน `AgentComputers-IpScan`/`IpScanPoll` เองแล้ว (log 15:20:41)
+- PC-CLICKUP2 ลงงานสแกนเองตอน heartbeat รอบถัดไป (ทุก 20 นาที) — ดูสถานะการยืนยันในบรรทัดถัดไป
+- **ผู้ใช้ต้องทำเอง** (ไม่ทำ = VLAN 20/100 ขึ้นแดง "ดึงข้อมูลไม่ได้" แต่ VLAN 1 และการเฝ้าดูบริการทำงานปกติ): ① FortiGate → REST API Admin `ip-scanner` → Trusted Host เปลี่ยนเป็น `192.168.1.76/32` ② บน PC-CLICKUP2 รัน `-Mode setup-fortigate` (ขั้นตอนในหัวข้อ "ติดตั้งเครื่องสแกน" ข้อ 2 ใช้ token เดิมได้) ③ จอง IP .76 ให้ PC-CLICKUP2 บน DHCP (IP ต้องคงที่) ④ ลบ `C:\ProgramData\AgentComputers\fortigate.json` บน PC-50-01 (มี token อยู่ ไม่ได้ใช้แล้ว)
+
 ## หลายสาขา (2569-10-26 — แบบ A ที่ผู้ใช้เลือก: `docs/mockups/ip-scanner-branches.src.html` · แบบ B ที่ไม่เลือก: `ip-scanner-branches-b.src.html`)
 
 - **สาขาละ 1 เครื่องสแกน** — `AgentDevice.scanSiteId` (สาขาที่ดูแล ตรึงไว้ตอนตั้ง) + partial unique index `uq_agent_devices_one_scanner_per_site` (migration `20261026200000_ip_scanner_branches` ลบ index "เครื่องเดียวทั้งระบบ" เดิม)
@@ -14,7 +21,7 @@
 
 ## ทำงานอย่างไร
 
-- เว็บอยู่บน Vercel สแกน LAN เองไม่ได้ → **Agent บนเครื่องสแกนของแต่ละสาขา** (`AgentDevice.isNetworkScanner` + `scanSiteId` — โรงพยาบาลคือ PC-50-01 ต่อสายอยู่ VLAN 1 อย่างเดียว) สแกนแล้ว POST `/api/agent/ip-scan` รอบละ 1 คำขอ
+- เว็บอยู่บน Vercel สแกน LAN เองไม่ได้ → **Agent บนเครื่องสแกนของแต่ละสาขา** (`AgentDevice.isNetworkScanner` + `scanSiteId` — โรงพยาบาลคือ PC-CLICKUP2 ตั้งแต่ 2569-11-13 เดิม PC-50-01 ต่อสายอยู่ VLAN 1 อย่างเดียว) สแกนแล้ว POST `/api/agent/ip-scan` รอบละ 1 คำขอ
 - **VLAN 1** (192.168.1.0/24): ping ทั้งวง + ตาราง ARP + reverse DNS + ลองเชื่อมต่อพอร์ต 22/80/443/445/3389/554/9100 (ชุดที่ผู้ใช้เลือก "ยังปลอดภัยต่อองค์กร")
 - **VLAN 20 (แขก) / 100 (IP Phone)**: เครื่องสแกนเข้าไม่ถึง → อ่าน ARP + DHCP lease จาก **FortiGate 121G (https://192.168.1.1:10443, FortiOS 8.0)** ผ่าน REST API · ARP = มีตัวตนจริง, DHCP ใช้แค่เติมชื่อ (lease ค้างนานกว่าเครื่อง) · ไม่ตรวจพอร์ต
 - ตั้งเวลา: เครื่องสแกนลงงานเองเมื่อ heartbeat ตอบ `scanner:true` — `AgentComputers-IpScan` ทุก 1 ชม. จ.–ส. 08:00–18:00 + `AgentComputers-IpScanPoll` (heartbeat ทุก 5 นาที ให้ปุ่ม "สแกนตอนนี้" รอไม่เกิน 5 นาที) · เครื่องอื่นจบที่การเช็กไฟล์ `scanner.flag` ไฟล์เดียว
