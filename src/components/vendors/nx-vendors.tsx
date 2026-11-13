@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NX_DIALOG } from "@/components/design/design-actions";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { usePolicy } from "@/components/policy-provider";
 import { findSimilarVendorNames } from "@/lib/vendor-name";
 import { VENDOR_STATUSES, VENDOR_STATUS_LABEL, isVendorStatus, type VendorStatus } from "@/lib/vendor-status";
 import {
@@ -51,7 +51,7 @@ const STATUS_CLASS: Record<VendorStatus, string> = { active: "", inactive: "off"
 const baht = (n: number) => `฿${Math.round(n).toLocaleString("th-TH")}`;
 const statusOf = (v: VendorView): VendorStatus => (isVendorStatus(v.status) ? v.status : "active");
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
-const toneVar = (daysLeft: number) => ({ "--c": `var(--vd-${contractTone(daysLeft)})` }) as CSSProperties;
+const toneVar = (daysLeft: number, windowDays: number) => ({ "--c": `var(--vd-${contractTone(daysLeft, windowDays)})` }) as CSSProperties;
 
 function Logo({ v }: { v: VendorView }) {
   return (
@@ -116,6 +116,7 @@ function useColumnSet(storageKey: string, defaults: string[]) {
 
 /** นามบัตรของร้าน — ใช้ทั้งข้างรายชื่อ (จอกว้าง) และในหน้าต่าง (จอแคบ) */
 function VendorCard({ v, onMerge, onDelete, busy }: { v: VendorView; onMerge: () => void; onDelete: () => void; busy: boolean }) {
+  const CONTRACT_EXPIRY_WINDOW_DAYS = usePolicy().alertWindows.contract;
   const s = statusOf(v);
   const uses = usageBreakdown(v);
   const max = Math.max(1, ...uses.map((u) => u.count));
@@ -174,7 +175,7 @@ function VendorCard({ v, onMerge, onDelete, busy }: { v: VendorView; onMerge: ()
           <Link key={c.id} className="nxvd-ctr" href={`/contracts/${c.contractNo}`}>
             <b>{c.title}</b>
             <small>{c.contractNo}{c.value != null ? ` · ${baht(c.value)}` : ""}</small>
-            <span className="d" style={toneVar(c.daysLeft)}>{contractDaysLabel(c.daysLeft)}</span>
+            <span className="d" style={toneVar(c.daysLeft, CONTRACT_EXPIRY_WINDOW_DAYS)}>{contractDaysLabel(c.daysLeft)}</span>
           </Link>
         )) : <p className="nil">ไม่มีสัญญา</p>}
       </section>
@@ -195,6 +196,7 @@ export function NxVendors({ vendors, todayISO, initialView, initialSelected }: {
   initialView: VendorsView;
   initialSelected: number | null;
 }) {
+  const CONTRACT_EXPIRY_WINDOW_DAYS = usePolicy().alertWindows.contract;
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -212,7 +214,7 @@ export function NxVendors({ vendors, todayISO, initialView, initialSelected }: {
   // ชื่อที่ต่างกันนิดเดียวมักเป็นการพิมพ์ผิด (เคยมี "รัชชานนท์" กับ "รััชชานนท์" ปนกันจริง) — เตือนไว้ให้กด "รวม"
   const all = useMemo(() => {
     const similar = findSimilarVendorNames(vendors);
-    return vendors.map((v) => toVendorView(v, similar));
+    return vendors.map((v) => toVendorView(v, similar, CONTRACT_EXPIRY_WINDOW_DAYS));
   }, [vendors]);
   const admin = useVendorAdmin(useMemo(() => all.map((v) => ({ id: v.id, name: v.name, usage: v.usage })), [all]));
   const candidate = (v: VendorView) => ({ id: v.id, name: v.name, usage: v.usage });
@@ -543,12 +545,12 @@ export function NxVendors({ vendors, todayISO, initialView, initialSelected }: {
             <i className="zone" style={{ width: `calc(${(CONTRACT_EXPIRY_WINDOW_DAYS / TIMELINE_DAYS) * 100}% + 8px)` }} />
             {timeline.ticks.map((t) => <i key={t.percent} className="tick" style={{ left: `${t.percent}%` }}><span>{t.label}</span></i>)}
             {timeline.upcoming.filter((c) => c.daysLeft <= TIMELINE_DAYS).map((c) => (
-              <i key={c.id} className="dot" style={{ left: `${(c.daysLeft / TIMELINE_DAYS) * 100}%`, "--c": `var(--nx-${contractTone(c.daysLeft)})` } as CSSProperties} />
+              <i key={c.id} className="dot" style={{ left: `${(c.daysLeft / TIMELINE_DAYS) * 100}%`, "--c": `var(--nx-${contractTone(c.daysLeft, CONTRACT_EXPIRY_WINDOW_DAYS)})` } as CSSProperties} />
             ))}
           </div>
           {timeline.upcoming.slice(0, 3).map((c) => (
             <button key={c.id} type="button" className="nxvd-tlr" onClick={() => jumpTo(c.vendor)}>
-              <span className="d" style={toneVar(c.daysLeft)}>{contractDaysLabel(c.daysLeft)}</span>
+              <span className="d" style={toneVar(c.daysLeft, CONTRACT_EXPIRY_WINDOW_DAYS)}>{contractDaysLabel(c.daysLeft)}</span>
               <span className="t"><b>{c.title}</b><small>{c.contractNo} · {c.vendor.name}</small></span>
               {c.value != null && <span className="m">{baht(c.value)}</span>}
             </button>

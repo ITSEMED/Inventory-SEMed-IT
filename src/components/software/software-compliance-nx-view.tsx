@@ -6,7 +6,6 @@ import { Check, Minus } from "lucide-react";
 import { NxPdfActions } from "@/components/reports/nx-report-toolbar";
 import { downloadCsv } from "@/lib/export/csv";
 import type { ReportSpec } from "@/lib/export/report-document";
-import { LICENSE_EXPIRING_DAYS } from "@/lib/software/license-view.pure";
 import { ORG } from "@/lib/export/pdf-theme";
 import {
   buildFindings, checkLicense, licenseResult, matchesComplianceFilter, summarizeCompliance,
@@ -17,6 +16,7 @@ import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
 import "./nx-software.css";
 import "./nx-software-compliance.css";
+import { usePolicy } from "@/components/policy-provider";
 
 /** ใบสิทธิ์ 1 ใบในรายงาน — ประกอบฝั่ง server ที่ software/compliance/page.tsx (แผนย่อยรวมเข้าใบแม่แล้ว ไม่มีใบที่ยกเลิก) */
 export type ComplianceRow = ComplianceLicense & {
@@ -37,7 +37,7 @@ function termText(days: number | null): string {
   if (days == null) return "ไม่มีวันหมดอายุ";
   return days < 0 ? `หมดอายุแล้ว ${-days} วัน` : `เหลือ ${days} วัน`;
 }
-function termTone(days: number | null): string | null {
+function termTone(days: number | null, LICENSE_EXPIRING_DAYS: number): string | null {
   if (days == null) return null;
   if (days <= 30) return "var(--nx-crit)";
   return days <= LICENSE_EXPIRING_DAYS ? "var(--nx-warn)" : null;
@@ -58,6 +58,7 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
   asOfLabel: string;
   todayISO: string;
 }) {
+  const LICENSE_EXPIRING_DAYS = usePolicy().alertWindows.license;
   const [filter, setFilter] = useState<ComplianceFilter>("all");
   const ledgerRef = useRef<HTMLElement>(null);
 
@@ -242,7 +243,7 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
           ) : shown.map((r) => {
             const result = licenseResult(r);
             const multi = r.plans.length > 1;
-            const tone = termTone(r.daysToExpiry);
+            const tone = termTone(r.daysToExpiry, LICENSE_EXPIRING_DAYS);
             return (
               <Link key={r.id} href={`/software/${r.id}`} className={`nxswc-row${multi ? " nxsw-hue" : ""}`} aria-label={`เปิดใบสิทธิ์ ${r.name} ผล ${RESULT_LABEL[result]}`}>
                 <div className="nxswc-id">

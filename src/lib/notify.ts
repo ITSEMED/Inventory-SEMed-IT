@@ -3,7 +3,8 @@ import type { Alerts, AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
 import { getNotifyConfig, resolveDiscordWebhook } from "@/lib/notify-config";
 import { throttleSlowAlert } from "@/lib/utils/alert-throttle";
-import { categoriesFor } from "@/lib/alerts/registry";
+import { alertDigestLabel, categoriesFor } from "@/lib/alerts/registry";
+import type { PolicySettings } from "@/lib/policy/policy.pure";
 
 /**
  * ชื่อแผนกไว้ใส่ในข้อความ Discord ของฟอร์มสาธารณะ (ฟอร์มเก็บแค่ departmentId ไม่เก็บชื่อ) — คืน null
@@ -216,23 +217,23 @@ const DIGEST_SECTIONS = categoriesFor("digest");
 
 /**
  * throttleDigest = หมวดนับถอยหลังไกล ๆ (ประกัน/สัญญา/ใบอนุญาตที่เหลือเวลาเป็นเดือน)
- * ส่งเฉพาะวันที่แตะเกณฑ์ 90/60/30/14/7/3/1 แทนที่จะส่งรายการเดิมซ้ำทุกวันนาน 90 วันจนเป็น noise
+ * ส่งเฉพาะวันที่แตะเกณฑ์ใน policy.escalationDays (ค่าเริ่มต้น 90/60/30/14/7/3/1) แทนที่จะส่งรายการเดิมซ้ำทุกวันนาน 90 วันจนเป็น noise
  * ส่วนหมวดที่ค้างอยู่ตอนนี้ (เกินกำหนด/ของหมด/ตามหาตัวไม่เจอ) ส่งทุกวันจนกว่าจะมีคนแก้
  */
-function digestSection(a: Alerts, s: (typeof DIGEST_SECTIONS)[number]): AlertItem[] {
+function digestSection(a: Alerts, s: (typeof DIGEST_SECTIONS)[number], p: PolicySettings): AlertItem[] {
   const items = a[s.key] as AlertItem[];
-  return s.throttleDigest ? throttleSlowAlert(items) : items;
+  return s.throttleDigest ? throttleSlowAlert(items, p.escalationDays) : items;
 }
 
-function digestTotal(a: Alerts): number {
-  return DIGEST_SECTIONS.reduce((s, sec) => s + digestSection(a, sec).length, 0);
+function digestTotal(a: Alerts, p: PolicySettings): number {
+  return DIGEST_SECTIONS.reduce((s, sec) => s + digestSection(a, sec, p).length, 0);
 }
 
 /** สร้าง embed สรุป alert สำหรับ Discord — คืน null ถ้าไม่มีอะไรต้องเตือน */
-export function formatAlertsDigest(a: Alerts): { embeds: DiscordEmbed[] } | null {
-  if (digestTotal(a) === 0 && a.notInspected === 0) return null;
+export function formatAlertsDigest(a: Alerts, p: PolicySettings): { embeds: DiscordEmbed[] } | null {
+  if (digestTotal(a, p) === 0 && a.notInspected === 0) return null;
   const body = [
-    ...DIGEST_SECTIONS.map((s) => section(s.digestLabel, digestSection(a, s))),
+    ...DIGEST_SECTIONS.map((s) => section(alertDigestLabel(s, p.alertWindows), digestSection(a, s, p))),
     a.notInspected > 0 ? `**🗓️ ยังไม่ตรวจ PM ปีนี้: ${a.notInspected} เครื่อง**` : "",
   ].filter(Boolean).join("\n\n");
   const description = body.length > 4000 ? body.slice(0, 3990) + "\n…" : body;
@@ -248,8 +249,8 @@ export function formatAlertsDigest(a: Alerts): { embeds: DiscordEmbed[] } | null
 }
 
 /** เนื้อหาเดียวกับ formatAlertsDigest แต่เป็นข้อความล้วน (ไม่มี ** หรือ [text](url)) — ใช้กับ Telegram ที่ไม่เปิด parse_mode */
-export function formatAlertsDigestText(a: Alerts): string | null {
-  if (digestTotal(a) === 0 && a.notInspected === 0) return null;
+export function formatAlertsDigestText(a: Alerts, p: PolicySettings): string | null {
+  if (digestTotal(a, p) === 0 && a.notInspected === 0) return null;
   const plainSection = (label: string, items: AlertItem[], max = 6): string => {
     if (items.length === 0) return "";
     const shown = items.slice(0, max).map((i) => `• ${i.name} — ${i.sub}`).join("\n");
@@ -257,7 +258,7 @@ export function formatAlertsDigestText(a: Alerts): string | null {
     return `${label} (${items.length})\n${shown}${more}`;
   };
   const body = [
-    ...DIGEST_SECTIONS.map((s) => plainSection(s.digestLabel, digestSection(a, s))),
+    ...DIGEST_SECTIONS.map((s) => plainSection(alertDigestLabel(s, p.alertWindows), digestSection(a, s, p))),
     a.notInspected > 0 ? `🗓️ ยังไม่ตรวจ PM ปีนี้: ${a.notInspected} เครื่อง` : "",
   ].filter(Boolean).join("\n\n");
   const base = siteBase();

@@ -6,9 +6,6 @@
  * วันที่ทั้งหมดเป็นข้อความ yyyy-mm-dd และคิดแบบ UTC ล้วน — ผลไม่ขึ้นกับเขตเวลาของเครื่องที่รัน
  */
 
-/** ใกล้หมดอายุ = เหลือไม่เกินกี่วัน (เกณฑ์เดียวกับการ์ดของหน้าเดิม) */
-export const LICENSE_EXPIRING_DAYS = 90;
-
 export type LicensePlan = {
   id: number;
   /** ชื่อแผน/รุ่น เช่น "Basic" · ใบที่มีแผนเดียวและไม่ได้ระบุรุ่นใช้ "ที่นั่ง" */
@@ -31,6 +28,8 @@ export type LicenseCore = {
   endISO: string | null;
   /** จำนวนวันถึงวันหมดอายุ คิดฝั่ง server ตามเวลาไทย · ติดลบ = หมดอายุแล้ว */
   daysToExpiry: number | null;
+  /** ใกล้หมดอายุ = เหลือไม่เกินกี่วัน — policy.alertWindows.license (/settings/policies) ใส่ตอนสร้างฝั่ง server */
+  expiringWindowDays: number;
   plans: LicensePlan[];
   /** ค่าลิขสิทธิ์ต่อปีรวมทุกแผน · null = ไม่มีค่าใช้จ่ายรายปี */
   yearly: number | null;
@@ -52,7 +51,7 @@ export const overBy = (l: LicenseCore) => sum(l.plans, (p) => (p.total != null ?
 export const freeSeats = (l: LicenseCore) => sum(l.plans, (p) => (p.total != null ? Math.max(0, p.total - p.used) : 0));
 
 export const isExpired = (l: LicenseCore) => !l.cancelled && l.daysToExpiry != null && l.daysToExpiry < 0;
-export const isExpiring = (l: LicenseCore) => !l.cancelled && l.daysToExpiry != null && l.daysToExpiry >= 0 && l.daysToExpiry <= LICENSE_EXPIRING_DAYS;
+export const isExpiring = (l: LicenseCore) => !l.cancelled && l.daysToExpiry != null && l.daysToExpiry >= 0 && l.daysToExpiry <= l.expiringWindowDays;
 export const isOver = (l: LicenseCore) => !l.cancelled && overBy(l) > 0;
 
 export function matchesLicenseFilter(l: LicenseCore, mode: LicenseFilter): boolean {

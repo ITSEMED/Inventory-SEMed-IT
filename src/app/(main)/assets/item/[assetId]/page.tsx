@@ -59,7 +59,7 @@ import { loadUsefulLifeConfig } from "@/lib/lifecycle/candidates";
 import { RcaEntry } from "@/components/rca/rca-entry";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { getPolicy } from "@/lib/policy/policy-server";
 import { ROW_CONFIG, CODE_TO_ROW_VARIANT, isExpired } from "@/components/assets/asset-row-config";
 import { LoanableToggle } from "@/components/assets/loanable-toggle";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
@@ -144,6 +144,8 @@ function MaintenanceHistoryCard({
 }
 
 export default async function AssetDetailPage({ params, searchParams }: { params: Promise<{ assetId: string }>; searchParams: Promise<{ repair?: string; edit?: string; recoded?: string }> }) {
+  const { alertWindows: W } = await getPolicy();
+  const CONTRACT_EXPIRY_WINDOW_DAYS = W.contract;
   const denied = await viewGate("asset:view");
   if (denied) return denied;
   const { assetId } = await params;
@@ -477,7 +479,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
   // ชื่อที่กรอกเป็น "-" ไม่นับเป็นชื่อ (ข้อมูลเก่า) — ใช้ยี่ห้อ/รุ่น แล้วจึงเป็นรหัส
   const headName = (!isBlankValue(asset.deviceName) ? asset.deviceName!.trim() : "") || [asset.brand, asset.series].filter((v) => !isBlankValue(v)).join(" ") || asset.assetId;
   const typeText = (isComputer ? spec?.deviceType : asset.itemType) ?? null;
-  const warNow = warrantyNow(asset.warrantyEnd, nowMs);
+  const warNow = warrantyNow(asset.warrantyEnd, nowMs, W.warranty);
   // รายละเอียดการโอนออกครั้งล่าสุด — มีความหมายเฉพาะตอนสถานะเป็น transferred (รับกลับแล้วเหลือเป็นประวัติ)
   const transferOut = asset.status === "transferred" ? asset.disposals.find((d) => d.kind !== "scrap") ?? null : null;
   const agentLite: AgentLite | null = agentDevice;
@@ -492,7 +494,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
   ]
     .filter((x): x is string => !!x);
   const todo = todoItems({
-    nowMs, warrantyEnd: asset.warrantyEnd,
+    nowMs, warrantyEnd: asset.warrantyEnd, warrantyWindowDays: W.warranty, componentWindowDays: W.component,
     openRepair: openWholeMachineTicket ? { ticketNo: openWholeMachineTicket.ticketNo, overdueDays: overdueDaysOf(openWholeMachineTicket.expectedReturn, nowMs) } : null,
     agent: agentLite, isComputer, edrManual: spec ? spec.edrInstalled : null, labelAttached: asset.labelAttached,
     componentWarranties: componentWarranties.map((c) => ({ label: c.label, daysLeft: c.daysLeft })), missing: missingFields,
@@ -987,7 +989,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
                                   {componentWarranties.map((c) => (
                                     <Kv key={c.id} label={c.label}>
                                       <span>{formatDate(c.warrantyEnd)}{c.serialNo && <span className="nxai-mono nxai-dim"> · {c.serialNo}</span>}</span>
-                                      <span className={cn("nxai-pill", c.daysLeft < 0 ? "crit" : c.daysLeft < 90 ? "warn" : "ok")}>{c.daysLeft >= 0 ? `เหลือ ${c.daysLeft} วัน` : "หมดแล้ว"}</span>
+                                      <span className={cn("nxai-pill", c.daysLeft < 0 ? "crit" : c.daysLeft <= W.component ? "warn" : "ok")}>{c.daysLeft >= 0 ? `เหลือ ${c.daysLeft} วัน` : "หมดแล้ว"}</span>
                                     </Kv>
                                   ))}
                                 </dl>

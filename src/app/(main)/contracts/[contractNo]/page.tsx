@@ -11,7 +11,7 @@ import { getSignedUrls } from "@/lib/media";
 import { formatDate, formatCurrency, daysUntil, todayISOInThailand } from "@/lib/utils";
 import { entitledWithAddons, toAddonRow } from "@/lib/software/addons.pure";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { getPolicy } from "@/lib/policy/policy-server";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
 import { AuditTrailList } from "@/components/audit/audit-trail-list";
 import { licensePlanLabel } from "@/lib/export/contract-summary-spec";
@@ -32,6 +32,7 @@ function currentTimeMs(): number {
 const SPLIT = { display: "grid", gap: 8, paddingTop: 16, borderTop: "1px solid var(--nx-line)" } as const;
 
 export default async function ContractDetailPage({ params }: { params: Promise<{ contractNo: string }> }) {
+  const CONTRACT_EXPIRY_WINDOW_DAYS = (await getPolicy()).alertWindows.contract;
   const denied = await viewGate("contract:view");
   if (denied) return denied;
   const { contractNo } = await params;

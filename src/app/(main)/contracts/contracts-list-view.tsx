@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Download, Plus, Search } from "lucide-react";
 import { formatDate, formatCurrency } from "@/lib/utils";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { usePolicy } from "@/components/policy-provider";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
 import { ContractDialog, type AssetOption, type VendorOption, type SiteOption } from "@/components/contracts/contract-dialog";
 import { CONTRACT_BILLING_LABEL } from "@/components/contracts/contract-labels";
@@ -32,10 +32,10 @@ const PAGE_SIZE = 20;
 /** สถานะของแถว — ลำดับตรวจเดียวกับตัวกรองของตารางเดิม (ยังไม่ผูกผู้ขายมาก่อนอายุสัญญา) */
 export type ContractStatusKey = "unassigned" | "expired" | "expiring" | "active";
 const STATUS_KEYS: readonly ContractStatusKey[] = ["unassigned", "expiring", "expired", "active"];
-function statusOf(r: ContractListRow): ContractStatusKey {
+function statusOf(r: ContractListRow, windowDays: number): ContractStatusKey {
   if (r.vendorId == null) return "unassigned";
   if (r.daysLeft < 0) return "expired";
-  if (r.daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS) return "expiring";
+  if (r.daysLeft <= windowDays) return "expiring";
   return "active";
 }
 const STATUS_LABEL: Record<ContractStatusKey, string> = { unassigned: "ยังไม่ผูกผู้ขาย", expiring: "ใกล้หมดอายุ", expired: "หมดแล้ว", active: "ใช้งานปกติ" };
@@ -63,6 +63,7 @@ export function ContractsListView({ rows, totalValue, vendorOptions, assetOption
   initialStatus?: string;
   initialQuery?: string;
 }) {
+  const CONTRACT_EXPIRY_WINDOW_DAYS = usePolicy().alertWindows.contract;
   const router = useRouter();
   const [status, setStatus] = useState<ContractStatusKey | "all">(STATUS_KEYS.includes(initialStatus as ContractStatusKey) ? (initialStatus as ContractStatusKey) : "all");
   const [query, setQuery] = useState(initialQuery ?? "");
@@ -100,14 +101,14 @@ export function ContractsListView({ rows, totalValue, vendorOptions, assetOption
       render: (r) => <>{r.assetCount.toLocaleString("th-TH")} เครื่อง<small>{r.attachmentCount.toLocaleString("th-TH")} ไฟล์แนบ</small></>,
     },
     {
-      key: "status", label: "สถานะ", sortValue: (r) => STATUS_LABEL[statusOf(r)],
-      render: (r) => { const s = statusOf(r); return <><Tag tone={STATUS_TONE[s]}>{STATUS_LABEL[s]}</Tag><small>{r.autoRenew ? "ต่ออายุอัตโนมัติ" : "ต้องต่อเอง"}</small></>; },
+      key: "status", label: "สถานะ", sortValue: (r) => STATUS_LABEL[statusOf(r, CONTRACT_EXPIRY_WINDOW_DAYS)],
+      render: (r) => { const s = statusOf(r, CONTRACT_EXPIRY_WINDOW_DAYS); return <><Tag tone={STATUS_TONE[s]}>{STATUS_LABEL[s]}</Tag><small>{r.autoRenew ? "ต่ออายุอัตโนมัติ" : "ต้องต่อเอง"}</small></>; },
     },
   ];
 
   const q = query.trim().toLowerCase();
   const filtered = rows.filter((r) =>
-    (status === "all" || statusOf(r) === status) &&
+    (status === "all" || statusOf(r, CONTRACT_EXPIRY_WINDOW_DAYS) === status) &&
     (q === "" || `${r.contractNo} ${r.title} ${r.vendorLabel ?? ""} ${r.slaTerms ?? ""} ${r.siteLabel ?? ""} ${CONTRACT_KIND_LABEL[r.kind]}`.toLowerCase().includes(q)),
   );
   const sortValue = (columns.find((c) => c.key === sort.key && c.sortValue) ?? columns[3]).sortValue!;
@@ -120,7 +121,7 @@ export function ContractsListView({ rows, totalValue, vendorOptions, assetOption
   const cur = Math.min(page, pages - 1);
   const slice = sorted.slice(cur * PAGE_SIZE, cur * PAGE_SIZE + PAGE_SIZE);
 
-  const count = (k: ContractStatusKey) => rows.filter((r) => statusOf(r) === k).length;
+  const count = (k: ContractStatusKey) => rows.filter((r) => statusOf(r, CONTRACT_EXPIRY_WINDOW_DAYS) === k).length;
   const chips: { key: ContractStatusKey | "all"; label: string; count: number; tone?: string }[] = [
     { key: "all", label: "ทั้งหมด", count: rows.length },
     { key: "expiring", label: `ใกล้หมดอายุ (${CONTRACT_EXPIRY_WINDOW_DAYS} วัน)`, count: count("expiring"), tone: "var(--nx-warn)" },
@@ -137,7 +138,7 @@ export function ContractsListView({ rows, totalValue, vendorOptions, assetOption
       "วันเริ่ม": formatDate(r.startDate), "วันสิ้นสุด": formatDate(r.endDate), "คงเหลือ (วัน)": r.daysLeft,
       "มูลค่า": r.value ?? "", "รอบบิล": r.billingCycle ? (CONTRACT_BILLING_LABEL[r.billingCycle] ?? r.billingCycle) : "",
       "ต่ออายุอัตโนมัติ": r.autoRenew ? "ใช่" : "ไม่", "เครื่องที่คุ้มครอง": r.assetCount, "ไฟล์แนบ": r.attachmentCount,
-      "สถานะ": STATUS_LABEL[statusOf(r)],
+      "สถานะ": STATUS_LABEL[statusOf(r, CONTRACT_EXPIRY_WINDOW_DAYS)],
     })));
   }
 

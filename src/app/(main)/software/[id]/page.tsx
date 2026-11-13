@@ -15,11 +15,13 @@ import { buildSeatLedger, joinSeatBases, licenseVerdict, termElapsedPct, type Le
 import type { SoftwareFormInit } from "../software-form-dialog";
 import { SoftwareDetailNxView, type DetailPlan, type LicenseDetail } from "@/components/software/software-detail-nx-view";
 import { viewGate } from "@/components/layout/require-view";
+import { getPolicy } from "@/lib/policy/policy-server";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
 const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwareDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const policy = await getPolicy();
   const denied = await viewGate("software:view");
   if (denied) return denied;
   const { id } = await params;
@@ -146,7 +148,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     logoUrl: root.logoUrl ? signed[root.logoUrl] ?? null : null,
     sub: [root.publisher, root.licenseType, root.billingCycle ? BILLING_CYCLE_TH[root.billingCycle] ?? root.billingCycle : null].filter(Boolean).join(" · "),
     verdict: licenseVerdict({
-      id: root.id, cancelled: root.cancelledAt != null, startISO, endISO, daysToExpiry, yearly: null,
+      id: root.id, cancelled: root.cancelledAt != null, startISO, endISO, daysToExpiry, expiringWindowDays: policy.alertWindows.license, yearly: null,
       plans: plans.map((p) => ({ id: p.id, name: p.name, used: p.used, total: p.total, perSeatYear: p.perSeatYear })),
     }),
     cancelled: root.cancelledAt != null,

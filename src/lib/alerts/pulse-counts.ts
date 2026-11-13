@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { thTodayDate } from "@/lib/utils";
-import { RED_TIER_DAYS } from "@/lib/utils/alert-throttle";
+import { getPolicy } from "@/lib/policy/policy-server";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { NAS_LATE_HOURS, NAS_STALE_HOURS } from "@/lib/nas/report-util";
@@ -40,6 +40,9 @@ async function loadSharedPulseCounts(): Promise<SharedPulseCounts> {
   // เทียบกับ now ตรง ๆ จะนับใบที่ครบกำหนด "วันนี้" เป็นเกินกำหนดไปด้วยทั้งวัน (ดู src/lib/alerts.ts)
   const todayStart = thTodayDate(now);
   const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
+  // เลขแดง = เหลือไม่เกิน redTierDays แต่ต้องไม่ยาวกว่าหน้าต่างเตือนของหมวดนั้น (ไม่งั้นกระดิ่งนับของที่ศูนย์แจ้งเตือนยังไม่แสดง)
+  const { alertWindows: W, redTierDays } = await getPolicy();
+  const red = (k: keyof typeof W) => Math.min(redTierDays, W[k]);
   const nasStaleBefore = new Date(now.getTime() - NAS_STALE_HOURS * 3_600_000), nasLateBefore = new Date(now.getTime() - NAS_LATE_HOURS * 3_600_000);
   const openTicket = OPEN_TICKET_WHERE;
 
@@ -57,12 +60,12 @@ async function loadSharedPulseCounts(): Promise<SharedPulseCounts> {
     prisma.pmSchedule.count({ where: { status: { not: "done" }, dueDate: { gte: todayStart, lte: todayEnd }, deletedAt: null } }),
     prisma.stockItem.count({ where: { isActive: true, onHand: { lte: 0 } } }),
     prisma.assetLoan.count({ where: { status: "picked_up", endDate: { lt: todayStart } } }),
-    // นับถอยหลังที่เข้าเกณฑ์แดง (≤ RED_TIER_DAYS) — where ตัวเดียวกับรายการ เปลี่ยนแค่ความยาวหน้าต่าง
-    prisma.asset.count({ where: warrantySoonWhere(todayStart, RED_TIER_DAYS) }),
-    prisma.assetUpsDetail.count({ where: upsBatteryWhere(todayStart, RED_TIER_DAYS) }),
+    // นับถอยหลังที่เข้าเกณฑ์แดง (≤ redTierDays) — where ตัวเดียวกับรายการ เปลี่ยนแค่ความยาวหน้าต่าง
+    prisma.asset.count({ where: warrantySoonWhere(todayStart, red("warranty")) }),
+    prisma.assetUpsDetail.count({ where: upsBatteryWhere(todayStart, red("ups")) }),
     // หมวด "sim" ในรายการรวม SIM มือถือ/แท็บเล็ต + SIM ของอุปกรณ์เครือข่าย — เดิมตัวนับนับแค่มือถือ
-    prisma.assetMobileDetail.count({ where: mobileSimWhere(todayStart, RED_TIER_DAYS) }),
-    prisma.assetNetworkDetail.count({ where: networkSimWhere(todayStart, RED_TIER_DAYS) }),
+    prisma.assetMobileDetail.count({ where: mobileSimWhere(todayStart, red("sim")) }),
+    prisma.assetNetworkDetail.count({ where: networkSimWhere(todayStart, red("sim")) }),
     prisma.accessRequest.count({ where: { status: "pending", deletedAt: null } }),
     prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID }, stream: { code: "his" } } }),
     prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID }, stream: { code: "crm" } } }),
@@ -99,6 +102,6 @@ export const getSharedPulseCounts = unstable_cache(loadSharedPulseCounts, ["aler
   tags: [
     "dashboard-alerts", "dashboard-counts",
     PAGE_CACHE_TAGS.serviceRequests, PAGE_CACHE_TAGS.design, PAGE_CACHE_TAGS.accessRequests,
-    PAGE_CACHE_TAGS.procurement, PAGE_CACHE_TAGS.stock, PAGE_CACHE_TAGS.assets,
+    PAGE_CACHE_TAGS.procurement, PAGE_CACHE_TAGS.stock, PAGE_CACHE_TAGS.assets, PAGE_CACHE_TAGS.policy,
   ],
 });

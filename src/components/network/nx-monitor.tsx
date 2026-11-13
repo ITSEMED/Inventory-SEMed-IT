@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import {
-  AUTO_CERT_ALERT_DAYS, EXPIRY_ALERT_DAYS, MONITOR_CHECK_TYPE_LABEL, MONITOR_TIMEOUT_MS, MONITOR_WINDOW, MONITOR_WINDOW_LABEL,
+  MONITOR_CHECK_TYPE_LABEL, MONITOR_TIMEOUT_MS, MONITOR_WINDOW, MONITOR_WINDOW_LABEL,
   fmtBaht, fmtMs, fmtPct, type ExpiryItem,
 } from "@/lib/monitor/monitor.pure";
 import type { MonitorDomainRow, MonitorPageData, MonitorServiceRow } from "@/lib/monitor/load";
@@ -18,6 +18,7 @@ import {
 import { MonitorDomainDialog, MonitorPauseDialog, MonitorServiceDialog } from "./monitor-dialogs";
 import "@/styles/nx-theme.css";
 import "./nx-monitor.css";
+import { usePolicy } from "@/components/policy-provider";
 
 /**
  * เฝ้าระวังบริการ + วันหมดอายุโดเมน/ใบรับรอง แบบ A "แผงสถานะ + เส้นนับถอยหลัง"
@@ -35,9 +36,11 @@ const whenShort = (iso: string, nowMs: number) => (sameThDay(iso, nowMs) ? `${fm
 const minutesText = (m: number) => (m >= 120 ? `${Math.floor(m / 60)} ชม. ${m % 60} นาที` : `${m} นาที`);
 // ป้ายทุก 4 ชม. (00:00–24:00) — จอแคบซ่อนป้ายคู่ใน nx-monitor.css
 const AXIS = Array.from({ length: (MONITOR_WINDOW.endHour - MONITOR_WINDOW.startHour) / 4 + 1 }, (_, i) => `${String(MONITOR_WINDOW.startHour + i * 4).padStart(2, "0")}:00`);
-const dayColor = (i: ExpiryItem) => (i.auto && i.days >= AUTO_CERT_ALERT_DAYS ? "var(--nx-soft)" : i.days <= 7 ? "var(--nx-crit)" : i.days <= 30 ? "var(--nx-warn)" : "var(--nx-info)");
+const dayColor = (i: ExpiryItem, AUTO_CERT_ALERT_DAYS: number) => (i.auto && i.days >= AUTO_CERT_ALERT_DAYS ? "var(--nx-soft)" : i.days <= 7 ? "var(--nx-crit)" : i.days <= 30 ? "var(--nx-warn)" : "var(--nx-info)");
 
 export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCaps }) {
+  // เกณฑ์เตือนโดเมน/SSL และวันส่งสรุปซ้ำ — /settings/policies (เดียวกับศูนย์แจ้งเตือน)
+  const { alertWindows: { domain: EXPIRY_ALERT_DAYS, cert: AUTO_CERT_ALERT_DAYS }, escalationDays } = usePolicy();
   const router = useRouter();
   const { services, domains, expiry, nowMs } = data;
   const [filter, setFilter] = useState<Filter>("all");
@@ -223,7 +226,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
               ))}
               {expiry.filter((e) => e.days <= 90).map((e) => (
                 <span key={e.key} className={`nxmt-pin ${e.kind}`} title={`${e.name} · ${e.days} วัน`}
-                  style={{ left: `${(Math.max(0, e.days) / 90) * 100}%`, ["--c" as string]: e.kind === "ssl" ? dayColor(e) : "var(--nx-soft)" }} />
+                  style={{ left: `${(Math.max(0, e.days) / 90) * 100}%`, ["--c" as string]: e.kind === "ssl" ? dayColor(e, AUTO_CERT_ALERT_DAYS) : "var(--nx-soft)" }} />
               ))}
             </div>
             <div className="nxmt-xl">
@@ -231,7 +234,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
                 const dom = e.kind === "domain" ? domainById.get(e.refId) : undefined;
                 const body = (
                   <>
-                    <div className="nxmt-days" style={{ ["--c" as string]: e.kind === "host" ? "var(--nx-soft)" : dayColor(e) }}>
+                    <div className="nxmt-days" style={{ ["--c" as string]: e.kind === "host" ? "var(--nx-soft)" : dayColor(e, AUTO_CERT_ALERT_DAYS) }}>
                       <b>{e.days < 0 ? `−${-e.days}` : e.days}</b><span>{e.days < 0 ? "วัน (เลยแล้ว)" : "วัน"}</span>
                     </div>
                     <div className="nxmt-what">
@@ -253,7 +256,7 @@ export function NxMonitor({ data, can }: { data: MonitorPageData; can: MonitorCa
           </>
         )}
         <div className="nxmt-foot">
-          แจ้งเตือนเมื่อเหลือ 90 · 60 · 30 · 14 · 7 · 3 · 1 · 0 วัน (เกณฑ์เดียวกับประกันและสัญญา) · ใบรับรองรอบ 90 วันที่ต่ออายุเองเตือนเฉพาะเมื่อเหลือไม่ถึง {AUTO_CERT_ALERT_DAYS} วัน (แปลว่าต่ออายุเองล้มเหลว) · โฮสติ้ง/VPS และโดเมนที่ผูกสัญญาเตือนผ่านทะเบียนสัญญา (ไม่เตือนซ้ำ)
+          แจ้งเตือนเมื่อเหลือ {escalationDays.join(" · ")} วัน (เกณฑ์เดียวกับประกันและสัญญา) · ใบรับรองรอบ 90 วันที่ต่ออายุเองเตือนเฉพาะเมื่อเหลือไม่ถึง {AUTO_CERT_ALERT_DAYS} วัน (แปลว่าต่ออายุเองล้มเหลว) · โฮสติ้ง/VPS และโดเมนที่ผูกสัญญาเตือนผ่านทะเบียนสัญญา (ไม่เตือนซ้ำ)
           {data.yearlyCost > 0 && <> · ค่าใช้จ่ายต่อปีที่บันทึกไว้ (โดเมน + สัญญาที่ผูก) ราว {fmtBaht(data.yearlyCost)}</>}
           {" · "}กดแถวโดเมนเพื่อแก้ข้อมูล — โดเมนที่ผูกสัญญาต่ออายุที่หน้าสัญญา
         </div>

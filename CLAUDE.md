@@ -286,8 +286,9 @@ NNNN = ลำดับภายใน category
    > (เช่น ทีวีใช้ `AssetTvDetail.locationDesc`)
 3. ต้องเก็บ Movement History ทุก transaction (assign/return/repair/retire)
 4. แจ้งเตือน `warranty_end` ล่วงหน้า 30/60/90 วัน
-   > เกณฑ์เต็มที่ระบบใช้จริง: `90/60/30/14/7/3/1/0` วัน — ดู `ESCALATION_DAYS` ใน
-   > `src/lib/utils/alert-throttle.ts` (แหล่งเดียว ห้ามเขียนเลขซ้ำที่อื่น)
+   > ตั้งได้ที่ `/settings/policies` แล้ว (2569-11-13): หน้าต่างเตือนต่อหมวด · วันส่งสรุปซ้ำ (ค่าเริ่มต้น `90/60/30/14/7/3/1/0`)
+   > · เส้นเลขแดง · รอบแบต UPS — ค่าเริ่มต้นอยู่ที่ `DEFAULT_POLICY` (`src/lib/policy/policy.pure.ts`) **ห้ามเขียนเลขซ้ำที่อื่น**
+   > โค้ดอ่านค่าด้วย `await getPolicy()` (server) / `usePolicy()` (client) แล้วส่งเข้าฟังก์ชันเป็นพารามิเตอร์ — ดู `docs/handoff-policies.md`
 5. UPS Battery แจ้งเตือน `next_battery_change_date` ล่วงหน้า 30 วัน
 6. SIM ของ Tablet/Mobile แจ้งเตือน `sim_expiry` ล่วงหน้า 30 วัน
 7. Sensitive fields ต้องเข้ารหัสก่อนจัดเก็บ (AES-256 หรือ equivalent)
@@ -636,6 +637,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - **ปรับเส้นลายเซ็น (2569-11-07)**: ยกนิ้วแล้วเส้นจัดตัวเป็นเส้นเนียน + หนาบางตามความเร็ว ทุกกล่องเซ็น · ผู้เซ็นเลือกอะไรไม่ได้ แอดมินตั้งที่ `/settings/signature-style` · ยังไม่ได้ทดสอบบนมือถือจริง — `docs/handoff-signature.md`
 - **ฟังก์ชันที่ขาด ข้อ 5–7 (2569-11-07)**: รับพนักงานใหม่ + จองเครื่อง (หมวด 49) · บันทึกผลซ้อมกู้คืน (หมวด 48) · `/reports/satisfaction` — ลงแล้ว ทดสอบบน production แล้ว · ที่ยังไม่ได้ทดสอบอยู่ใน `docs/handoff-it-gaps-5-7.md`
 - **รอบตรวจระบบ 2569-11-06/07 (session ใหม่เริ่มที่นี่)**: `docs/handoff-2569-11-07.md` — ถัดไป UX กลุ่ม ก. ทำ mockup ทีละข้อ เริ่มค้นหารวม + Ctrl+K · ฟังก์ชันที่ขาดข้อ 1–4 ยังไม่ได้ถามผู้ใช้
+- **เกณฑ์และนโยบาย `/settings/policies` (2569-11-13)**: ค่าที่เดิมฝังในโค้ด (เตือนล่วงหน้า 9 หมวด · วันส่งสรุป · เลขแดง · รอบแบต UPS) ตั้งได้แล้ว · **ยังไม่ทำ: ชื่อองค์กรบนเอกสาร (~45 ไฟล์) และงานที่เหลือจากรอบสำรวจ** — `docs/handoff-policies.md`
 - **รอบ "ระบบยังขาดอะไร" 2569-11-12 (session ใหม่เริ่มที่นี่)**: ทำข้อ 1 โดเมน/SSL · 2 เฝ้าดูบริการ · 3 ทบทวนสิทธิ์ · 5 รับทราบนโยบาย · 6 ประกาศปิดปรับปรุง — ตัด "อุปกรณ์ของฉัน" และเวรนอกเวลา (ห้ามเสนอซ้ำ) · ข้อ 1+2 ลงแล้วที่ `/network/monitor` (เครื่องตรวจ = PC-CLICKUP2 · Agent 1.10.1 · ตรวจ 24 ชม. · ค่าจดโดเมนเป็นสัญญาแยก · แจ้งเตือนหมวด 50 `serviceDown` + 51 `domainExpiring` — ตอนนี้ 51 หมวด) · ถัดไปข้อ 3 — `docs/handoff-service-monitor.md`
 - **รอผู้ใช้**: เปลี่ยนรหัสผ่าน `admin@semed.co.th` · rotate Azure client secret · ตั้ง `VAPID_*` บน Vercel (web push) · บัญชีผู้อนุมัติขั้น 2–4 ของใบขอสิทธิ์ · ประเมิน KPI G1 หลังมีข้อมูลจริง · พนักงาน id 175 `claude@semed.co.th` (soft delete ยังจองอีเมล) · ลบไฟล์ที่ไม่มีใครเรียกของหมวดอุปกรณ์หรือไม่ (รายชื่อใน `docs/handoff-assets.md`) · อนุญาตให้ส่งฟอร์มขอสิทธิ์จริงหรือไม่ (ยิง LINE หาผู้อนุมัติ — `docs/handoff-service.md`)
 

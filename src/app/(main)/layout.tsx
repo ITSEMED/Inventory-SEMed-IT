@@ -12,6 +12,8 @@ import { AlertPulseProvider } from "@/components/layout/alert-pulse-provider";
 import { CenterAlertPopupHost } from "@/components/layout/center-alert-popup";
 import { PushSwRegister } from "@/components/layout/push-sw-register";
 import { nxFontVars } from "@/styles/nx-fonts";
+import { PolicyProvider } from "@/components/policy-provider";
+import { getPolicy } from "@/lib/policy/policy-server";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   // layout นี้รันใหม่ทุกครั้งที่เปลี่ยนหน้า (ทุก route ใต้ (main)) ทุก await ตรงนี้จึงคูณด้วย
@@ -32,12 +34,15 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const caps = await operatorCaps(op);
   const photoUrl = await getCachedSignedUrl(photoPath);
   const remembered = (await headers()).get(REMEMBERED_HEADER) === "1";
+  // เกณฑ์และนโยบาย — แคชข้ามคำขอ (policy-server.ts) ไม่เพิ่ม query ต่อการเปลี่ยนหน้า
+  const policy = await getPolicy();
   return (
     // h-screen (100vh) รวมพื้นที่หลัง URL bar ของมือถือที่ยุบ/ขยายได้ด้วย ทำให้เนื้อหาโดนบังหรือ
     // เกินจอสลับไปมาเวลาเลื่อน — h-dvh (100dvh) นับตามพื้นที่มองเห็นจริง คงไว้ทั้งคู่: เบราว์เซอร์เก่าที่
     // ไม่รู้จัก dvh จะเมิน h-dvh ทิ้งไปทั้งเส้น เหลือ h-screen เดิมทำงานต่อ ไม่มีจอเปล่า
     // ครอบทั้ง app-root — <Sidebar> กับ <AlertBell> (อยู่ใน topbar ที่ render ผ่าน PageShell ใน
     // children) เป็นคนละสาขาของ tree จึงต้องหุ้มทั้งก้อนถึงจะแชร์ชีพจร poll ตัวเดียวกันได้
+    <PolicyProvider value={policy}>
     <AlertPulseProvider>
     {/* .nxs = token ของธีม nx อย่างเดียว (ไม่มี reset/ฟอนต์ — หน้าที่ยังเป็นธีมเดิมไม่กระทบ) · nxFontVars = ฟอนต์ Geist ที่ shell ใช้ · ADR 0025: shell (sidebar/topbar/แถบล่าง) เป็นธีม nx ทุกหน้า · ส่วนเนื้อหาของแต่ละหน้าย้ายเข้าธีมทีละหน้า */}
     <div className={`app-root nxs relative flex h-screen h-dvh overflow-hidden ${nxFontVars}`} style={{ background: "var(--nx-bg)" }}>
@@ -60,5 +65,6 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           ที่อยู่นอก (main) — ห้ามใส่ที่นี่ซ้ำอีก จะได้ toast เด้งซ้อนกัน 2 ใบ */}
     </div>
     </AlertPulseProvider>
+    </PolicyProvider>
   );
 }

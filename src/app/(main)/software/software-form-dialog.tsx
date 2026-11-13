@@ -18,7 +18,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createSoftware, updateSoftware, uploadSoftwareLogo, removeSoftwareLogo, type SoftwareInput } from "@/lib/actions/software";
 import { listSoftwarePublishers, listVendors } from "@/lib/actions/lookups";
-import { annualCost, costBase } from "@/lib/software/annual-cost";
+import { annualCost, costBase, VAT_PERCENT } from "@/lib/software/annual-cost";
 import { LICENSE_TYPE_PRESETS } from "@/lib/utils/software-license-types";
 import { NX_DIALOG } from "@/components/design/design-actions";
 import "@/components/pm/nx-pm-dialogs.css";
@@ -327,7 +327,7 @@ export function SoftwareFormDialog({
               </div>
               <label className="nxsf-vat">
                 <input type="checkbox" checked={!!f.priceIncludesVat} onChange={(e) => set("priceIncludesVat", e.target.checked)} />
-                <span>ราคานี้รวม VAT แล้ว<small>ระบบหัก VAT 7% ออกก่อนคิดค่าใช้จ่ายต่อปี</small></span>
+                <span>ราคานี้รวม VAT แล้ว<small>ระบบหัก VAT {VAT_PERCENT}% ออกก่อนคิดค่าใช้จ่ายต่อปี</small></span>
               </label>
               {total > 0 && (
                 <div className="nxsf-sum" aria-live="polite">

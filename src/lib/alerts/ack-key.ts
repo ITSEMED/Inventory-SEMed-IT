@@ -24,11 +24,11 @@ export const MAX_COUNTDOWN_SNOOZE_DAYS = 365;
  * - bucket ทำให้ "กดรับทราบตอนเหลือ 90 วัน" ไม่กลบตอนเหลือ 30 วัน คือสิ่งที่ทำให้ปิดเตือนแล้วยังปลอดภัย
  * - `bnone` = ยังไม่แตะเกณฑ์ไหนเลย แยกรหัสไว้ต่างหาก ไม่ให้ไปชนกับ bucket จริง
  */
-export function buildAlertKey(category: AlertCategoryKey, entityId: number, days: number | null | undefined): string {
+export function buildAlertKey(category: AlertCategoryKey, entityId: number, days: number | null | undefined, escalationDays: readonly number[]): string {
   const meta = ALERT_CATEGORY_BY_KEY[category];
   const base = `${category}:${meta.entity}:${entityId}`;
   if (meta.kind !== "countdown") return base;
-  const b = alertBucket(days);
+  const b = alertBucket(days, escalationDays);
   return `${base}:b${b ?? "none"}`;
 }
 

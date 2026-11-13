@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { DEFAULT_POLICY } from "@/lib/policy/policy.pure";
 import assert from "node:assert/strict";
 import {
   MONITOR_SLOTS, buildDomainExpiryAlerts, buildServiceDownAlerts, certIsAutoRenew, classifyResult, dayStrip, expiryItems,
@@ -125,7 +126,7 @@ test("expiryItems + buildDomainExpiryAlerts: ใบรับรองต่อ�
       { id: 8, name: "ใบต่ออายุเองแต่ใกล้หมด", checkType: "http", target: "https://y.example", sslNotBefore: "2026-08-20T00:00:00Z", sslNotAfter: "2026-11-18T00:00:00Z", sslIssuer: "R3", sslErrors: "None" },
     ],
     contracts: [{ id: 3, contractNo: "CT-2568-0001", title: "เช่า VPS SERVER", endDate: new Date("2027-06-14T00:00:00Z"), vendorName: "Hostatom", value: 39864, billingCycle: "yearly" }],
-  }, now);
+  }, now, { domainDays: DEFAULT_POLICY.alertWindows.domain, certDays: DEFAULT_POLICY.alertWindows.cert });
   assert.equal(items.filter((i) => i.name === "semed.co.th" && i.kind === "ssl").length, 1);
   const byKey = new Map(items.map((i) => [i.key, i]));
   assert.equal(byKey.get("d1")?.days, 71);

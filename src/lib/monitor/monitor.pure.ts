@@ -39,10 +39,12 @@ export const MONITOR_MIN_GAP_MS = 4 * 60_000;
 export const MONITOR_CHECK_RETENTION_DAYS = 35;
 /** ใบรับรองอายุไม่เกินนี้ = ออกแบบอัตโนมัติ (Let's Encrypt/Google 90 วัน) ต่ออายุเอง */
 export const SHORT_CERT_MAX_DAYS = 100;
-/** ใบรับรองที่ต่ออายุเองเตือนเมื่อเหลือไม่ถึงนี้เท่านั้น (เหลือน้อยขนาดนี้ = การต่ออายุเองล้มเหลว) */
-export const AUTO_CERT_ALERT_DAYS = 14;
-/** โดเมน/ใบรับรองเข้ารายการแจ้งเตือนเมื่อเหลือไม่เกินนี้ (เกณฑ์ย่อยมาจาก ESCALATION_DAYS) */
-export const EXPIRY_ALERT_DAYS = 90;
+/**
+ * เกณฑ์เตือนของโดเมน/ใบรับรอง — มาจาก policy (/settings/policies) ไม่ใช่ค่าคงที่แล้ว
+ *  domainDays = alertWindows.domain (เข้ารายการเมื่อเหลือไม่เกิน) · certDays = alertWindows.cert
+ *  (ใบที่ต่ออายุเองเตือนเมื่อเหลือไม่ถึงนี้ — เหลือน้อยขนาดนั้นแปลว่าต่ออายุเองล้มเหลว)
+ */
+export type ExpiryThresholds = { domainDays: number; certDays: number };
 
 const TH_OFFSET_MS = 7 * 3600_000;
 
@@ -227,7 +229,7 @@ export type ExpiryItem = {
   /** yyyy-mm-dd ตามวันไทย */
   date: string; days: number;
   source: string; sub: string | null;
-  /** ใบรับรองที่ต่ออายุเอง — เตือนเฉพาะเมื่อเหลือไม่ถึง AUTO_CERT_ALERT_DAYS */
+  /** ใบรับรองที่ต่ออายุเอง — เตือนเฉพาะเมื่อเหลือไม่ถึง certDays */
   auto: boolean;
   /** ควรขึ้นแจ้งเตือนตอนนี้ */
   alert: boolean;
@@ -268,7 +270,7 @@ export const thDayLabel = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocale
  * รายการวันหมดอายุทั้งหมด (โดเมน · ใบรับรองที่อ่านจากการตรวจจริง · สัญญาโฮสติ้ง/VPS ที่ผูกกับบริการ)
  * ใบรับรองซ้ำโฮสต์ (หลายบริการชี้โฮสต์เดียวกัน) แสดงครั้งเดียว · เรียงตามวันที่เหลือ
  */
-export function expiryItems(input: { domains: ExpiryDomainIn[]; services: ExpiryServiceIn[]; contracts: ExpiryContractIn[] }, now: Date): ExpiryItem[] {
+export function expiryItems(input: { domains: ExpiryDomainIn[]; services: ExpiryServiceIn[]; contracts: ExpiryContractIn[] }, now: Date, th: ExpiryThresholds): ExpiryItem[] {
   const out: ExpiryItem[] = [];
   for (const d of input.domains) {
     const days = daysUntil(d.expiresAt, now) ?? 0;
@@ -277,7 +279,7 @@ export function expiryItems(input: { domains: ExpiryDomainIn[]; services: Expiry
       key: `d${d.id}`, kind: "domain", name: d.name, date: ymdDate(d.expiresAt), days,
       source: [d.vendorName ?? "ยังไม่ระบุผู้รับจด", priceText(d.price, d.billingCycle)].filter(Boolean).join(" · "),
       sub: [d.contractNo ? `สัญญา ${d.contractNo} — แจ้งเตือนจากทะเบียนสัญญา` : null, reg, d.autoRenew ? "ตั้งต่ออายุอัตโนมัติไว้" : null].filter(Boolean).join(" · ") || null,
-      auto: false, alert: !d.contractNo && days <= EXPIRY_ALERT_DAYS, href: d.contractNo ? `/contracts/${d.contractNo}` : null, refId: d.id,
+      auto: false, alert: !d.contractNo && days <= th.domainDays, href: d.contractNo ? `/contracts/${d.contractNo}` : null, refId: d.id,
     });
   }
   const seenHost = new Set<string>();
@@ -292,8 +294,8 @@ export function expiryItems(input: { domains: ExpiryDomainIn[]; services: Expiry
     out.push({
       key: `s${s.id}`, kind: "ssl", name: host, date: ymdTh(s.sslNotAfter), days,
       source: `อ่านจากใบรับรองจริง${s.sslIssuer ? ` · ผู้ออก ${s.sslIssuer}` : ""}`,
-      sub: err ?? (auto ? `รอบละไม่เกิน ${SHORT_CERT_MAX_DAYS} วัน ต่ออายุเอง — เตือนเมื่อเหลือไม่ถึง ${AUTO_CERT_ALERT_DAYS} วัน` : null),
-      auto, alert: auto ? days < AUTO_CERT_ALERT_DAYS : days <= EXPIRY_ALERT_DAYS, href: null, refId: s.id,
+      sub: err ?? (auto ? `รอบละไม่เกิน ${SHORT_CERT_MAX_DAYS} วัน ต่ออายุเอง — เตือนเมื่อเหลือไม่ถึง ${th.certDays} วัน` : null),
+      auto, alert: auto ? days < th.certDays : days <= th.domainDays, href: null, refId: s.id,
     });
   }
   for (const c of input.contracts) {

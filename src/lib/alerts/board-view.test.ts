@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { todayItems, todayCountOf, ageBuckets, dayGroups, daysSince, kpiMonthCounts, type ViewItem } from "./board-view";
 import { ALERT_CATEGORY_BY_KEY, countRedTier } from "./registry";
+import { DEFAULT_POLICY } from "@/lib/policy/policy.pure";
 
 const it = (o: Partial<ViewItem> = {}): ViewItem => ({ name: "x", sub: "", href: "/x", ...o });
 
@@ -12,16 +13,16 @@ test("todayItems ใช้กฎเดียวกับเลขแดงบน
     warrantyExpired: [it({ days: -3 })],            // never → ไม่นับ
     pendingAccessRequests: [it()],
   };
-  const today = todayItems(data);
-  assert.equal(today.length, countRedTier(data));
+  const today = todayItems(data, DEFAULT_POLICY.redTierDays);
+  assert.equal(today.length, countRedTier(data, DEFAULT_POLICY.redTierDays));
   assert.equal(today.length, 4);
   assert.deepEqual(today.map((t) => t.cat.key), ["outOfStock", "outOfStock", "pendingAccessRequests", "warranty"]);
 });
 
 test("todayCountOf: หมวด never ได้ 0 เสมอ", () => {
-  assert.equal(todayCountOf(ALERT_CATEGORY_BY_KEY.warrantyExpired, [it({ days: -1 })]), 0);
-  assert.equal(todayCountOf(ALERT_CATEGORY_BY_KEY.warranty, [it({ days: 21 }), it({ days: 60 })]), 1);
-  assert.equal(todayCountOf(ALERT_CATEGORY_BY_KEY.outOfStock, [it(), it()]), 2);
+  assert.equal(todayCountOf(ALERT_CATEGORY_BY_KEY.warrantyExpired, [it({ days: -1 })], DEFAULT_POLICY.redTierDays), 0);
+  assert.equal(todayCountOf(ALERT_CATEGORY_BY_KEY.warranty, [it({ days: 21 }), it({ days: 60 })], DEFAULT_POLICY.redTierDays), 1);
+  assert.equal(todayCountOf(ALERT_CATEGORY_BY_KEY.outOfStock, [it(), it()], DEFAULT_POLICY.redTierDays), 2);
 });
 
 test("ageBuckets แบ่งตามอายุที่ค้าง (days ติดลบ) และข้ามรายการที่ไม่มี days", () => {

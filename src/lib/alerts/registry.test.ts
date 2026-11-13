@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ALERT_CATEGORIES, ALERT_CATEGORY_BY_KEY, categoriesFor, countRedTier } from "./registry";
+import { DEFAULT_POLICY } from "@/lib/policy/policy.pure";
 
 test("registry: ครบ 51 หมวดและ key ไม่ซ้ำ", () => {
   assert.equal(ALERT_CATEGORIES.length, 51);
@@ -61,31 +62,31 @@ test("registry: กองงานสะสมไม่ขึ้นหน้า�
 
 test("countRedTier: กองข้อมูลค้างต้องไม่ทำให้เลขแดงบวม (เคสจริง noOwner 92)", () => {
   const backlog = Array.from({ length: 92 }, () => ({}));
-  const redToday = countRedTier({ noOwner: backlog, overdueRepair: [{}], warranty: [{ days: 12 }, { days: 20 }] });
+  const redToday = countRedTier({ noOwner: backlog, overdueRepair: [{}], warranty: [{ days: 12 }, { days: 20 }] }, DEFAULT_POLICY.redTierDays);
   assert.equal(redToday, 3, "ต้องนับแค่งานที่ทำวันนี้แล้วจบ ไม่ใช่ 95");
 });
 
 // ── เลขแดงบนกระดิ่ง ──────────────────────────────────────────────────────────
 
 test("countRedTier: นับ state ที่ค้างอยู่ทุกรายการ", () => {
-  assert.equal(countRedTier({ overdueRepair: [{}, {}], pmOverdue: [{}] }), 3);
+  assert.equal(countRedTier({ overdueRepair: [{}, {}], pmOverdue: [{}] }, DEFAULT_POLICY.redTierDays), 3);
 });
 
 test("countRedTier: นับถอยหลังเข้าเลขเฉพาะ ≤30 วัน", () => {
-  assert.equal(countRedTier({ warranty: [{ days: 90 }, { days: 45 }, { days: 30 }, { days: 3 }] }), 2);
+  assert.equal(countRedTier({ warranty: [{ days: 90 }, { days: 45 }, { days: 30 }, { days: 3 }] }, DEFAULT_POLICY.redTierDays), 2);
 });
 
 test("countRedTier: หมวดเรื้อรังไม่เข้าเลขแดงเลย แม้จะมีเป็นร้อย", () => {
   const many = Array.from({ length: 229 }, () => ({ days: -100 }));
-  assert.equal(countRedTier({ warrantyExpired: many, lowStock: [{}, {}] }), 0,
+  assert.equal(countRedTier({ warrantyExpired: many, lowStock: [{}, {}] }, DEFAULT_POLICY.redTierDays), 0,
     "229 เครื่องประกันหมดคือสภาพปกติของฝูงที่มีอายุ ไม่ใช่งานที่ทำวันนี้แล้วจบ");
 });
 
 test("countRedTier: หมวดที่ยังไม่มีข้อมูลไม่ทำให้พัง", () => {
-  assert.equal(countRedTier({}), 0);
-  assert.equal(countRedTier({ sim: undefined }), 0);
+  assert.equal(countRedTier({}, DEFAULT_POLICY.redTierDays), 0);
+  assert.equal(countRedTier({ sim: undefined }, DEFAULT_POLICY.redTierDays), 0);
 });
 
 test("countRedTier: นับถอยหลังที่ไม่ทราบกำหนดไม่เข้าเลขแดง (SIM 0/70 ยังไม่ได้กรอก)", () => {
-  assert.equal(countRedTier({ sim: [{ days: null }, { days: undefined }] }), 0);
+  assert.equal(countRedTier({ sim: [{ days: null }, { days: undefined }] }, DEFAULT_POLICY.redTierDays), 0);
 });

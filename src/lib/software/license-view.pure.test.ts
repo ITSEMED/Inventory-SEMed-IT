@@ -8,7 +8,7 @@ import {
 const TODAY = "2026-10-07";
 const plan = (used: number, total: number | null, perSeatYear: number | null = null, name = "ที่นั่ง", id = 1) => ({ id, name, used, total, perSeatYear });
 const lic = (over: Partial<LicenseCore> = {}): LicenseCore => ({
-  id: 1, cancelled: false, startISO: "2026-04-03", endISO: "2027-04-02", daysToExpiry: 177, plans: [plan(117, 123, 1030)], yearly: 126690, ...over,
+  id: 1, cancelled: false, startISO: "2026-04-03", endISO: "2027-04-02", daysToExpiry: 177, expiringWindowDays: 90, plans: [plan(117, 123, 1030)], yearly: 126690, ...over,
 });
 
 test("ที่นั่ง: ใช้/สิทธิ์/ว่าง/เกิน นับรายแผน — แผนที่ว่างชดเชยแผนที่เกินไม่ได้", () => {

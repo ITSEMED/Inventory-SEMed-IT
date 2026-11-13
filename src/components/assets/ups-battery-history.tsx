@@ -20,6 +20,8 @@ import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery, addBatteryToReplacement, updateUpsType } from "@/lib/actions/ups-battery";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
 import { NX_DLG } from "@/styles/nx-fonts";
+import { usePolicy } from "@/components/policy-provider";
+import { monthsLabel } from "@/lib/policy/policy.pure";
 
 type CurrentDetail = {
   batterySerialNo: string | null;
@@ -293,6 +295,7 @@ export function UpsBatteryHistory({
   /** ยี่ห้อแบตที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ช่อง "ยี่ห้อแบต" */
   knownBrands?: string[];
 }) {
+  const policy = usePolicy();
   const router = useRouter();
   const vendorNames = vendors.map((v) => v.name);
   const [open, setOpen] = useState(false);
@@ -582,7 +585,7 @@ export function UpsBatteryHistory({
               </Select>
             </Field>
             <Field label="วันครบกำหนดครั้งถัดไป">
-              <DatePicker value={form.nextDueDate} onChange={(v) => update("nextDueDate", v)} placeholder="ค่าเริ่มต้น +2 ปี" />
+              <DatePicker value={form.nextDueDate} onChange={(v) => update("nextDueDate", v)} placeholder={`ค่าเริ่มต้น +${monthsLabel(policy.upsBatteryMonths)}`} />
             </Field>
             <Field label="หมายเหตุ" className="col-span-2">
               <Textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} />

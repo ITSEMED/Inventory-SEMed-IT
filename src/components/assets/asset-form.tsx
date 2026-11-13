@@ -23,6 +23,9 @@ import {
   portLabel, showIsp, typeLabel, typeMode, upsNextDue, type NetField,
 } from "@/lib/assets/asset-form-profile";
 import { symmetrizeGrid } from "@/lib/symmetrize-grid";
+import { usePolicy } from "@/components/policy-provider";
+import { monthsLabel } from "@/lib/policy/policy.pure";
+
 import { usesDeptAssetId } from "@/lib/asset-id";
 
 export { BLANK_ASSET_FORM, type AssetFormState };
@@ -209,6 +212,7 @@ export function AssetForm({
   /** เพิ่มอุปกรณ์หมวด 01/02: แผนกที่เลือกยังไม่เคยมีรหัส 8 หลัก ระบบออกเลขให้ไม่ได้ (nextAssetId คืน "") */
   deptNoScheme?: boolean;
 }) {
+  const policy = usePolicy();
   const code = categoryCode;
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(code);
   const savesNetwork = showIp || showLogin || showHik;
@@ -483,13 +487,13 @@ export function AssetForm({
             <DatePicker value={value.upsBatteryDate} onChange={(nv: string) => {
               const d = nv;
               set("upsBatteryDate", d);
-              // ครบกำหนดยังว่างหรือยังเป็นค่าที่คิดให้จากวันเดิม → คิดใหม่ (+2 ปี) · ถ้าผู้ใช้แก้เองแล้วไม่ทับ
-              if (!value.upsBatteryNext || value.upsBatteryNext === upsNextDue(value.upsBatteryDate)) set("upsBatteryNext", upsNextDue(d));
+              // ครบกำหนดยังว่างหรือยังเป็นค่าที่คิดให้จากวันเดิม → คิดใหม่ (+รอบเปลี่ยนแบต) · ถ้าผู้ใช้แก้เองแล้วไม่ทับ
+              if (!value.upsBatteryNext || value.upsBatteryNext === upsNextDue(value.upsBatteryDate, policy.upsBatteryMonths)) set("upsBatteryNext", upsNextDue(d, policy.upsBatteryMonths));
             }} quick="past" />
           </Field>
         ) },
         { key: "upsBatteryNext", node: field(lbl("nextBatteryChangeDate", "ครบกำหนดเปลี่ยนแบตถัดไป"), "upsBatteryNext", "date", req("nextBatteryChangeDate"),
-          { hint: "คิดให้ +2 ปีจากวันติดตั้ง แก้ได้ · ใช้แจ้งเตือนล่วงหน้า 30 วัน" }) },
+          { hint: `คิดให้ +${monthsLabel(policy.upsBatteryMonths)}จากวันติดตั้ง แก้ได้ · ใช้แจ้งเตือนล่วงหน้า ${policy.alertWindows.ups} วัน` }) },
       );
     } else {
       catNote = <p className="text-[13px] text-muted-foreground">แบตเตอรี่และวันครบกำหนดเปลี่ยน จัดการที่การ์ด &quot;ประวัติเปลี่ยนแบต&quot; ในหน้าเครื่อง</p>;

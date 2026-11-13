@@ -13,12 +13,13 @@ import { useCancelSoftware, useDeleteSoftware } from "@/app/(main)/software/soft
 import type { SeatConsumer } from "@/lib/software/seat-source";
 import {
   entitledSeats, licenseVerdict, matchesLicenseFilter, shortThaiDate, summarizeLicenses, termBar, termElapsedPct, termWindow, usedSeats,
-  LICENSE_EXPIRING_DAYS, type LicenseCore, type LicenseFilter, type LicenseVerdictKind,
+  type LicenseCore, type LicenseFilter, type LicenseVerdictKind,
 } from "@/lib/software/license-view.pure";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
 import "./nx-software.css";
+import { usePolicy } from "@/components/policy-provider";
 
 /** ใบสิทธิ์ 1 ใบ — ประกอบฝั่ง server ที่ software/page.tsx (แผนย่อยรวมเข้าใบแม่แล้ว วันที่จัดรูปแล้ว) */
 export type LicenseCard = LicenseCore & {
@@ -58,7 +59,7 @@ const TONE: Record<LicenseVerdictKind, string> = {
   ok: "var(--nx-ok)", expiring: "var(--nx-warn)", over: "var(--nx-crit)", expired: "var(--nx-crit)", cancelled: "var(--nx-muted)",
 };
 /** สีของส่วนอายุที่เหลือ — เป็นกลางจนกว่าจะเข้าเขตเตือน (สีสดใช้บอกสถานะเท่านั้น) */
-function termTone(days: number | null): string | null {
+function termTone(days: number | null, LICENSE_EXPIRING_DAYS: number): string | null {
   if (days == null) return null;
   if (days <= 30) return "var(--nx-crit)";
   if (days <= LICENSE_EXPIRING_DAYS) return "var(--nx-warn)";
@@ -74,7 +75,7 @@ const FILTERS: { key: LicenseFilter; label: string; tone: string; hint?: string 
   { key: "all", label: "ทั้งหมด", tone: "var(--nx-muted)" },
   { key: "over", label: "ใช้เกินสิทธิ์", tone: "var(--nx-crit)" },
   { key: "expired", label: "หมดอายุแล้ว", tone: "var(--nx-crit)" },
-  { key: "expiring", label: "ใกล้หมดอายุ", tone: "var(--nx-warn)", hint: `เหลือไม่เกิน ${LICENSE_EXPIRING_DAYS} วัน` },
+  { key: "expiring", label: "ใกล้หมดอายุ", tone: "var(--nx-warn)", hint: "เหลือไม่เกิน {n} วัน" },
   { key: "cancelled", label: "ยกเลิกแล้ว", tone: "var(--nx-muted)" },
 ];
 
@@ -87,6 +88,7 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
   computers: Computer[];
   licenseTypes: string[];
 }) {
+  const LICENSE_EXPIRING_DAYS = usePolicy().alertWindows.license;
   const router = useRouter();
   const [filter, setFilter] = useState<LicenseFilter>("all");
   const [search, setSearch] = useState("");
@@ -157,7 +159,7 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
                   </div>
                   {termRows.map((c) => {
                     const bar = termBar(c, win, todayISO);
-                    const tone = c.cancelled ? "rgb(var(--nx-w) / 0.3)" : termTone(c.daysToExpiry);
+                    const tone = c.cancelled ? "rgb(var(--nx-w) / 0.3)" : termTone(c.daysToExpiry, LICENSE_EXPIRING_DAYS);
                     return (
                       <Link key={c.id} href={`/software/${c.id}`} className="nxsw-term" aria-label={`${c.name} ${c.endLabel ? `หมดอายุ ${c.endLabel}` : "ไม่มีวันหมดอายุ"}`}>
                         <span className="nm"><span>{c.name}</span><small>{daysText(c.daysToExpiry, c.cancelled)}</small></span>
@@ -186,7 +188,7 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
             {FILTERS.map((f) => {
               const n = cards.filter((c) => matchesLicenseFilter(c, f.key)).length;
               return (
-                <button key={f.key} type="button" title={f.hint} aria-pressed={filter === f.key} onClick={() => setFilter(filter === f.key && f.key !== "all" ? "all" : f.key)}>
+                <button key={f.key} type="button" title={f.hint?.replace("{n}", String(LICENSE_EXPIRING_DAYS))} aria-pressed={filter === f.key} onClick={() => setFilter(filter === f.key && f.key !== "all" ? "all" : f.key)}>
                   <b>{n}</b>
                   <span style={vars({ "--c": n > 0 || f.key === "all" ? f.tone : "var(--nx-muted)" })}>{f.label}</span>
                 </button>
@@ -209,7 +211,7 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
             const used = usedSeats(c);
             const entitled = entitledSeats(c);
             const elapsed = termElapsedPct(c, todayISO);
-            const tone = termTone(c.daysToExpiry);
+            const tone = termTone(c.daysToExpiry, LICENSE_EXPIRING_DAYS);
             const expired = c.daysToExpiry != null && c.daysToExpiry < 0;
             const keyFree = c.keys.filter((k) => k.status === "available").length;
             return (

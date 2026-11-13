@@ -22,6 +22,7 @@ import { computeTicketSla, slaPercent, type TicketInput } from "@/lib/kpi/comput
 import type { PreparedBy } from "@/lib/export/report-specs";
 import { ORG } from "@/lib/export/pdf-theme";
 import "@/components/reports/nx-report-requests.css";
+import { slaBand, slaReportTone } from "@/lib/sla-band";
 
 export interface RepairRequestRow {
   id: number;
@@ -356,7 +357,7 @@ export function RepairRequestsReport({
           { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },
           {
             label: "ทันกำหนด SLA (M2)", value: sla.pct == null ? "—" : `${Math.round(sla.pct)}%`,
-            tone: sla.pct == null ? undefined : sla.pct >= 90 ? "ok" : sla.pct >= 70 ? "warn" : "critical",
+            tone: slaReportTone(sla.pct),
           },
           { label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes, minutesPerDay(businessHoursConfig)) },
         ],
@@ -398,7 +399,7 @@ export function RepairRequestsReport({
   const toggle = (curValue: string, v: string, set: (v: string) => void) => set(curValue === v ? "all" : v);
 
   const trendMax = Math.max(1, ...trendData.map((t) => Math.max(t.count, t.closed)));
-  const slaTone = sla.pct == null ? "" : sla.pct >= 90 ? " nxrt-ok" : sla.pct >= 70 ? " nxrt-warn" : " nxrt-crit";
+  const slaTone = ((b) => (b ? ` nxrt-${b}` : ""))(slaBand(sla.pct));
 
   // การ์ดตัวเลข — ใบที่ตรงกับตัวกรอง "สถานะ" กดเพื่อกรองได้ (กดซ้ำ = ล้าง)
   const tiles: { label: string; value: string; sub?: string; cls?: string; filter?: string }[] = [

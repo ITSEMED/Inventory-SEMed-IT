@@ -6,7 +6,7 @@ import {
 
 const plan = (used: number, total: number | null, name = "ที่นั่ง", id = 1) => ({ id, name, used, total, perSeatYear: null });
 const lic = (over: Partial<ComplianceLicense> = {}): ComplianceLicense => ({
-  id: 1, cancelled: false, startISO: "2026-04-03", endISO: "2027-04-02", daysToExpiry: 177, plans: [plan(117, 123)], yearly: null,
+  id: 1, cancelled: false, startISO: "2026-04-03", endISO: "2027-04-02", daysToExpiry: 177, expiringWindowDays: 90, plans: [plan(117, 123)], yearly: null,
   name: "Microsoft 365", endLabel: "2 เม.ย. 2570", hasContract: true, keyCount: 1, isoNo: "SW-EXT-APP-001", ...over,
 });
 

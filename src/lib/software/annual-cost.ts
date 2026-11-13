@@ -18,8 +18,13 @@ export type CostInput = {
   includesVat?: boolean | null;
 };
 
-/** อัตรา VAT ของไทย */
-export const VAT_RATE = 0.07;
+/**
+ * อัตรา VAT ของไทย — ค่าเดียวของทั้งระบบ (เปรียบเทียบราคาใช้เป็นค่าตั้งต้นของใบใหม่)
+ * ตั้งใจไม่ทำเป็นค่าตั้งที่หน้าเว็บ: ราคาลิขสิทธิ์ที่บันทึกแบบ "รวม VAT" ถูกหารด้วยอัตรานี้สดทุกครั้ง
+ * ถ้าเปลี่ยนอัตรากลาง รายการที่ซื้อไปแล้วจะคิดผิด — ถ้ากฎหมายเปลี่ยนจริง ต้องเก็บอัตราต่อรายการก่อน
+ */
+export const VAT_PERCENT = 7;
+export const VAT_RATE = VAT_PERCENT / 100;
 /** ยอดก่อน VAT ของราคาที่กรอก */
 export const exVat = (amount: number, includesVat: boolean | null | undefined) => (includesVat ? amount / (1 + VAT_RATE) : amount);
 /** ยอดรวม VAT ของยอดก่อน VAT */

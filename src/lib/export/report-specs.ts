@@ -8,6 +8,7 @@ import { ORG } from "./pdf-theme";
 import { scoreBand } from "@/lib/data-quality/score";
 import { scoreThresholdInsight, pendingShareInsight, topOutlierInsight, meanMedianSkewInsight } from "./report-insights";
 import { compareDelta } from "@/lib/report-compare";
+import { slaReportTone } from "@/lib/sla-band";
 
 const num = (n: number) => n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
 const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
@@ -351,7 +352,7 @@ export function buildProgrammerRequestsSpec(input: ProgrammerRequestsSpecInput):
       {
         label: `ตอบรับทัน SLA (เฉพาะ ${input.streamName})`,
         value: input.slaPct != null ? `${Math.round(input.slaPct)}%` : "—",
-        tone: input.slaPct == null ? undefined : input.slaPct >= 90 ? "ok" : input.slaPct >= 70 ? "warn" : "critical",
+        tone: slaReportTone(input.slaPct),
         ...(input.prev && input.slaPct != null ? compareDelta(Math.round(input.slaPct), input.prev.slaPct != null ? Math.round(input.prev.slaPct) : null, { word: input.prev.word, higherIsGood: true, percentPoints: true }) : {}),
       },
     ],

@@ -1,13 +1,13 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { AlertItem } from "@/lib/alerts";
-import { MONITOR_STALE_MIN, buildDomainExpiryAlerts, buildServiceDownAlerts, expiryItems } from "./monitor.pure";
+import { MONITOR_STALE_MIN, buildDomainExpiryAlerts, buildServiceDownAlerts, expiryItems, type ExpiryThresholds } from "./monitor.pure";
 
 /**
  * หมวด serviceDown + domainExpiring (หมวดที่ 50–51) — ใช้ใน getAlerts() · กติกาอยู่ที่ monitor.pure.ts
  * ใบรับรองอ่านจากคอลัมน์ ssl* ของบริการ (ผลตรวจจริง) · โดเมนจากทะเบียน · สัญญาโฮสติ้งและโดเมนที่ผูกสัญญาไม่รวม (contractExpiring เตือนแล้ว)
  */
-export async function loadMonitorAlerts(now: Date): Promise<{ serviceDown: AlertItem[]; domainExpiring: AlertItem[] }> {
+export async function loadMonitorAlerts(now: Date, th: ExpiryThresholds): Promise<{ serviceDown: AlertItem[]; domainExpiring: AlertItem[] }> {
   const [services, domains] = await Promise.all([
     prisma.monitorService.findMany({
       select: {
@@ -23,7 +23,7 @@ export async function loadMonitorAlerts(now: Date): Promise<{ serviceDown: Alert
     domains: domains.map((d) => ({ id: d.id, name: d.name, expiresAt: d.expiresAt, vendorName: d.vendor?.name ?? null, price: d.price == null ? null : Number(d.price), billingCycle: d.billingCycle, registeredAt: d.registeredAt, autoRenew: d.autoRenew, contractNo: d.contract && !d.contract.deletedAt ? d.contract.contractNo : null })),
     services,
     contracts: [],
-  }, now);
+  }, now, th);
   return { serviceDown: buildServiceDownAlerts(services, now.getTime()), domainExpiring: buildDomainExpiryAlerts(items) };
 }
 

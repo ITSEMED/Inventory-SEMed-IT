@@ -14,11 +14,13 @@ import { addonTag, planCost, toAddonRow } from "@/lib/software/addons.pure";
 import { groupLicensePlans, isExpiring, joinSeatBases } from "@/lib/software/license-view.pure";
 import { SoftwareNxView, type LicenseCard } from "@/components/software/software-nx-view";
 import { viewGate } from "@/components/layout/require-view";
+import { getPolicy } from "@/lib/policy/policy-server";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
 const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwarePage() {
+  const policy = await getPolicy();
   const denied = await viewGate("software:view");
   if (denied) return denied;
   const [licenses, departments, computers, consumersFor] = await Promise.all([
@@ -89,6 +91,7 @@ export default async function SoftwarePage() {
       startISO: dateISO(parent.purchaseDate),
       endISO: dateISO(parent.expiryDate),
       daysToExpiry: daysUntil(parent.expiryDate),
+      expiringWindowDays: policy.alertWindows.license,
       plans: plans.map(({ id, name: planName, used, total, baseTotal, perSeatYear }) => ({ id, name: planName, used, total, baseTotal, perSeatYear })),
       // แพ็กเสริมที่ยังมีผล — การ์ดโชว์บรรทัดสรุป "แพ็กหลัก 10 + แพ็กเสริม 2 รายการ: …"
       addons: plans.flatMap((p) => p.addons.map((a) => ({ name: a.name, tag: addonTag(a) }))),

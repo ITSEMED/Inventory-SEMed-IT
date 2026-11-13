@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { DEFAULT_POLICY } from "@/lib/policy/policy.pure";
 import assert from "node:assert/strict";
 import {
   buildAlertKey, isSuppressed, validateAckInput, MAX_STATE_SNOOZE_DAYS,
@@ -11,29 +12,29 @@ const days = (n: number) => new Date(NOW.getTime() + n * 86400000);
 // ── รหัสสังเคราะห์ ───────────────────────────────────────────────────────────
 
 test("buildAlertKey: state ไม่มี bucket — ปัญหาเดียวคือรหัสเดียว", () => {
-  assert.equal(buildAlertKey("noOwner", 1234, null), "noOwner:asset:1234");
-  assert.equal(buildAlertKey("overdueRepair", 7, -3), "overdueRepair:ticket:7");
+  assert.equal(buildAlertKey("noOwner", 1234, null, DEFAULT_POLICY.escalationDays), "noOwner:asset:1234");
+  assert.equal(buildAlertKey("overdueRepair", 7, -3, DEFAULT_POLICY.escalationDays), "overdueRepair:ticket:7");
 });
 
 test("buildAlertKey: countdown แยกตาม bucket — รับทราบตอน 90 วันต้องไม่กลบตอน 30 วัน", () => {
-  assert.equal(buildAlertKey("warranty", 1234, 88), "warranty:asset:1234:b90");
-  assert.equal(buildAlertKey("warranty", 1234, 29), "warranty:asset:1234:b30");
-  assert.notEqual(buildAlertKey("warranty", 1234, 88), buildAlertKey("warranty", 1234, 29));
+  assert.equal(buildAlertKey("warranty", 1234, 88, DEFAULT_POLICY.escalationDays), "warranty:asset:1234:b90");
+  assert.equal(buildAlertKey("warranty", 1234, 29, DEFAULT_POLICY.escalationDays), "warranty:asset:1234:b30");
+  assert.notEqual(buildAlertKey("warranty", 1234, 88, DEFAULT_POLICY.escalationDays), buildAlertKey("warranty", 1234, 29, DEFAULT_POLICY.escalationDays));
 });
 
 test("buildAlertKey: countdown ที่ยังไม่แตะเกณฑ์ไหนเลยได้รหัสของตัวเอง ไม่ไปชนกับ bucket จริง", () => {
-  assert.equal(buildAlertKey("warranty", 1234, 120), "warranty:asset:1234:bnone");
-  assert.equal(buildAlertKey("sim", 9, null), "sim:asset:9:bnone");
+  assert.equal(buildAlertKey("warranty", 1234, 120, DEFAULT_POLICY.escalationDays), "warranty:asset:1234:bnone");
+  assert.equal(buildAlertKey("sim", 9, null, DEFAULT_POLICY.escalationDays), "sim:asset:9:bnone");
 });
 
 test("buildAlertKey: entity มาจาก registry ไม่ใช่เดาเอง", () => {
-  assert.ok(buildAlertKey("outOfStock", 3, 0).startsWith("outOfStock:stock:"));
-  assert.ok(buildAlertKey("overdueLoan", 3, -1).startsWith("overdueLoan:loan:"));
-  assert.ok(buildAlertKey("componentWarranty", 3, 10).startsWith("componentWarranty:component:"));
+  assert.ok(buildAlertKey("outOfStock", 3, 0, DEFAULT_POLICY.escalationDays).startsWith("outOfStock:stock:"));
+  assert.ok(buildAlertKey("overdueLoan", 3, -1, DEFAULT_POLICY.escalationDays).startsWith("overdueLoan:loan:"));
+  assert.ok(buildAlertKey("componentWarranty", 3, 10, DEFAULT_POLICY.escalationDays).startsWith("componentWarranty:component:"));
 });
 
 test("buildAlertKey: ยาวไม่เกินความกว้างคอลัมน์ (VarChar 120)", () => {
-  assert.ok(buildAlertKey("componentWarranty", 999999999, 1).length <= 120);
+  assert.ok(buildAlertKey("componentWarranty", 999999999, 1, DEFAULT_POLICY.escalationDays).length <= 120);
 });
 
 // ── ลายนิ้วมือเงื่อนไข ───────────────────────────────────────────────────────

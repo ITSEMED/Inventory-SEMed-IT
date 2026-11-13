@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FileSignature, Phone, Mail } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { usePolicy } from "@/components/policy-provider";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
 
 export type RelatedContractItem = {
@@ -21,6 +21,7 @@ export type RelatedContractItem = {
 
 /** การ์ดสัญญาที่ผูกกับเครื่องนี้โดยตรง (ContractAsset) — ไม่รวมสัญญาที่แค่อยู่สาขาเดียวกัน */
 export function RelatedContractsCard({ contracts }: { contracts: RelatedContractItem[] }) {
+  const CONTRACT_EXPIRY_WINDOW_DAYS = usePolicy().alertWindows.contract;
   if (contracts.length === 0) return null;
   return (
     <Card className="space-y-3 p-5">

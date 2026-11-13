@@ -1,5 +1,4 @@
 import { TH_TIME_ZONE, formatDate } from "@/lib/utils";
-import { WARRANTY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { AGENT_STALE_DAYS } from "./asset-row-config";
 
 /**
@@ -26,12 +25,13 @@ export function spanLabel(fromMs: number, toMs: number): string {
 }
 
 /** ช่อง "ประกัน" ของแถบตอนนี้ */
-export function warrantyNow(warrantyEnd: D, nowMs: number): { head: string; tone: Tone; lines: string[] } {
+/** `soonDays` = policy.alertWindows.warranty */
+export function warrantyNow(warrantyEnd: D, nowMs: number, soonDays: number): { head: string; tone: Tone; lines: string[] } {
   const t = ms(warrantyEnd);
   if (t == null) return { head: "ไม่ระบุ", tone: "", lines: ["ยังไม่ได้บันทึกวันหมดประกัน"] };
   if (t < nowMs) return { head: "หมดแล้ว", tone: "crit", lines: [`หมด ${formatDate(new Date(t))}`, `เกินมา ${spanLabel(t, nowMs)}`] };
   const days = Math.ceil((t - nowMs) / DAY);
-  if (days <= 90) return { head: `เหลือ ${days} วัน`, tone: "warn", lines: [`หมด ${formatDate(new Date(t))}`] };
+  if (days <= soonDays) return { head: `เหลือ ${days} วัน`, tone: "warn", lines: [`หมด ${formatDate(new Date(t))}`] };
   return { head: "ยังอยู่ในประกัน", tone: "ok", lines: [`หมด ${formatDate(new Date(t))}`, `เหลืออีก ${spanLabel(nowMs, t)}`] };
 }
 
@@ -51,6 +51,8 @@ export type TodoItem = { key: string; tone: Tone; title: string; note: string };
 /** เรื่องที่ต้องดูของเครื่องนี้ — รวมสัญญาณที่ระบบมีอยู่แล้วมาไว้ที่เดียว เรียงจากหนักไปเบา */
 export function todoItems(i: {
   nowMs: number; warrantyEnd: D;
+  /** หน้าต่างเตือนจาก policy (/settings/policies) — ประกันตัวเครื่อง / ประกันชิ้นส่วน */
+  warrantyWindowDays: number; componentWindowDays: number;
   openRepair: { ticketNo: string; overdueDays: number } | null;
   agent: AgentLite | null; isComputer: boolean; edrManual: boolean | null;
   labelAttached: boolean;
@@ -68,10 +70,10 @@ export function todoItems(i: {
   if (w != null) {
     const days = Math.ceil((w - i.nowMs) / DAY);
     if (w < i.nowMs) out.push({ key: "warranty", tone: "crit", title: "ประกันหมดอายุ", note: `หมดตั้งแต่ ${formatDate(new Date(w))} ซ่อมครั้งถัดไปมีค่าใช้จ่าย` });
-    else if (days <= 90) out.push({ key: "warranty", tone: "warn", title: `ประกันเหลือ ${days} วัน`, note: `หมด ${formatDate(new Date(w))}` });
+    else if (days <= i.warrantyWindowDays) out.push({ key: "warranty", tone: "warn", title: `ประกันเหลือ ${days} วัน`, note: `หมด ${formatDate(new Date(w))}` });
   }
   for (const c of i.componentWarranties) {
-    if (c.daysLeft >= 0 && c.daysLeft <= WARRANTY_WINDOW_DAYS) out.push({ key: `cw-${c.label}`, tone: "warn", title: `ประกัน${c.label}เหลือ ${c.daysLeft} วัน`, note: "ประกันรายชิ้นส่วน แยกจากประกันตัวเครื่อง" });
+    if (c.daysLeft >= 0 && c.daysLeft <= i.componentWindowDays) out.push({ key: `cw-${c.label}`, tone: "warn", title: `ประกัน${c.label}เหลือ ${c.daysLeft} วัน`, note: "ประกันรายชิ้นส่วน แยกจากประกันตัวเครื่อง" });
   }
   const a = i.agent;
   if (a) {

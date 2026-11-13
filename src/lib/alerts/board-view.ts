@@ -8,21 +8,21 @@ import { isRedTier } from "@/lib/utils/alert-throttle";
 export type ViewItem = { name: string; sub: string; href: string; days?: number | null; conditionParts?: string; ackKey?: string; condHash?: string };
 
 /** รายการที่นับเข้าเลขแดงบนกระดิ่ง เรียงตามลำดับหมวดใน registry (เร่งด่วนก่อน) */
-export function todayItems<T extends ViewItem>(data: Partial<Record<AlertCategoryKey, T[]>>): { cat: AlertCategoryMeta; item: T }[] {
+export function todayItems<T extends ViewItem>(data: Partial<Record<AlertCategoryKey, T[]>>, redTierDays: number): { cat: AlertCategoryMeta; item: T }[] {
   const out: { cat: AlertCategoryMeta; item: T }[] = [];
   for (const cat of ALERT_CATEGORIES) {
     if (cat.redRule === "never") continue;
     for (const item of data[cat.key] ?? []) {
-      if (cat.redRule === "always" || isRedTier(item.days)) out.push({ cat, item });
+      if (cat.redRule === "always" || isRedTier(item.days, redTierDays)) out.push({ cat, item });
     }
   }
   return out;
 }
 
 /** จำนวนรายการในหมวดที่อยู่ในชุด "วันนี้" */
-export function todayCountOf(cat: AlertCategoryMeta, items: ViewItem[]): number {
+export function todayCountOf(cat: AlertCategoryMeta, items: ViewItem[], redTierDays: number): number {
   if (cat.redRule === "never") return 0;
-  return cat.redRule === "always" ? items.length : items.filter((i) => isRedTier(i.days)).length;
+  return cat.redRule === "always" ? items.length : items.filter((i) => isRedTier(i.days, redTierDays)).length;
 }
 
 export type AgeBucket = { key: "d30" | "d90" | "d365" | "over"; label: string; count: number };

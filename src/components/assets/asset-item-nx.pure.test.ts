@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deviceMap, lifeline, spanLabel, todoItems, warrantyNow } from "./asset-item-nx.pure";
+import { DEFAULT_POLICY } from "@/lib/policy/policy.pure";
 
 const NOW = Date.parse("2026-10-07T05:00:00Z");
 const DAY = 86_400_000;
-const TODO_BASE = { nowMs: NOW, warrantyEnd: null, openRepair: null, agent: null, isComputer: true, edrManual: true, labelAttached: true, componentWarranties: [], missing: [] };
+const TODO_BASE = { nowMs: NOW, warrantyEnd: null, openRepair: null, agent: null, isComputer: true, edrManual: true, labelAttached: true, componentWarranties: [], missing: [], warrantyWindowDays: 90, componentWindowDays: 90 };
 
 test("ระยะเวลาเป็นคำ", () => {
   assert.equal(spanLabel(NOW - 12 * DAY, NOW), "12 วัน");
@@ -14,12 +15,12 @@ test("ระยะเวลาเป็นคำ", () => {
 });
 
 test("ช่องประกัน: ไม่ระบุ / หมดแล้ว / ใกล้หมด / ยังอยู่ในประกัน", () => {
-  assert.equal(warrantyNow(null, NOW).head, "ไม่ระบุ");
-  const out = warrantyNow("2024-10-31", NOW);
+  assert.equal(warrantyNow(null, NOW, DEFAULT_POLICY.alertWindows.warranty).head, "ไม่ระบุ");
+  const out = warrantyNow("2024-10-31", NOW, DEFAULT_POLICY.alertWindows.warranty);
   assert.equal(out.tone, "crit");
   assert.equal(out.lines[1], "เกินมา 1 ปี 11 เดือน");
-  assert.equal(warrantyNow(new Date(NOW + 20 * DAY), NOW).head, "เหลือ 20 วัน");
-  assert.equal(warrantyNow(new Date(NOW + 400 * DAY), NOW).tone, "ok");
+  assert.equal(warrantyNow(new Date(NOW + 20 * DAY), NOW, DEFAULT_POLICY.alertWindows.warranty).head, "เหลือ 20 วัน");
+  assert.equal(warrantyNow(new Date(NOW + 400 * DAY), NOW, DEFAULT_POLICY.alertWindows.warranty).tone, "ok");
 });
 
 test("ต้องดู: เครื่องที่ไม่มีอะไรค้างได้รายการว่าง และเรียงจากหนักไปเบา", () => {

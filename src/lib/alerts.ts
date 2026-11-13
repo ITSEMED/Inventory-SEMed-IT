@@ -14,7 +14,8 @@ import {
   warrantyExpiredWhere, warrantySoonWhere,
 } from "@/lib/alerts/expiry-where";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { getPolicy } from "@/lib/policy/policy-server";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { getStaleOfflineDevices, getEdrMissingDevices, getRecentCriticalChanges, STALE_OFFLINE_DAYS } from "@/lib/agent-computers-query";
 import { getM365OrphanLicenses, getM365VanishedAccounts } from "@/lib/m365-sync";
@@ -121,7 +122,7 @@ export type Alerts = {
  * จึงเคารพการปิดเตือนโดยอัตโนมัติ ไม่ต้องไล่ใส่ตัวกรองทีละหน้า
  */
 function applyAcks<T extends Record<string, AlertItem[]>>(
-  raw: T, now: Date, acks: AlertAck[],
+  raw: T, now: Date, acks: AlertAck[], escalationDays: readonly number[],
 ): { visible: T; suppressed: SuppressedAlert[] } {
   // acks = ทั้งตาราง alert_acks — ตารางนี้เล็กตลอดไป (reaper ใน cron กวาดแถวที่เงื่อนไขหายแล้วทิ้งทุกวัน)
   // ดึงทั้งตารางถูกกว่าไล่ query ทีละหมวด · ผู้เรียกดึงมาพร้อม query อื่นแล้วส่งเข้ามา
@@ -132,7 +133,7 @@ function applyAcks<T extends Record<string, AlertItem[]>>(
   for (const key of Object.keys(raw) as (keyof T & AlertCategoryKey)[]) {
     const kept: AlertItem[] = [];
     for (const item of raw[key]) {
-      const alertKey = buildAlertKey(key, item.entityId, item.days);
+      const alertKey = buildAlertKey(key, item.entityId, item.days, escalationDays);
       const hash = conditionHash(item.conditionParts);
       const ack = byKey.get(alertKey);
       if (ack && isSuppressed(ack, hash, now)) {
@@ -184,8 +185,12 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
   // ช่วง "ใกล้หมด" ของคอลัมน์ @db.Date ทั้งหมดเริ่มที่เที่ยงคืนวันนี้ (dateWindow) — เดิมเริ่มที่ new Date()
   // แถวที่หมด "วันนี้" จึงหลุดจากหมวดใกล้หมดตั้งแต่ 07:00 น. (ประกันไปโผล่ใน "หมดแล้ว" ก่อนหมดจริง)
-  const in90 = dateWindow(todayStart, 90);
-  const in60 = dateWindow(todayStart, CONTRACT_EXPIRY_WINDOW_DAYS);
+  // หน้าต่างเตือนต่อหมวด + เส้นเลขแดง — /settings/policies (ค่าเริ่มต้น = ค่าที่เคยฝังที่นี่: 90/30/60)
+  const policy = await getPolicy();
+  const W = policy.alertWindows;
+  const inComponent = dateWindow(todayStart, W.component);
+  const inLicense = dateWindow(todayStart, W.license);
+  const inContract = dateWindow(todayStart, W.contract);
 
   // query ที่ไม่ต้องรอผลของ Promise.all ใหญ่ — เริ่มพร้อมกันเลย (เดิม await ทีละตัวต่อท้าย ~8 รอบ round-trip)
   // แยกเป็นอาร์เรย์ของตัวเองเพื่อไม่ต้องแตะ destructuring แบบ positional ของก้อนใหญ่ด้านล่าง
@@ -239,7 +244,7 @@ export async function getAlerts(): Promise<Alerts> {
     // ประกันใกล้หมด — ไม่ใส่ take: dashboard ใช้ .length เป็น "ประกันหมดใน 90 วัน" และ reaper ถือว่าหมวดที่ไม่มีเพดานคือครบ
     // ดึงเฉพาะคอลัมน์ที่ใช้ (เดิม include ดึงทั้งแถว Asset ~60 คอลัมน์)
     prisma.asset.findMany({
-      where: warrantySoonWhere(todayStart, 90),
+      where: warrantySoonWhere(todayStart, W.warranty),
       select: { id: true, assetId: true, deviceName: true, brand: true, warrantyEnd: true, category: { select: { nameTh: true } } },
       orderBy: { warrantyEnd: "asc" },
     }),
@@ -251,20 +256,20 @@ export async function getAlerts(): Promise<Alerts> {
     // UPS/SIM/ISP — where มาจาก alerts/expiry-where.ts ที่เดียว ใช้ร่วมกับตัวนับของกระดิ่ง (getAlertPulse)
     // ตัดเครื่อง retired/transferred/lost ใน query เลย (เดิมกรองใน JS ฝั่งนี้ แต่ตัวนับไม่กรอง เลขแดงจึงไม่ถึง 0)
     prisma.assetUpsDetail.findMany({
-      where: upsBatteryWhere(todayStart, 30),
+      where: upsBatteryWhere(todayStart, W.ups),
       select: { assetId: true, nextBatteryChangeDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.assetMobileDetail.findMany({
-      where: mobileSimWhere(todayStart, 30),
+      where: mobileSimWhere(todayStart, W.sim),
       select: { assetId: true, simExpiry: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     // SIM ของอุปกรณ์เครือข่าย (router 4G ฯลฯ) — ใช้ simRenewalDate (category 13)
     prisma.assetNetworkDetail.findMany({
-      where: networkSimWhere(todayStart, 30),
+      where: networkSimWhere(todayStart, W.sim),
       select: { assetId: true, simRenewalDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
     }),
     prisma.softwareLicense.findMany({
-      where: softwareLicenseExpiryWhere(todayStart, 90),
+      where: softwareLicenseExpiryWhere(todayStart, W.license),
       select: { id: true, softwareName: true, publisher: true, expiryDate: true },
       orderBy: { expiryDate: "asc" },
     }),
@@ -312,7 +317,7 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     // สัญญา ISP (Router) ใกล้หมดใน 90 วัน
     prisma.assetNetworkDetail.findMany({
-      where: ispContractWhere(todayStart, 90),
+      where: ispContractWhere(todayStart, W.isp),
       select: { assetId: true, ispContractEnd: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
       orderBy: { ispContractEnd: "asc" },
     }),
@@ -321,7 +326,7 @@ export async function getAlerts(): Promise<Alerts> {
     prisma.assetComponent.findMany({
       where: {
         status: "active",
-        warrantyEnd: in90,
+        warrantyEnd: inComponent,
         asset: { status: { in: ["active", "spare"] } },
         // ชิ้นที่ส่งซ่อม/เคลมอยู่ตอนนี้ ไม่ต้องเตือนเรื่องประกัน — ของอยู่ที่ร้านแล้ว
         // เตือนไปก็ทำอะไรไม่ได้ กลายเป็น noise บังรายการที่ยังต้องจัดการจริง
@@ -332,7 +337,7 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     // สัญญา/MA ใกล้หมด (60 วัน)
     prisma.contract.findMany({
-      where: { deletedAt: null, endDate: in60 },
+      where: { deletedAt: null, endDate: inContract },
       select: { id: true, contractNo: true, title: true, endDate: true },
       orderBy: { endDate: "asc" },
     }),
@@ -357,7 +362,7 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     // ทะเบียนซอฟต์แวร์ ISO ที่ยังไม่ยกเลิก ไม่ผูก license จริง (ผูกแล้วนับซ้ำกับ "software" ข้างบน) และไม่ใช่ตลอดชีพ
     prisma.softwareRegisterEntry.findMany({
-      where: { status: "active", softwareLicenseId: null, isPerpetual: false, expiryDate: in90 },
+      where: { status: "active", softwareLicenseId: null, isPerpetual: false, expiryDate: inLicense },
       select: { id: true, registrationNo: true, name: true, expiryDate: true },
       orderBy: { expiryDate: "asc" },
     }),
@@ -650,7 +655,7 @@ export async function getAlerts(): Promise<Alerts> {
   const screenOffline = await loadSignageOfflineAlerts(now);
 
   // เฝ้าระวังบริการ (หมวดที่ 50–51) — query แยกหลัง Promise.all เหมือนกัน · กติกาที่ monitor/monitor.pure.ts
-  const { serviceDown, domainExpiring } = await loadMonitorAlerts(now);
+  const { serviceDown, domainExpiring } = await loadMonitorAlerts(now, { domainDays: W.domain, certDays: W.cert });
 
   // ซ้อมกู้คืนข้อมูล (หมวดที่ 48) — query แยกเหมือนกัน · กติกาที่ backup-drill.pure.ts (drillAlertState)
   const restoreDrillDue = await loadRestoreDrillAlerts(now);
@@ -773,11 +778,11 @@ export async function getAlerts(): Promise<Alerts> {
     reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
     nasDegraded, nasOffline, nasLowSpace, resignedHolding, pdpaBreachUnreported, pdpaRequestDue, screenOffline, restoreDrillDue, onboardingNotReady, serviceDown, domainExpiring,
-  }, now, ackRows);
+  }, now, ackRows, policy.escalationDays);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว
   // ของเดิมนับ warrantyExpired (229 รายการ) กับ lowStock เข้ามาด้วย เลขเลยค้างหลักร้อยตลอดจนไม่ได้บอกอะไร
-  const urgentCount = countRedTier(visible);
+  const urgentCount = countRedTier(visible, policy.redTierDays);
 
   return { ...visible, notInspected, urgentCount, suppressed };
 }
@@ -792,4 +797,4 @@ export async function getAlerts(): Promise<Alerts> {
 // ที่เพิ่มหมวด request แรกได้ object รุ่นเก่าที่ไม่มีฟิลด์ใหม่ แล้ว todayWorkTotal() ฯลฯ พังด้วย .length ของ undefined
 // (เจอจริง 2569-10-18: dashboard ขึ้น React #441 ครั้งเดียวหลังเพิ่ม resignedHolding) · key เปลี่ยนเอง = ไม่หยิบรุ่นเก่ามาใช้
 const ALERT_SHAPE_KEY = ALERT_CATEGORIES.map((c) => c.key).sort().join(",");
-export const getCachedAlerts = unstable_cache(getAlerts, ["dashboard-alerts", ALERT_SHAPE_KEY], { revalidate: 120, tags: ["dashboard-alerts"] });
+export const getCachedAlerts = unstable_cache(getAlerts, ["dashboard-alerts", ALERT_SHAPE_KEY], { revalidate: 120, tags: ["dashboard-alerts", PAGE_CACHE_TAGS.policy] });

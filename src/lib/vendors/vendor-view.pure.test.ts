@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { DEFAULT_POLICY } from "@/lib/policy/policy.pure";
 import assert from "node:assert/strict";
 import {
   contractDaysLabel, contractTone, matchesVendorQuery, timelineTicks, toVendorView, usageBreakdown, vendorInitials,
@@ -13,7 +14,7 @@ const contract = (daysLeft: number, value: number | null = 1000, assetCount = 0)
   ({ id: daysLeft, contractNo: `CT-${daysLeft}`, title: "t", value, daysLeft, assetCount });
 
 test("toVendorView: ร้านที่มีสัญญายังไม่หมดอายุอยู่กลุ่มสัญญา แม้จะซื้อของด้วย", () => {
-  const v = toVendorView(row({ contracts: [contract(200)], use: { assets: 5, contracts: 1 } }), new Set());
+  const v = toVendorView(row({ contracts: [contract(200)], use: { assets: 5, contracts: 1 } }), new Set(), DEFAULT_POLICY.alertWindows.contract);
   assert.equal(v.group, "contract");
   assert.equal(v.usage, 6);
   assert.equal(v.live, 1);
@@ -21,7 +22,7 @@ test("toVendorView: ร้านที่มีสัญญายังไม่
 });
 
 test("toVendorView: สัญญาหมดอายุแล้วทั้งหมด ไม่นับเป็นร้านที่มีสัญญา", () => {
-  const v = toVendorView(row({ contracts: [contract(-5)], use: { repairTickets: 2, contracts: 1 } }), new Set());
+  const v = toVendorView(row({ contracts: [contract(-5)], use: { repairTickets: 2, contracts: 1 } }), new Set(), DEFAULT_POLICY.alertWindows.contract);
   assert.equal(v.live, 0);
   assert.equal(v.expired, 1);
   assert.equal(v.group, "fix");
@@ -29,7 +30,7 @@ test("toVendorView: สัญญาหมดอายุแล้วทั้ง
 });
 
 test("toVendorView: นับสัญญาใกล้หมดตามเขต 60 วัน และรวมมูลค่ากับจำนวนเครื่อง", () => {
-  const v = toVendorView(row({ contracts: [contract(0, 100, 2), contract(60, null, 3), contract(61, 50, 0)] }), new Set([1]));
+  const v = toVendorView(row({ contracts: [contract(0, 100, 2), contract(60, null, 3), contract(61, 50, 0)] }), new Set([1]), DEFAULT_POLICY.alertWindows.contract);
   assert.equal(v.expiring, 2);
   assert.equal(v.value, 150);
   assert.equal(v.assetCount, 5);
@@ -37,8 +38,8 @@ test("toVendorView: นับสัญญาใกล้หมดตามเข
 });
 
 test("toVendorView: ร้านที่ไม่ผูกกับอะไรเลยอยู่กลุ่มยังไม่เคยใช้", () => {
-  assert.equal(toVendorView(row(), new Set()).group, "none");
-  assert.equal(toVendorView(row({ use: { stockTransactions: 1 } }), new Set()).group, "buy");
+  assert.equal(toVendorView(row(), new Set(), DEFAULT_POLICY.alertWindows.contract).group, "none");
+  assert.equal(toVendorView(row({ use: { stockTransactions: 1 } }), new Set(), DEFAULT_POLICY.alertWindows.contract).group, "buy");
 });
 
 test("usageBreakdown: แยกสัญญาที่ลบแล้วออกเป็นอีกบรรทัด และผลรวมเท่าเดิม", () => {
@@ -66,9 +67,9 @@ test("vendorInitials: ตัดคำนำหน้านิติบุคค�
 });
 
 test("contractTone / contractDaysLabel", () => {
-  assert.equal(contractTone(-1), "crit");
-  assert.equal(contractTone(60), "warn");
-  assert.equal(contractTone(61), "ok");
+  assert.equal(contractTone(-1, DEFAULT_POLICY.alertWindows.contract), "crit");
+  assert.equal(contractTone(60, DEFAULT_POLICY.alertWindows.contract), "warn");
+  assert.equal(contractTone(61, DEFAULT_POLICY.alertWindows.contract), "ok");
   assert.equal(contractDaysLabel(-6), "หมดแล้ว 6 วัน");
   assert.equal(contractDaysLabel(0), "หมดอายุวันนี้");
   assert.equal(contractDaysLabel(172), "เหลือ 172 วัน");

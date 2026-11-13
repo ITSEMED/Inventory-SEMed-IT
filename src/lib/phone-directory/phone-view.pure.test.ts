@@ -1,4 +1,5 @@
 import { describe, it } from "node:test";
+import { DEFAULT_POLICY } from "@/lib/policy/policy.pure";
 import assert from "node:assert/strict";
 import {
   OTHER_BLOCK, daysLeftLabel, deskSortKey, duplicateNumbers, extensionBlock, formatPhoneNumber, groupByBlock,
@@ -73,9 +74,9 @@ describe("วันหมดอายุของซิม", () => {
     assert.equal(daysLeftLabel(-7), "เลยมาแล้ว 7 วัน");
   });
   it("เตือนเมื่อเหลือไม่เกิน 30 วันหรือเลยแล้ว ไม่เตือนเมื่อไม่มีวันหมดอายุ", () => {
-    assert.equal(isSimExpiring(30), true);
-    assert.equal(isSimExpiring(-3), true);
-    assert.equal(isSimExpiring(31), false);
-    assert.equal(isSimExpiring(null), false);
+    assert.equal(isSimExpiring(30, DEFAULT_POLICY.alertWindows.sim), true);
+    assert.equal(isSimExpiring(-3, DEFAULT_POLICY.alertWindows.sim), true);
+    assert.equal(isSimExpiring(31, DEFAULT_POLICY.alertWindows.sim), false);
+    assert.equal(isSimExpiring(null, DEFAULT_POLICY.alertWindows.sim), false);
   });
 });

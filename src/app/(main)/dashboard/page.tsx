@@ -6,7 +6,8 @@ import { PageShell } from "@/components/layout/page-shell";
 import { NxDashboard, type NxDashboardData, type NxTone } from "@/components/dashboard/nx-dashboard";
 import { getCachedAlerts } from "@/lib/alerts";
 import { categoriesFor, type AlertSeverity } from "@/lib/alerts/registry";
-import { isRedTier, RED_TIER_DAYS, WARRANTY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { isRedTier } from "@/lib/utils/alert-throttle";
+import { getPolicy } from "@/lib/policy/policy-server";
 import { getOperator } from "@/lib/actions/_session";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
@@ -45,14 +46,15 @@ const getDashboardCounts = unstable_cache(async () => {
 }, ["dashboard-counts"], { revalidate: 120, tags: ["dashboard-counts"] });
 
 async function getDashboardData() {
+  const policy = await getPolicy();
   // ตัวเลขรวม cache ได้; ส่วนที่มีวันที่ (ประกันใกล้หมด/เคลื่อนไหวล่าสุด) ดึงสดแต่เบา
   const [counts, warrantyAlerts, recentMovements] = await Promise.all([
     getDashboardCounts(),
-    // หน้าต่างเวลาต้องมาจากแหล่งเดียวกับระบบเตือน (WARRANTY_WINDOW_DAYS) ไม่งั้นการ์ดกับ /alerts บอกคนละช่วง
+    // หน้าต่างเวลาต้องมาจากแหล่งเดียวกับระบบเตือน (policy.alertWindows.warranty) ไม่งั้นการ์ดกับ /alerts บอกคนละช่วง
     // ดึงทั้งหมดในหน้าต่าง (จำกัด 50) เพื่อวาดจุดบนเส้นเวลาได้ครบ — รายการแสดงแค่ 4–6 แถวแรก
     // where ตัวเดียวกับ /alerts (เริ่มที่เที่ยงคืนวันนี้ — warrantyEnd เป็น @db.Date เทียบกับ new Date() แถวที่หมดวันนี้หลุด)
     prisma.asset.findMany({
-      where: warrantySoonWhere(thTodayDate(), WARRANTY_WINDOW_DAYS),
+      where: warrantySoonWhere(thTodayDate(), policy.alertWindows.warranty),
       select: { assetId: true, deviceName: true, brand: true, warrantyEnd: true, category: { select: { nameTh: true } } },
       orderBy: { warrantyEnd: "asc" },
       take: 50,
@@ -83,6 +85,7 @@ const STATUS_ORDER = [
 ] as const;
 
 export default async function DashboardPage() {
+  const RED_TIER_DAYS = (await getPolicy()).redTierDays;
   // สุขภาพข้อมูลและ KPI เป็นการ์ดเสริม — query พังไม่ควรทำให้ทั้งหน้าแรก 500
   const [d, alerts, op, dq, kpiMonth] = await Promise.all([
     getDashboardData(),
@@ -94,12 +97,12 @@ export default async function DashboardPage() {
 
   // ── ต้องดำเนินการ (แสดงยืม/PM เฉพาะตอนมีของค้าง — การ์ดค่า 0 ถาวรกลายเป็น noise) ──
   const expiringSoon = [
-    ...alerts.warranty.filter((w) => isRedTier(w.days)),
-    ...alerts.upsBattery.filter((u) => isRedTier(u.days)),
-    ...alerts.sim.filter((s) => isRedTier(s.days)),
-    ...alerts.contractExpiring.filter((c) => isRedTier(c.days)),
-    ...alerts.ispContract.filter((i) => isRedTier(i.days)),
-    ...alerts.domainExpiring.filter((i) => isRedTier(i.days)),
+    ...alerts.warranty.filter((w) => isRedTier(w.days, RED_TIER_DAYS)),
+    ...alerts.upsBattery.filter((u) => isRedTier(u.days, RED_TIER_DAYS)),
+    ...alerts.sim.filter((s) => isRedTier(s.days, RED_TIER_DAYS)),
+    ...alerts.contractExpiring.filter((c) => isRedTier(c.days, RED_TIER_DAYS)),
+    ...alerts.ispContract.filter((i) => isRedTier(i.days, RED_TIER_DAYS)),
+    ...alerts.domainExpiring.filter((i) => isRedTier(i.days, RED_TIER_DAYS)),
   ];
   const pmDue = alerts.pmOverdue.length + alerts.pmDueToday.length;
   const nasIssues = alerts.nasDegraded.length + alerts.nasOffline.length + alerts.nasLowSpace.length;

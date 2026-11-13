@@ -1,3 +1,5 @@
+import { addMonthsISO, DEFAULT_POLICY } from "@/lib/policy/policy.pure";
+
 /**
  * แต่ละหมวดของหน้าต่างเพิ่ม/แก้ไขอุปกรณ์แสดงช่องอะไร ในกลุ่มไหน — pure ไม่มี React ใช้ร่วม asset-form.tsx และเทสต์
  * แบบที่ผู้ใช้เลือก: docs/mockups/asset-form-dialog-nx.html (แบบ A, 2569-10-26)
@@ -101,12 +103,8 @@ export function categoryGroupTitle(code: string): string | null {
   }
 }
 
-/** วันครบกำหนดเปลี่ยนแบต UPS = วันติดตั้ง + 2 ปี (ค่าเดียวกับ addBatteryReplacement) — yyyy-mm-dd ทั้งเข้าและออก */
-export function upsNextDue(installedISO: string): string {
-  const m = installedISO.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return "";
-  const y = Number(m[1]) + 2;
-  // 29 ก.พ. + 2 ปี ไม่มีวันนั้น → ใช้ 28 ก.พ. (ไม่ปัดไปมีนาคม)
-  const d = m[2] === "02" && m[3] === "29" ? "28" : m[3];
-  return `${y}-${m[2]}-${d}`;
+/** วันครบกำหนดเปลี่ยนแบต UPS = วันติดตั้ง + รอบเปลี่ยนแบต (ค่าเดียวกับ addBatteryReplacement, ตั้งที่ /settings/policies) — yyyy-mm-dd ทั้งเข้าและออก
+ *  วันที่ไม่มีในเดือนปลายทาง (29 ก.พ. ฯลฯ) ปัดเป็นวันสุดท้ายของเดือน ไม่ล้นไปเดือนถัดไป */
+export function upsNextDue(installedISO: string, months: number = DEFAULT_POLICY.upsBatteryMonths): string {
+  return addMonthsISO(installedISO, months);
 }

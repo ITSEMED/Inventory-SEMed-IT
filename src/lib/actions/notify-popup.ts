@@ -9,6 +9,7 @@ import { BELL_SCOPE_KEYS, POPUP_CATEGORY_SCOPE, resolveBellScope, type BellScope
 import { POPUP_CATEGORY_KEYS } from "@/lib/notify-popup";
 import { getAlerts } from "@/lib/alerts";
 import { BELL_DISMISS_MAX, bellFingerprints, type BellAlertLists } from "@/lib/bell-dismiss";
+import { getPolicy } from "@/lib/policy/policy-server";
 
 export type PopupSettings = {
   /** หมวดที่มีผลจริงตอนนี้ (custom ถ้าตั้งเองแล้ว ไม่งั้น default อัตโนมัติ) */
@@ -83,7 +84,7 @@ export async function clearNotifications(): Promise<void> {
   // ข้อมูลสด (getAlerts ไม่ผ่านแคช) ให้ตรงกับที่ผู้ใช้เพิ่งเห็น · เขียนทับทั้งชุด (รายการที่ยังค้างและเคยล้างไว้อยู่ในชุดใหม่อยู่แล้ว)
   const [a, state] = await Promise.all([getAlerts(), getOrCreateNotifyState(op.email!)]);
   const scope = resolveBellScope({ isSystemAdmin: op.isSystemAdmin, scoped: state.bellScoped, keys: state.bellScope });
-  const bellDismissed = bellFingerprints(a as unknown as Partial<BellAlertLists>, scope).slice(0, BELL_DISMISS_MAX);
+  const bellDismissed = bellFingerprints(a as unknown as Partial<BellAlertLists>, scope, (await getPolicy()).redTierDays).slice(0, BELL_DISMISS_MAX);
   await prisma.notifyState.upsert({
     where: { userEmail: op.email! },
     create: { userEmail: op.email!, bellDismissed },

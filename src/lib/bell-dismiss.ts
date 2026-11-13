@@ -40,27 +40,28 @@ const SHOWN_ONLY: { k: BellScopeKey; cat: keyof BellAlertLists; tier?: "red" | "
   { k: "expiry", cat: "software", tier: "red" }, { k: "expiry", cat: "componentWarranty", tier: "red" }, { k: "expiry", cat: "ispContract", tier: "red" }, { k: "expiry", cat: "contractExpiring", tier: "red" }, { k: "expiry", cat: "domainExpiring", tier: "red" }, { k: "backlog", cat: "noOwner" }, { k: "backlog", cat: "warrantyExpired" }, { k: "backlog", cat: "lowStock" }, { k: "backlog", cat: "warranty", tier: "later" }, { k: "backlog", cat: "componentWarranty", tier: "later" }, { k: "backlog", cat: "software", tier: "later" }, { k: "backlog", cat: "ispContract", tier: "later" }, { k: "backlog", cat: "contractExpiring", tier: "later" }, { k: "backlog", cat: "domainExpiring", tier: "later" },
 ];
 
-const pick = (items: AlertItem[] | undefined, tier?: "red" | "later") =>
-  (items ?? []).filter((x) => (tier === "red" ? isRedTier(x.days) : tier === "later" ? !isRedTier(x.days) : true));
+const pick = (items: AlertItem[] | undefined, red: number, tier?: "red" | "later") =>
+  (items ?? []).filter((x) => (tier === "red" ? isRedTier(x.days, red) : tier === "later" ? !isRedTier(x.days, red) : true));
 
 /** ลายนิ้วมือที่กลุ่มงานนี้นับในเลขแดง (ยังค้างอยู่ตอนนี้) */
-export function countedFingerprints(a: Partial<BellAlertLists>, scope: Exclude<BellScopeKey, "backlog">): string[] {
-  return COUNTED[scope].flatMap(([cat, tier]) => pick(a[cat], tier).map((x) => bellFingerprint(cat, x)));
+/** `red` = policy.redTierDays (เส้นเลขแดง) */
+export function countedFingerprints(a: Partial<BellAlertLists>, scope: Exclude<BellScopeKey, "backlog">, red: number): string[] {
+  return COUNTED[scope].flatMap(([cat, tier]) => pick(a[cat], red, tier).map((x) => bellFingerprint(cat, x)));
 }
 
 /** ทุกลายนิ้วมือที่กระดิ่งของคนนี้นับหรือแสดง — ใช้ตอนกด "ล้าง" */
-export function bellFingerprints(a: Partial<BellAlertLists>, scope: Set<BellScopeKey>): string[] {
+export function bellFingerprints(a: Partial<BellAlertLists>, scope: Set<BellScopeKey>, red: number): string[] {
   const out: string[] = [];
-  for (const k of Object.keys(COUNTED) as Exclude<BellScopeKey, "backlog">[]) if (scope.has(k)) out.push(...countedFingerprints(a, k));
-  for (const { k, cat, tier } of SHOWN_ONLY) if (scope.has(k)) out.push(...pick(a[cat], tier).map((x) => bellFingerprint(cat, x)));
+  for (const k of Object.keys(COUNTED) as Exclude<BellScopeKey, "backlog">[]) if (scope.has(k)) out.push(...countedFingerprints(a, k, red));
+  for (const { k, cat, tier } of SHOWN_ONLY) if (scope.has(k)) out.push(...pick(a[cat], red, tier).map((x) => bellFingerprint(cat, x)));
   return [...new Set(out)];
 }
 
 /** จำนวนรายการที่ล้างไว้และยังค้างอยู่ ต่อกลุ่มงาน — getAlertPulse หักออกจากเลขแดง */
-export function dismissedStillCounted(a: Partial<BellAlertLists>, dismissed: ReadonlySet<string>): Partial<Record<BellScopeKey, number>> {
+export function dismissedStillCounted(a: Partial<BellAlertLists>, dismissed: ReadonlySet<string>, red: number): Partial<Record<BellScopeKey, number>> {
   const out: Partial<Record<BellScopeKey, number>> = {};
   if (!dismissed.size) return out;
-  for (const k of Object.keys(COUNTED) as Exclude<BellScopeKey, "backlog">[]) out[k] = countedFingerprints(a, k).filter((f) => dismissed.has(f)).length;
+  for (const k of Object.keys(COUNTED) as Exclude<BellScopeKey, "backlog">[]) out[k] = countedFingerprints(a, k, red).filter((f) => dismissed.has(f)).length;
   return out;
 }
 

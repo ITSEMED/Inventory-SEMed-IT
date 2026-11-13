@@ -1,0 +1,270 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เกณฑ์และนโยบาย — แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ไม้บรรทัดนับถอยหลัง" — หน้า /settings/policies (ตัวย่อ nxpol- บนชิ้นส่วน nxcfg- เดิม)
+   หน้านี้รวมค่าที่ใช้ทั้งระบบ ซึ่งเดิมฝังในโค้ด แก้ทีต้อง deploy
+   คนเปิดหน้านี้ถาม:
+     1. ของอะไรจะเริ่มเตือนเมื่อไร และตอนนี้มีกี่รายการเข้าเกณฑ์  → หมวดเตือนล่วงหน้าทุกหมวดวางบนไม้บรรทัดวันเดียวกัน
+        จุดบนไม้บรรทัดคือรายการจริงตามวันคงเหลือ เลื่อนเกณฑ์แล้วเห็นทันทีว่ากี่รายการเข้า/ออก
+     2. Discord ส่งสรุปวันไหน และอะไรนับเป็นเลขแดงบนกระดิ่ง  → เส้นตั้งบนไม้บรรทัด กดเพิ่ม/เอาออกได้ · โซนแดงด้านขวา
+     3. ชื่อองค์กรบนเอกสารพิมพ์เป็นอย่างไร                    → ช่องกรอกคู่กับตัวอย่างหัว/ท้ายกระดาษที่เปลี่ยนตามทันที
+   ทุกค่าบอกค่าเริ่มต้น แถวที่ตั้งเองมีจุด "ตั้งเอง" + ปุ่มคืนค่า (กติกาเดียวกับหน้าค่าตั้งอื่น) · แถบบันทึกเกาะขอบล่าง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/repairs/nx-repair-report.css__*/
+/*__CSS:src/components/settings/nx-settings-forms.css__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 80ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; min-height: 44px; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 24px; max-width: 100%; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+
+/* ───────── ส่วนของหน้านี้ (จะย้ายไปเป็น nx-settings-policies.css) ───────── */
+.nxpol .nxr-wrap { display: grid; gap: 26px; }
+.nxpol-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxpol-jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 13.5px; text-decoration: none; }
+.nxpol-jump a:hover { color: var(--nx-text); border-color: var(--nx-line-hi); }
+.nxpol-jump a b { margin-left: 8px; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+
+/* ไม้บรรทัด: ซ้าย = ไกล (วันคงเหลือมาก) → ขวา = วันนี้ (0) */
+.nxpol-card { padding: 8px 22px 6px; }
+.nxpol-head, .nxpol-row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) auto; gap: 8px 22px; align-items: center; }
+.nxpol-head { padding: 14px 0 4px; }
+.nxpol-head > span:first-child { font-size: 13px; color: var(--nx-muted); }
+.nxpol-row { padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxpol-track { position: relative; height: 34px; min-width: 0; }
+.nxpol-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--nx-line-hi); }
+.nxpol-win { position: absolute; top: 9px; bottom: 9px; right: 0; border-radius: 8px; background: color-mix(in srgb, var(--nx-info) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nx-info) 45%, transparent); }
+.nxpol-dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: rgb(var(--nx-w) / 0.28); }
+.nxpol-dot.in { background: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxpol-dot.red { background: var(--nx-crit); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-crit) 25%, transparent); }
+.nxpol-far { position: absolute; left: 0; top: 50%; translate: 0 -50%; font-size: 12.5px; color: var(--nx-muted); background: var(--nx-surface); padding-right: 6px; }
+.nxpol-esc { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed color-mix(in srgb, var(--nx-warn) 60%, transparent); }
+.nxpol-redzone { position: absolute; top: 0; bottom: 0; right: 0; background: color-mix(in srgb, var(--nx-crit) 7%, transparent); border-left: 1px solid color-mix(in srgb, var(--nx-crit) 40%, transparent); }
+.nxpol-count { font-size: 13px; color: var(--nx-muted); }
+.nxpol-count strong { color: var(--nx-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxpol-count .up { color: var(--nx-info); }
+/* สเกลบนหัว */
+.nxpol-scale { position: relative; height: 22px; min-width: 0; }
+.nxpol-scale span { position: absolute; top: 0; translate: -50% 0; font-size: 12.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpol-scale span:last-child { translate: -100% 0; }
+/* แถวเส้นตั้ง: วันส่งสรุป + เลขแดง */
+.nxpol-esc-row { display: grid; gap: 10px; padding: 14px 0 16px; border-top: 1px solid var(--nx-line); }
+.nxpol-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-muted); }
+.nxpol-legend i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; }
+.nxpol-legend .w { background: color-mix(in srgb, var(--nx-info) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nx-info) 45%, transparent); }
+.nxpol-legend .e { width: 0; height: 12px; border-left: 1px dashed var(--nx-warn); border-radius: 0; }
+.nxpol-legend .r { background: color-mix(in srgb, var(--nx-crit) 12%, transparent); border-left: 1px solid var(--nx-crit); border-radius: 0; }
+.nxpol-legend .d { width: 10px; height: 10px; border-radius: 50%; background: var(--nx-info); }
+.nxpol-legend .d.red { background: var(--nx-crit); }
+.nxpol-grp { margin: 0; padding: 16px 0 0; font-size: 13.5px; font-weight: 500; color: var(--nx-soft); border-top: 1px solid var(--nx-line); }
+.nxpol-esc-row + .nxpol-grp { border-top: 0; padding-top: 6px; }
+.nxpol-days { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nasx .nxpol-day, .nxpol-day { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; background: none; }
+.nasx .nxpol-day[aria-pressed="true"], .nxpol-day[aria-pressed="true"] { border-color: color-mix(in srgb, var(--nx-warn) 55%, transparent); color: var(--nx-text); background: color-mix(in srgb, var(--nx-warn) 10%, transparent); }
+.nxpol-day svg { width: 14px; height: 14px; }
+.nxpol-addday { display: inline-flex; gap: 6px; align-items: center; }
+.nxpol-addday .nxcfg-in { width: 92px; }
+.nxpol-sub { display: grid; gap: 2px; }
+.nxpol-sub b { font-size: 15px; font-weight: 500; }
+.nxpol-sub small { font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+
+/* หัว/ท้ายกระดาษ */
+.nxpol-doc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 28px; padding: 20px 22px; }
+.nxpol-flds { display: grid; gap: 14px; align-content: start; }
+.nxpol-flds label { display: grid; gap: 6px; }
+.nxpol-flds label > span { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxpol-flds label > span em { font-style: normal; color: var(--nx-muted); font-size: 12.5px; }
+.nxpol-flds label > small { font-size: 12.5px; color: var(--nx-muted); line-height: 1.5; }
+.nxpol-pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+.nxpol-paper { align-self: start; border-radius: 6px; background: #fdfdfb; color: #1b1d21; padding: 22px 22px 16px; box-shadow: 0 1px 0 rgb(0 0 0 / .06), 0 8px 24px rgb(0 0 0 / .18); font-size: 13px; display: grid; gap: 14px; min-width: 0; }
+.nxpol-paper .hd { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #d9dbe0; padding-bottom: 12px; }
+.nxpol-paper .logo { min-width: 38px; padding: 0 8px; height: 38px; border-radius: 8px; background: #0e7a5a; color: #fff; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; flex: none; }
+.nxpol-paper .hd b { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.nxpol-paper .hd small { color: #5b6170; overflow-wrap: anywhere; }
+.nxpol-paper .body { height: 64px; border-radius: 4px; background: repeating-linear-gradient(180deg, #eceef2 0 8px, transparent 8px 18px); }
+.nxpol-paper .sig { justify-self: end; text-align: center; display: grid; gap: 2px; min-width: 0; max-width: 100%; }
+.nxpol-paper .sig i { display: block; width: 180px; max-width: 100%; border-bottom: 1px dotted #8a8f9b; height: 26px; margin: 0 auto; }
+.nxpol-paper .sig small { color: #5b6170; overflow-wrap: anywhere; }
+.nxpol-paper small { font-size: 12.5px; }
+.nxpol-paper .ft { border-top: 1px solid #d9dbe0; padding-top: 8px; color: #5b6170; font-size: 12.5px; overflow-wrap: anywhere; }
+.nxpol-paper .tag { justify-self: start; font-size: 12.5px; color: #5b6170; }
+.nxpol-label { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; border: 1px dashed #b9bdc6; border-radius: 6px; padding: 8px 10px; max-width: 100%; }
+.nxpol-label .qr { grid-row: span 2; width: 34px; height: 34px; background: repeating-conic-gradient(#1b1d21 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+.nxpol-label b { font-size: 12.5px; overflow-wrap: anywhere; }
+.nxpol-label small { font-family: var(--nx-mono); font-size: 12.5px; color: #5b6170; }
+
+/* ตัวเลขอื่น */
+.nxpol-ex { font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+.nxpol-ex strong { color: var(--nx-text); font-weight: 500; }
+.nxpol-band { position: relative; height: 12px; border-radius: 999px; overflow: hidden; display: flex; margin-top: 8px; max-width: 420px; }
+.nxpol-band i { display: block; height: 100%; }
+.nxpol-band .b { background: color-mix(in srgb, var(--nx-crit) 55%, transparent); }
+.nxpol-band .m { background: color-mix(in srgb, var(--nx-warn) 60%, transparent); }
+.nxpol-band .g { background: color-mix(in srgb, var(--nx-ok) 60%, transparent); }
+.nxpol-bandlab { display: flex; justify-content: space-between; max-width: 420px; font-size: 12.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.nxpol-two { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.nxpol-not { display: grid; gap: 8px; padding: 16px 22px; }
+.nxpol-not p { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.nxpol-not a { color: var(--nx-info); }
+
+@container nxr (max-width: 900px) {
+  .nxpol-head, .nxpol-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .nxpol-head > span:first-child { display: none; }
+  .nxpol-head .nxpol-scale { grid-column: 1 / -1; }
+  .nxpol-row .nxpol-track { grid-column: 1 / -1; grid-row: 2; }
+  .nxpol-doc { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 560px) {
+  .nxpol-card { padding: 6px 16px; }
+  .nxpol-row { grid-template-columns: minmax(0, 1fr); }
+  .nxpol-row .nxcfg-ctl { grid-row: 3; }
+  .nxpol-pair { grid-template-columns: minmax(0, 1fr); }
+  .nxpol-doc { padding: 16px; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ไม้บรรทัดนับถอยหลัง</b> (ปรับรอบ 2 ตามผลตรวจ UX: เส้นเดียวทั้งปี จัดกลุ่ม แยก "เตือนซ้ำ" ออกมา) — หมวดเตือนล่วงหน้าทุกหมวดวางบนไม้บรรทัดวันเดียวกัน (ซ้ายไกล → ขวาวันนี้) · <b>จุดบนเส้นคือรายการจริง</b> ตามวันคงเหลือ ณ 13 พ.ย. 2569 (นับด้วยเงื่อนไขเดียวกับศูนย์แจ้งเตือน) · ลองเลื่อนเกณฑ์ กดวันส่งสรุป หรือแก้ชื่อองค์กรแล้วดูตัวอย่างกระดาษ · ค่าที่เห็นคือค่าที่ฝังอยู่ในโค้ดตอนนี้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg"><div class="nxr nxrp nxcfg nxpol"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),undo:I('<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),save:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),x:I('<path d="M6 6l12 12M18 6 6 18"/>'),plus:I('<path d="M12 5v14M5 12h14"/>')};
+
+// ── ค่าที่ฝังในโค้ดตอนนี้ (= ค่าเริ่มต้นของหน้านี้) ──
+//   ESCALATION_DAYS / RED_TIER_DAYS / WARRANTY_WINDOW_DAYS / CONTRACT_EXPIRY_WINDOW_DAYS — src/lib/utils/alert-throttle.ts:14,21,29,37
+//   ลิขสิทธิ์ 90 — src/lib/software/license-view.pure.ts:10 · UPS/SIM 30 — src/lib/alerts.ts:254,258,263 · ISP 90 — alerts.ts:315
+//   ชิ้นส่วน 90 — alerts.ts:324 · โดเมน 90 / SSL อัตโนมัติ 14 — src/lib/monitor/monitor.pure.ts:43,45
+// ── วันคงเหลือของรายการจริง (อ่านอย่างเดียว 2569-11-13, where จาก src/lib/alerts/expiry-where.ts เปิดช่วง 365 วัน) ──
+const DATA={warranty:[358,268,168,196,186,291,207,207,180,358,180,180,180,266,207,207,186,2,266,358,186,301,291,291,291,291,282,196,277,189,358,265,358,358,92,92,344,291,265,265,265,344,344,344,300,301,146,146,164,164,199,193,193,193,193,291,207,358,358,207,272,358,358,146,257,257,257,301,257,268,268,268,268,268,268,268,268,196,196,196,186,196,196,196,358,164,277,257,257,301,301,301,300,300,358,268,291,291,291,291,186,207,186,186,2,301,301,301,186,291,291,187,291],
+ ups:[343],sim:[79,79,79,79],isp:[],license:[140,140,142,213],contract:[142,140,213,213,104,70,116,63],component:[],domain:null,cert:null};
+const KINDS=[
+ ["warranty","ประกันตัวเครื่อง",90,"ศูนย์แจ้งเตือน · แดชบอร์ด · หน้าอุปกรณ์ · ผู้ให้บริการ"],
+ ["component","ประกันชิ้นส่วน (CPU/RAM/SSD…)",90,"ศูนย์แจ้งเตือน · หน้าอุปกรณ์"],
+ ["license","ลิขสิทธิ์ซอฟต์แวร์",90,"ศูนย์แจ้งเตือน · หน้าลิขสิทธิ์ · ทะเบียนซอฟต์แวร์ · สุขภาพข้อมูล"],
+ ["contract","สัญญาบริการ / MA",60,"ศูนย์แจ้งเตือน · ทะเบียนสัญญา"],
+ ["isp","สัญญา ISP ของ Router",90,"ศูนย์แจ้งเตือน"],
+ ["ups","รอบเปลี่ยนแบต UPS",30,"ศูนย์แจ้งเตือน · หน้าอุปกรณ์ UPS"],
+ ["sim","SIM มือถือ / Router 4G",30,"ศูนย์แจ้งเตือน · ทะเบียนเบอร์โทร"],
+ ["domain","โดเมนและใบรับรอง SSL",90,"เฝ้าดูบริการ · ศูนย์แจ้งเตือน"],
+ ["cert","SSL ที่ต่ออายุเอง (Let's Encrypt ฯลฯ)",14,"เฝ้าดูบริการ"]];
+const DEF={win:Object.fromEntries(KINDS.map(k=>[k[0],k[2]])),esc:[90,60,30,14,7,3,1,0],red:30,
+ org:"โรงพยาบาลซีเมดลีฟวิ่งแคร์",unit:"ฝ่ายเทคโนโลยีสารสนเทศ",unitShort:"ฝ่าย IT",short:"SEMed",sys:"SEMed Nexus",
+ signer:"นายพันธุ์สิทธิ์ ขลิบทอง",signerTitle:"กรรมการผู้จัดการ/ QMR",
+ vat:7,ups:24,slaG:90,slaY:70};
+// ค่าที่ใช้ตัวอย่าง UPS: เครื่องจริง 5063 "เครื่องสำรองไฟห้องเซิฟเวอร์" เปลี่ยนแบตล่าสุด 2026-07-25 (assetUpsDetail, อ่านอย่างเดียว 2569-11-13)
+const S=JSON.parse(JSON.stringify(DEF));
+const TH_M=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const thDate=d=>d.getUTCDate()+" "+TH_M[d.getUTCMonth()]+" "+(d.getUTCFullYear()+543);
+
+const num=(key,val,min,max,label,w)=>'<span class="nxcfg-num"'+(w?' style="grid-template-columns:44px '+w+'px 44px"':'')+'><button type="button" data-step="-1" data-k="'+key+'" aria-label="ลด '+label+'">−</button><input type="number" inputmode="numeric" min="'+min+'" max="'+max+'" value="'+val+'" data-k="'+key+'" aria-label="'+label+'"><button type="button" data-step="1" data-k="'+key+'" aria-label="เพิ่ม '+label+'">+</button></span>';
+const own=is=>is?'<span class="nxcfg-own"><i></i>ตั้งเอง</span>':'';
+const rst=(key,is,label)=>is?'<button type="button" class="nxcfg-rst" data-rst="'+key+'" aria-label="คืนค่าเริ่มต้นของ '+label+'" title="คืนค่าเริ่มต้น">'+ICON.undo+'</button>':'<span class="nxcfg-rst-gap"></span>';
+const get=k=>k.startsWith("win:")?S.win[k.slice(4)]:S[k];
+const set=(k,v)=>{if(k.startsWith("win:"))S.win[k.slice(4)]=v;else S[k]=v};
+const defOf=k=>k.startsWith("win:")?DEF.win[k.slice(4)]:DEF[k];
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const LIM={red:[1,365],vat:[0,30],ups:[6,120],slaG:[1,100],slaY:[0,99]};
+
+// สเกลรากที่สอง: ช่วงใกล้ (0–30 วัน) กว้างพอให้อ่าน · ช่วงไกล (180–365) บีบลง — ทั้งปีอยู่บนเส้นเดียวกันได้
+const M=365;function pos(d){return (1-Math.sqrt(Math.min(Math.max(d,0),M)/M))*100}
+function inWin(k){const d=DATA[k];return d?d.filter(x=>x>=0&&x<=S.win[k]).length:null}
+const GROUPS=[["อุปกรณ์",["warranty","component","ups"]],["สัญญา ลิขสิทธิ์ และ SIM",["license","contract","isp","sim"]],["เว็บไซต์และใบรับรอง",["domain","cert"]]];
+function kindRow(k){const key=k[0],w=S.win[key],is=w!==DEF.win[key],d=DATA[key];
+ const n=inWin(key),n0=d?d.filter(x=>x>=0&&x<=DEF.win[key]).length:null;
+ const dots=d?d.filter(x=>x>=0&&x<=M).map(x=>'<span class="nxpol-dot'+(x<=w?(x<=S.red?' red':' in'):'')+'" style="left:'+pos(x)+'%" title="เหลือ '+x+' วัน"></span>').join(""):'';
+ const cnt=d===null?'ข้อมูลอยู่ที่หน้าเฝ้าดูบริการ (mockup ไม่ได้ดึงมา)':(d.length===0?'ไม่มีรายการที่จะหมดภายใน 1 ปี':'เข้าเกณฑ์ตอนนี้ <strong>'+n+'</strong> จาก '+d.length+' รายการที่หมดภายใน 1 ปี'+(n!==n0?' <span class="up">(ค่าเดิม '+n0+')</span>':''));
+ return '<div class="nxpol-row"><div class="nxcfg-lab"><b>'+k[1]+own(is)+'</b><small>ใช้ใน '+k[3]+'</small><small class="nxpol-count">'+cnt+'</small></div>'
+  +'<div class="nxpol-track" aria-hidden="true"><span class="nxpol-win" style="left:'+pos(w)+'%"></span>'+dots+'</div>'
+  +'<div class="nxcfg-ctl">'+num("win:"+key,w,1,365,"เริ่มเตือน"+k[1]+" (วันก่อนหมด)")+'<span class="nxcfg-unit">วัน</span>'+rst("win:"+key,is,k[1])+'</div></div>'}
+function alertsSec(){const ticks=[365,180,90,30,0];const byKey=Object.fromEntries(KINDS.map(k=>[k[0],k]));
+ const head='<div class="nxpol-head"><span>หมวด</span><div class="nxpol-scale" aria-hidden="true">'+ticks.map(t=>'<span style="left:'+pos(t)+'%">'+(t===0?'วันนี้':t===365?'1 ปี':t+' วัน')+'</span>').join("")+'</div><span class="nxcfg-unit" style="min-width:184px"></span></div>';
+ const legend='<div class="nxpol-esc-row"><div class="nxpol-legend"><span><i class="w"></i>ช่วงที่ขึ้นในศูนย์แจ้งเตือน</span><span><i class="d"></i>รายการจริง วางตามวันคงเหลือ</span><span><i class="d red"></i>นับเป็นเลขแดงบนกระดิ่ง</span><span>ระยะบนเส้นยืดช่วงใกล้วันหมดให้อ่านง่าย</span></div></div>';
+ return '<div class="nxcfg-sec" id="sec-alert"><h2>เริ่มเตือนเมื่อเหลือกี่วัน · ต่อหมวด</h2><section class="nx-card nx-still nxpol-card">'+legend
+ +GROUPS.map(g=>'<h3 class="nxpol-grp">'+g[0]+'</h3>'+head+g[1].map(k=>kindRow(byKey[k])).join("")).join("")+'</section></div>'}
+function freqSec(){const escIs=!same(S.esc,DEF.esc),redIs=S.red!==DEF.red;
+ return '<div class="nxcfg-sec" id="sec-freq"><h2>เตือนซ้ำบ่อยแค่ไหน · ใช้กับทุกหมวด</h2><section class="nx-card nx-still nxcfg-card">'
+ +'<div class="nxpol-esc-row" style="border-top:0"><div class="nxpol-sub"><b>Discord ส่งสรุปซ้ำเมื่อเหลือ'+own(escIs)+'</b><small>รายการที่นับถอยหลังนาน ๆ ไม่ส่งทุกวัน ส่งเฉพาะวันที่เหลือตรงกับเลขเหล่านี้ · เลขที่มากกว่าช่วงเตือนของหมวดไหนจะไม่ถูกใช้กับหมวดนั้น · ค่าเริ่มต้น '+DEF.esc.join(" / ")+' · กดเลขเพื่อเอาออก</small></div>'
+ +'<div class="nxpol-days">'+S.esc.slice().sort((a,b)=>b-a).map(d=>'<button type="button" class="nxpol-day" aria-pressed="true" data-deld="'+d+'" aria-label="เลิกส่งสรุปเมื่อเหลือ '+d+' วัน">'+(d===0?'วันที่หมด':d+' วัน')+ICON.x+'</button>').join("")
+ +'<span class="nxpol-addday"><input class="nxcfg-in" id="newday" type="number" inputmode="numeric" min="0" max="365" placeholder="วัน" aria-label="เพิ่มวันที่ส่งสรุป (เหลือกี่วัน)"><button type="button" class="nxr-btn" id="addday">'+ICON.plus+'เพิ่ม</button></span>'+(escIs?'<button type="button" class="nxcfg-rst" data-rst="esc" aria-label="คืนค่าเริ่มต้นของวันที่ส่งสรุป" title="คืนค่าเริ่มต้น">'+ICON.undo+'</button>':'')+'</div></div>'
+ +'<div class="nxcfg-row"><div class="nxcfg-lab"><b>นับเป็นเลขแดงบนกระดิ่งเมื่อเหลือไม่เกิน'+own(redIs)+'</b><small>เลขแดง = "ต้องทำวันนี้" · ตั้งกว้างไปเลขจะบวมจนคนเมิน · ค่าเริ่มต้น '+DEF.red+' วัน · ตอนนี้เข้าเกณฑ์ <strong style="color:var(--nx-text);font-weight:500">'+KINDS.reduce((s,k)=>s+(DATA[k[0]]?DATA[k[0]].filter(x=>x>=0&&x<=Math.min(S.red,S.win[k[0]])).length:0),0)+'</strong> รายการ</small></div>'
+ +'<div class="nxcfg-ctl">'+num("red",S.red,1,365,"เกณฑ์เลขแดงบนกระดิ่ง (วัน)")+'<span class="nxcfg-unit">วัน</span>'+rst("red",redIs,"เกณฑ์เลขแดง")+'</div></div>'
+ +'</section></div>'}
+
+function fld(key,label,max,hint){const v=S[key],is=v.trim()!==""&&v!==DEF[key];return '<label><span>'+label+' '+own(is)+'<em>'+v.length+'/'+max+'</em></span><input class="nxcfg-in" maxlength="'+max+'" data-k="'+key+'" value="'+esc(v)+'" placeholder="'+esc(DEF[key])+'">'+(hint?'<small>'+hint+'</small>':'')+'</label>'}
+function orgSec(){const o=S.org||DEF.org,u=S.unit||DEF.unit,us=S.unitShort||DEF.unitShort,sh=S.short||DEF.short,sy=S.sys||DEF.sys,sg=S.signer||DEF.signer,st=S.signerTitle||DEF.signerTitle;
+ return '<div class="nxcfg-sec" id="sec-org"><h2>ชื่อบนเอกสารพิมพ์ ป้าย และผู้อนุมัติ</h2><section class="nx-card nx-still nxpol-doc">'
+ +'<div class="nxpol-flds">'+fld("org","ชื่อองค์กร",80,"หัวกระดาษ PDF ทุกฉบับ · พรอมต์ผู้ช่วย AI · สไลด์จอประชาสัมพันธ์แบบตั้งต้น")
+ +'<div class="nxpol-pair">'+fld("unit","ชื่อหน่วยงาน (เต็ม)",60)+fld("unitShort","ชื่อย่อ (ท้ายกระดาษ)",30)+'</div>'
+ +'<div class="nxpol-pair">'+fld("sys","ชื่อระบบ (ท้ายกระดาษ)",40,'ต่อท้ายคำว่า "พิมพ์จากระบบ"')+fld("short","ชื่อย่อองค์กร",20,"ป้ายติดอุปกรณ์ · จอทีวี")+'</div>'
+ +'<div class="nxpol-pair">'+fld("signer","ผู้อนุมัติขั้นสุดท้าย",80,"ใบ KPI (FM-MR-16) · ใบจดทะเบียน Software (FM-IT-12)")+fld("signerTitle","ตำแหน่ง",60)+'</div></div>'
+ +'<div class="nxpol-paper" aria-label="ตัวอย่างหัวและท้ายกระดาษ"><span class="tag">ตัวอย่าง — เปลี่ยนตามที่พิมพ์</span><div class="hd"><span class="logo">'+esc(sh.slice(0,5))+'</span><div><b>'+esc(o)+'</b><small>'+esc(u)+'</small></div></div><div class="body"></div>'
+ +'<div class="sig"><i></i><span>( '+esc(sg)+' )</span><small>'+esc(st)+'</small></div>'
+ +'<div class="ft">เลขที่เอกสาร · '+esc(o)+' · '+esc(us)+' · พิมพ์จากระบบ '+esc(sy)+'</div>'
+ +'<span class="nxpol-label"><span class="qr"></span><b>'+esc(sh)+' · '+esc(us)+'</b><small>รหัสทรัพย์สิน</small></span></div>'
+ +'</section></div>'}
+
+function numRow(key,title,unit,hint,extra){const v=S[key],is=v!==DEF[key];const [mn,mx]=LIM[key];
+ return '<div class="nxcfg-row"><div class="nxcfg-lab"><b>'+title+own(is)+'</b><small>'+hint+' · ค่าเริ่มต้น '+DEF[key]+' '+unit+'</small>'+(extra||'')+'</div><div class="nxcfg-ctl">'+num(key,v,mn,mx,title)+'<span class="nxcfg-unit">'+unit+'</span>'+rst(key,is,title)+'</div></div>'}
+function moneySec(){const last=new Date(Date.UTC(2026,6,25)),nx=new Date(Date.UTC(2026,6+S.ups,25));
+ const yrs=S.ups%12===0?(S.ups/12)+' ปี':S.ups+' เดือน';
+ const g=S.slaG,y=Math.min(S.slaY,g-1),slaIs=S.slaG!==DEF.slaG||S.slaY!==DEF.slaY;
+ return '<div class="nxcfg-sec" id="sec-num"><h2>ภาษี รอบงาน และสีของตัวเลข</h2><section class="nx-card nx-still nxcfg-card">'
+ +numRow("vat","อัตรา VAT","%","ค่าเริ่มต้นของใบเสนอราคาใหม่ในเปรียบเทียบราคา (แก้รายใบได้) · คิดค่าใช้จ่ายซอฟต์แวร์รายปีแบบรวม VAT")
+ +numRow("ups","รอบเปลี่ยนแบตเตอรี่ UPS","เดือน","ใช้คำนวณ \"ครั้งถัดไป\" ตอนบันทึกเปลี่ยนแบต · เครื่องที่บันทึกไว้แล้วไม่เปลี่ยนตาม",
+   '<span class="nxpol-ex">ตัวอย่างจากเครื่องจริง 5063 เครื่องสำรองไฟห้องเซิฟเวอร์: เปลี่ยนแบต <strong>'+thDate(last)+'</strong> → ครั้งถัดไป <strong>'+thDate(nx)+'</strong> ('+yrs+')</span>')
+ +'<div class="nxcfg-row"><div class="nxcfg-lab"><b>สีของ % ทันกำหนด (SLA)'+own(slaIs)+'</b><small>วงแหวนรายเดือนบนภาพรวม Service Desk · ประวัติคำร้อง · รายงานคำร้อง · ค่าเริ่มต้น เขียวตั้งแต่ '+DEF.slaG+'% เหลืองตั้งแต่ '+DEF.slaY+'%</small>'
+ +'<div class="nxpol-band" aria-hidden="true"><i class="b" style="width:'+y+'%"></i><i class="m" style="width:'+(g-y)+'%"></i><i class="g" style="width:'+(100-g)+'%"></i></div><div class="nxpol-bandlab"><span>0%</span><span>แดง &lt; '+y+'% · เหลือง '+y+'–'+(g-1)+'% · เขียว ≥ '+g+'%</span><span>100%</span></div></div>'
+ +'<div class="nxpol-two"><span class="nxcfg-ctl"><span class="nxcfg-unit">เขียว ≥</span>'+num("slaG",S.slaG,1,100,"เกณฑ์สีเขียวของ SLA (%)")+'</span><span class="nxcfg-ctl"><span class="nxcfg-unit">เหลือง ≥</span>'+num("slaY",S.slaY,0,99,"เกณฑ์สีเหลืองของ SLA (%)")+'</span>'+(slaIs?'<button type="button" class="nxcfg-rst" data-rst="sla" aria-label="คืนค่าเริ่มต้นของสี SLA" title="คืนค่าเริ่มต้น">'+ICON.undo+'</button>':'')+'</div></div>'
+ +'</section></div>'}
+
+function notHere(){return '<section class="nx-card nx-still nxpol-not"><p><b style="color:var(--nx-text);font-weight:500">ค่าที่ไม่ได้อยู่ในหน้านี้</b></p>'
+ +'<p>เกณฑ์สุขภาพเครื่อง (อุณหภูมิ CPU การสึกของ SSD ดิสก์เต็ม Agent เงียบกี่วัน) จะเพิ่มในแท็บตั้งค่าของ Agent ที่ตั้งแบตเตอรี่และ RAM อยู่แล้ว · อายุใช้งานต่อหมวด และเวลาทำการ/SLA เป็นนาที อยู่หน้าเดิมของมัน</p><nav class="nxpol-jump" aria-label="หน้าตั้งค่าที่เกี่ยวข้อง"><a href="#">ตั้งค่า Agent</a><a href="#">อายุใช้งานอุปกรณ์</a><a href="#">ตั้งค่า Service Desk</a></nav>'
+ +'<p>ไม่เปิดให้แก้: กรอบเวลา PDPA (30 วัน / 72 ชั่วโมง) เพราะเป็นกฎหมาย · รหัสฟอร์มและวันที่ประกาศใช้ (FM-IT-xx) เพราะคุมโดยเอกสารควบคุม ISO และติดอยู่ในเลขที่คำขอที่บันทึกแล้ว · ปีงบ ต.ค.–ก.ย. และปีปฏิทินของโมดูลงบ</p></section>'}
+
+function dirtyN(){let n=0;for(const k of Object.keys(DEF)){if(typeof DEF[k]==="string"&&S[k].trim()==="")continue;if(!same(S[k],DEF[k]))n+=k==="win"?Object.keys(DEF.win).filter(x=>S.win[x]!==DEF.win[x]).length:1}return n}
+function saveBar(){const n=dirtyN();return '<div class="nxcfg-save"><p class="'+(n?"":"ok")+'"><i></i>'+(n?'แก้ไข '+n+' ช่อง ยังไม่ได้บันทึก':'ค่าที่เห็นคือค่าที่บันทึกไว้')+'</p><div><button type="button" class="nxr-btn" id="undo"'+(n?"":" disabled")+'>'+ICON.undo+'เลิกทำ</button><button type="button" class="nxr-btn pri">'+ICON.save+'บันทึก</button></div></div>'}
+function title(){const n=KINDS.reduce((s,k)=>s+(inWin(k[0])||0),0);
+ return '<div class="nxrp-title"><div><h1>เกณฑ์และนโยบาย</h1><p>ค่าที่ใช้ร่วมกันทั้งระบบ — เตือนล่วงหน้า ชื่อบนเอกสาร ภาษี และรอบงาน</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><a class="nxr-btn" href="#">'+ICON.left+'ตั้งค่า</a></div></div>'
+ +'<nav class="nxpol-jump" aria-label="ส่วนของหน้า"><a href="#sec-alert">เตือนล่วงหน้า · เข้าเกณฑ์<b>'+n+'</b></a><a href="#sec-freq">เตือนซ้ำ</a><a href="#sec-org">ชื่อบนเอกสาร</a><a href="#sec-num">ภาษีและรอบงาน</a></nav>'}
+
+function render(keep){const y=window.scrollY;$("page").innerHTML=title()+alertsSec()+freqSec()+orgSec()+moneySec()+notHere()+saveBar();window.scrollTo(0,y);
+ if(keep){const el=document.querySelector(keep);if(el){el.focus();if(el.type==="text"){const n=el.value.length;try{el.setSelectionRange(n,n)}catch{}}}}}
+$("page").addEventListener("click",e=>{const b=e.target.closest("[data-step],[data-rst],[data-deld],#addday,#undo");if(!b)return;const d=b.dataset;
+ if(d.step){const inp=b.parentElement.querySelector("input");set(d.k,Math.max(+inp.min,Math.min(+inp.max,(+get(d.k)||0)+(+d.step))));render('[data-step="'+d.step+'"][data-k="'+d.k+'"]')}
+ else if(d.rst){if(d.rst==="esc")S.esc=DEF.esc.slice();else if(d.rst==="sla"){S.slaG=DEF.slaG;S.slaY=DEF.slaY}else set(d.rst,defOf(d.rst));render()}
+ else if(d.deld!=null){if(S.esc.length>1)S.esc=S.esc.filter(x=>x!==+d.deld);render()}
+ else if(b.id==="addday"){const v=Math.floor(+$("newday").value);if($("newday").value!==""&&v>=0&&v<=365&&!S.esc.includes(v))S.esc=[...S.esc,v].sort((a,b)=>b-a);render("#newday")}
+ else{Object.assign(S,JSON.parse(JSON.stringify(DEF)));render()}});
+$("page").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k||e.target.type!=="number")return;set(k,Math.max(+e.target.min,Math.min(+e.target.max,Math.floor(+e.target.value)||+e.target.min)));render()});
+$("page").addEventListener("input",e=>{const k=e.target.dataset.k;if(k&&e.target.type==="text"){S[k]=e.target.value;render('[data-k="'+k+'"]')}});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(matchMedia("(prefers-color-scheme: dark)").matches);render();
+</script>

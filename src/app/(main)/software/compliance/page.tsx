@@ -15,11 +15,13 @@ import { entitledWithAddons, toAddonRow } from "@/lib/software/addons.pure";
 import { SoftwareComplianceNxView, type ComplianceRow } from "@/components/software/software-compliance-nx-view";
 import { getOperator } from "@/lib/actions/_session";
 import { viewGate } from "@/components/layout/require-view";
+import { getPolicy } from "@/lib/policy/policy-server";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
 const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwareCompliancePage() {
+  const policy = await getPolicy();
   const denied = await viewGate("software:view");
   if (denied) return denied;
   const op = await getOperator();
@@ -48,6 +50,7 @@ export default async function SoftwareCompliancePage() {
       startISO: dateISO(parent.purchaseDate),
       endISO: dateISO(parent.expiryDate),
       daysToExpiry: daysUntil(parent.expiryDate),
+      expiringWindowDays: policy.alertWindows.license,
       plans: members.map((m) => ({
         id: m.id,
         name: multi ? m.version?.trim() || (m.id === parent.id ? "แผนหลัก" : `แผน #${m.id}`) : "ที่นั่ง",

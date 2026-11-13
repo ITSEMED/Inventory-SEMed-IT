@@ -8,6 +8,8 @@ import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
+import { getPolicy } from "@/lib/policy/policy-server";
+import { addMonthsISO } from "@/lib/policy/policy.pure";
 
 type ActionResult = { success: boolean; error?: string };
 type Tx = Prisma.TransactionClient;
@@ -85,8 +87,9 @@ export async function addBatteryReplacement(input: {
       }
       nextDueDate = parsedNextDueDate;
     } else {
-      nextDueDate = new Date(replacedDate);
-      nextDueDate.setFullYear(nextDueDate.getFullYear() + 2);
+      // รอบเปลี่ยนแบตตั้งได้ที่ /settings/policies (ค่าเริ่มต้น 24 เดือน = +2 ปีแบบเดิม) · replacedDate เป็นเที่ยงคืน UTC ของวันที่เลือก
+      const { upsBatteryMonths } = await getPolicy();
+      nextDueDate = parseDateInput(addMonthsISO(replacedDate.toISOString().slice(0, 10), upsBatteryMonths)) ?? replacedDate;
     }
 
     const validBatteries = (input.batteries ?? []).filter(

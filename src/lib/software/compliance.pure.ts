@@ -9,7 +9,7 @@
  *   evidence มีหลักฐานการได้สิทธิ์    — ไม่มีสัญญาและไม่มีคีย์ หรือยังไม่ผูกทะเบียน ISO = ข้อสังเกต (ไม่มีทางเป็น "ไม่ผ่าน")
  * "ไม่ผ่าน" จึงมีได้จากสองเรื่องเท่านั้น: ใช้เกินสิทธิ์ กับ สิทธิ์หมดอายุ
  */
-import { isExpired, isExpiring, LICENSE_EXPIRING_DAYS, type LicenseCore } from "./license-view.pure";
+import { isExpired, isExpiring, type LicenseCore } from "./license-view.pure";
 
 export type ComplianceLicense = LicenseCore & {
   name: string;
@@ -28,7 +28,7 @@ export type CheckResult = "pass" | "note" | "fail";
 
 export const COMPLIANCE_CHECKS: { key: CheckKey; label: string; hint: string }[] = [
   { key: "seats", label: "ใช้ไม่เกินสิทธิ์ที่ซื้อ", hint: "เทียบที่นั่งที่ใช้จริงกับสิทธิ์ รายแผน" },
-  { key: "term", label: "สิทธิ์ยังไม่หมดอายุ", hint: `ใกล้หมดอายุ = เหลือไม่เกิน ${LICENSE_EXPIRING_DAYS} วัน` },
+  { key: "term", label: "สิทธิ์ยังไม่หมดอายุ", hint: "ใกล้หมดอายุ = เหลือไม่เกินเกณฑ์เตือนของลิขสิทธิ์ (ตั้งที่หน้าเกณฑ์และนโยบาย)" },
   { key: "evidence", label: "มีหลักฐานการได้สิทธิ์", hint: "สัญญาหรือคีย์ และรายการในทะเบียน ISO" },
 ];
 

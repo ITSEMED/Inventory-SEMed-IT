@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BellOff, BellRing, CheckCircle2, ClipboardCheck, ArrowRight } from "lucide-react";
 import type { AlertItem, SuppressedAlert } from "@/lib/alerts";
-import { categoriesFor, ALERT_CATEGORY_BY_KEY, type AlertCategoryKey, type AlertCategoryMeta, type AlertSeverity } from "@/lib/alerts/registry";
+import { categoriesFor, ALERT_CATEGORY_BY_KEY, type AlertCategoryKey, type AlertCategoryMeta, type AlertSeverity, alertTitle } from "@/lib/alerts/registry";
 import { todayItems, todayCountOf, ageBuckets, dayGroups, daysSince, kpiMonthCounts } from "@/lib/alerts/board-view";
 import { unackAlert } from "@/lib/actions/alert-acks";
 import { AckDialog, type AckTarget } from "./ack-dialog";
 import { NxFx } from "@/components/nx/nx-fx";
 import "@/styles/nx-theme.css";
 import "./nx-alerts.css";
+import { usePolicy } from "@/components/policy-provider";
 
 /**
  * กระดาน /alerts ในธีม nx (ADR 0025) — แบบที่อนุมัติ: docs/mockups/alerts-nx-minimal-c.html
@@ -292,6 +293,7 @@ function SuppressedCard({ items, canAck }: { items: SuppressedAlert[]; canAck: b
 }
 
 export function NxAlerts({ data, canAck = false, todayKey }: { data: AlertsData; canAck?: boolean; /** วันนี้ตามเวลาไทย "yyyy-mm-dd" (คิดฝั่ง server) */ todayKey: string }) {
+  const policy = usePolicy();
   const hiddenRaw = useSyncExternalStore(subscribeHidden, readHidden, () => "[]");
   const hidden = useMemo(() => { try { return new Set(JSON.parse(hiddenRaw) as string[]); } catch { return new Set<string>(); } }, [hiddenRaw]);
   const [sevF, setSevF] = useState<AlertSeverity | null>(null);
@@ -323,7 +325,7 @@ export function NxAlerts({ data, canAck = false, todayKey }: { data: AlertsData;
       const items = data[m.key as ListKey];
       vis[m.key] = items;
       if (items.length === 0) { ok.push(shortTitle(m.title)); continue; }
-      list.push({ key: m.key, title: m.title, icon: m.icon, severity: m.severity, href: m.href, count: items.length, today: todayCountOf(m, items), items, meta: m });
+      list.push({ key: m.key, title: alertTitle(m, policy.alertWindows), icon: m.icon, severity: m.severity, href: m.href, count: items.length, today: todayCountOf(m, items, policy.redTierDays), items, meta: m });
     }
     if (!hidden.has(PM_KEY)) {
       if (data.notInspected > 0) list.push({ key: PM_KEY, title: "ยังไม่ตรวจ PM ปีนี้", icon: ClipboardCheck, severity: "info", href: "/pm", count: data.notInspected, today: 0, items: [] });
@@ -331,9 +333,9 @@ export function NxAlerts({ data, canAck = false, todayKey }: { data: AlertsData;
     }
     list.sort((a, b) => b.count - a.count);
     return { cats: list, okNames: ok, visibleData: vis };
-  }, [data, hidden, modules]);
+  }, [data, hidden, modules, policy]);
 
-  const today = useMemo(() => todayItems(visibleData), [visibleData]);
+  const today = useMemo(() => todayItems(visibleData, policy.redTierDays), [visibleData, policy.redTierDays]);
   const totals = useMemo(() => {
     const t: Record<AlertSeverity, { n: number; cats: number }> = { critical: { n: 0, cats: 0 }, warning: { n: 0, cats: 0 }, info: { n: 0, cats: 0 } };
     for (const c of cats) { t[c.severity].n += c.count; t[c.severity].cats++; }

@@ -33,4 +33,6 @@ export const PAGE_CACHE_TAGS = {
   dataQuality: "page:data-quality",
   // จอประชาสัมพันธ์ (Digital Signage) — manifest ต่อจอ (signage-server.ts) ล้างเมื่อแก้จอ/สื่อ/ตารางเปิด-ปิด/override
   signage: "signage",
+  // เกณฑ์และนโยบาย (/settings/policies) — ค่าตั้งก้อนเดียวที่ทุกหน้าอ่าน (getPolicy) · บันทึกแล้วล้างแท็กนี้พร้อมแท็กของข้อมูลที่คำนวณจากเกณฑ์
+  policy: "policy",
 } as const;

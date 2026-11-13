@@ -6,6 +6,7 @@ import {
   targetHost, uptimeOf, type ExpiryItem, type MonitorResult, type StripCell,
 } from "./monitor.pure";
 import { daysUntil } from "@/lib/utils";
+import { getPolicy } from "@/lib/policy/policy-server";
 
 /**
  * ข้อมูลของหน้า /network/monitor — หน้าจอ components/network/nx-monitor.tsx · action lib/actions/monitor.ts
@@ -56,6 +57,7 @@ function versionAtLeast(v: string | null, min: string): boolean {
 
 export async function getMonitorPageData(): Promise<MonitorPageData> {
   const now = new Date();
+  const policy = await getPolicy();
   const nowMs = now.getTime();
   const weekAgo = new Date(nowMs - 7 * 86400_000);
   const [services, checks, incidents, domains, contracts, vendors, probe] = await Promise.all([
@@ -136,7 +138,7 @@ export async function getMonitorPageData(): Promise<MonitorPageData> {
     domains: doms.map(({ d, c, expiresAt, price, billingCycle, vendorName }) => ({ id: d.id, name: d.name, expiresAt, vendorName, price, billingCycle, registeredAt: d.registeredAt, autoRenew: d.autoRenew, contractNo: c?.contractNo ?? null })),
     services: services.map((s) => ({ id: s.id, name: s.name, checkType: s.checkType, target: s.target, sslNotBefore: s.sslNotBefore, sslNotAfter: s.sslNotAfter, sslIssuer: s.sslIssuer, sslErrors: s.sslErrors })),
     contracts: [...linkedContracts.values()].map((c) => ({ id: c.id, contractNo: c.contractNo, title: c.title, endDate: c.endDate, vendorName: c.vendor?.name ?? c.vendorName, value: num(c.value), billingCycle: c.billingCycle })),
-  }, now);
+  }, now, { domainDays: policy.alertWindows.domain, certDays: policy.alertWindows.cert });
 
   const yearly = (v: number | null, cycle: string | null) => (v == null ? 0 : cycle === "monthly" ? v * 12 : cycle === "quarterly" ? v * 4 : cycle === "biennial" ? v / 2 : v);
   const yearlyCost = Math.round(

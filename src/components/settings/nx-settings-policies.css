@@ -1,0 +1,66 @@
+/*
+ * เกณฑ์และนโยบาย /settings/policies — ธีม nx · ตัวย่อ nxpol- (บนชิ้นส่วน nxcfg- ของ nx-settings-forms.css)
+ * แบบที่ผู้ใช้อนุมัติ 2569-11-13: แบบ A "ไม้บรรทัดนับถอยหลัง" รอบ 2 (docs/mockups/settings-policies-nx-a.src.html)
+ * ใช้คู่กับ nx-theme.css + nx-requests.css + nx-repair-report.css + nx-settings-forms.css
+ */
+.nxpol .nxr-wrap { display: grid; gap: 26px; }
+.nxpol-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxpol-jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 13.5px; text-decoration: none; }
+.nxpol-jump a:hover { color: var(--nx-text); border-color: var(--nx-line-hi); }
+.nxpol-jump a b { margin-left: 8px; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+
+/* ไม้บรรทัด: ซ้าย = ไกล (วันคงเหลือมาก) → ขวา = วันนี้ (0) */
+.nxpol-card { padding: 8px 22px 6px; }
+.nxpol-head, .nxpol-row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) auto; gap: 8px 22px; align-items: center; }
+.nxpol-head { padding: 14px 0 4px; }
+.nxpol-head > span:first-child { font-size: 13px; color: var(--nx-muted); }
+.nxpol-row { padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxpol-track { position: relative; height: 34px; min-width: 0; }
+.nxpol-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--nx-line-hi); }
+.nxpol-win { position: absolute; top: 9px; bottom: 9px; right: 0; border-radius: 8px; background: color-mix(in srgb, var(--nx-info) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nx-info) 45%, transparent); }
+.nxpol-dot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: rgb(var(--nx-w) / 0.28); }
+.nxpol-dot.in { background: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxpol-dot.red { background: var(--nx-crit); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-crit) 25%, transparent); }
+.nxpol-count { font-size: 13px; color: var(--nx-muted); }
+.nxpol-count strong { color: var(--nx-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxpol-count .up { color: var(--nx-info); }
+/* สเกลบนหัว */
+.nxpol-scale { position: relative; height: 22px; min-width: 0; }
+.nxpol-scale span { position: absolute; top: 0; translate: -50% 0; font-size: 12.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpol-scale span:last-child { translate: -100% 0; }
+/* แถวเส้นตั้ง: วันส่งสรุป + เลขแดง */
+.nxpol-esc-row { display: grid; gap: 10px; padding: 14px 0 16px; border-top: 1px solid var(--nx-line); }
+.nxpol-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-muted); }
+.nxpol-legend i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; }
+.nxpol-legend .w { background: color-mix(in srgb, var(--nx-info) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nx-info) 45%, transparent); }
+.nxpol-legend .d { width: 10px; height: 10px; border-radius: 50%; background: var(--nx-info); }
+.nxpol-legend .d.red { background: var(--nx-crit); }
+.nxpol-grp { margin: 0; padding: 16px 0 0; font-size: 13.5px; font-weight: 500; color: var(--nx-soft); border-top: 1px solid var(--nx-line); }
+.nxpol-esc-row + .nxpol-grp { border-top: 0; padding-top: 6px; }
+.nxpol-days { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nasx .nxpol-day, .nxpol-day { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; background: none; }
+.nasx .nxpol-day[aria-pressed="true"], .nxpol-day[aria-pressed="true"] { border-color: color-mix(in srgb, var(--nx-warn) 55%, transparent); color: var(--nx-text); background: color-mix(in srgb, var(--nx-warn) 10%, transparent); }
+.nxpol-day svg { width: 14px; height: 14px; }
+.nxpol-addday { display: inline-flex; gap: 6px; align-items: center; }
+.nxpol-addday .nxcfg-in { width: 92px; }
+.nxpol-sub { display: grid; gap: 2px; }
+.nxpol-sub b { font-size: 15px; font-weight: 500; }
+.nxpol-sub small { font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+
+/* หัว/ท้ายกระดาษ */
+
+/* ตัวเลขอื่น */
+
+@container nxr (max-width: 900px) {
+  .nxpol-head, .nxpol-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .nxpol-head > span:first-child { display: none; }
+  .nxpol-head .nxpol-scale { grid-column: 1 / -1; }
+  .nxpol-row .nxpol-track { grid-column: 1 / -1; grid-row: 2; }
+}
+@container nxr (max-width: 560px) {
+  .nxpol-card { padding: 6px 16px; }
+  .nxpol-row { grid-template-columns: minmax(0, 1fr); }
+  .nxpol-row .nxcfg-ctl { grid-row: 3; }
+}
+.nxpol-ex { font-size: 13px; color: var(--nx-muted); line-height: 1.6; }
+.nxpol-ex strong { color: var(--nx-text); font-weight: 500; }

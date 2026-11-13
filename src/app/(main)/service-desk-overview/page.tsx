@@ -18,6 +18,7 @@ import { accentVar, ChannelSlot, cvar, Duration, fmtAge, shortStream } from "@/c
 import { AllRequestsTable } from "./requests-table";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-service-desk.css";
+import { slaBandColor } from "@/lib/sla-band";
 
 export const dynamic = "force-dynamic";
 
@@ -340,7 +341,7 @@ function SlaRings({ points }: { points: SlaTrendPoint[] }) {
       <div className="nxsd-rings" role="img"
         aria-label={`ทันกำหนด SLA รายเดือน: ${points.map((p) => `${p.label} ${p.pct === null ? "ไม่มีใบที่ปิด" : `${p.pct}%`}`).join(", ")}`}>
         {points.map((p) => {
-          const color = p.pct === null ? "var(--nx-muted)" : p.pct >= 90 ? "var(--nx-ok)" : p.pct >= 70 ? "var(--nx-warn)" : "var(--nx-crit)";
+          const color = slaBandColor(p.pct);
           return (
             <div key={p.month} className={`nxsd-ring${p.pct !== null ? " on" : ""}`}
               title={p.pct === null ? `${p.label}: ไม่มีใบที่ปิด` : `${p.label}: ทันกำหนด ${p.onTime}/${p.closed} ใบ (${p.pct}%)`}>

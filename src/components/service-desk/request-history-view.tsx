@@ -11,6 +11,7 @@ import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import type { RequestHistoryRow } from "@/lib/request-history";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/service-desk/nx-history.css";
+import { slaBandColor } from "@/lib/sla-band";
 
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const PER_PAGE = 20;
@@ -121,7 +122,7 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
   const ticketCount = visible.filter((r) => r.ticketNo).length;
   const declinedCount = visible.filter((r) => r.declined).length;
   const RING = 2 * Math.PI * 38;
-  const p1Tone = p1?.pct == null ? "var(--nx-muted)" : p1.pct >= 90 ? "var(--nx-ok)" : p1.pct >= 70 ? "var(--nx-warn)" : "var(--nx-crit)";
+  const p1Tone = slaBandColor(p1?.pct);
 
   const filtered = month != null || range !== "all" || q.trim() !== "";
   const filterText = month != null ? `ปิดใน ${monthLabel(month)}` : RANGE_LABEL[range];

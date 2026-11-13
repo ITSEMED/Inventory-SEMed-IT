@@ -20,6 +20,7 @@ import { PhoneEntryDialog, type PhoneEntryDraft } from "./phone-entry-dialog";
 import type { DepartmentOption, PhoneEntry, SimRow, SiteOption } from "./types";
 import "@/styles/nx-theme.css";
 import "@/components/network/nx-phone.css";
+import { usePolicy } from "@/components/policy-provider";
 
 /**
  * ทะเบียนเบอร์โทร แบบ A "สมุดโทรศัพท์" (docs/mockups/phone-directory-nx-minimal.html)
@@ -209,6 +210,7 @@ export function NxPhoneDirectory({ sims, entries, departments, sites, assetOptio
   sims: SimRow[]; entries: PhoneEntry[]; departments: DepartmentOption[]; sites: SiteOption[]; assetOptions: SimAssetOption[];
   initialTab: Tab; initialDeskView: DeskView;
 }) {
+  const SIM_WINDOW_DAYS = usePolicy().alertWindows.sim;
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
   const [tab, setTabState] = useState<Tab>(initialTab);
@@ -312,7 +314,7 @@ export function NxPhoneDirectory({ sims, entries, departments, sites, assetOptio
       key: "exp", label: "วันหมดอายุ", sortValue: (s) => s.expiryDate ?? "9999", isNil: (s) => !s.expiryDate,
       render: (s) => {
         if (!s.expiryDate || s.daysLeft == null) return NIL;
-        const warn = isSimExpiring(s.daysLeft);
+        const warn = isSimExpiring(s.daysLeft, SIM_WINDOW_DAYS);
         return (
           <>
             <span className={warn ? `nxph-st ${s.daysLeft < 0 ? "crit" : "warn"}` : undefined}>{fmtExpiry(s.expiryDate)}</span>
@@ -331,11 +333,11 @@ export function NxPhoneDirectory({ sims, entries, departments, sites, assetOptio
     },
   ], []);
 
-  const simExpiring = simBase.filter((s) => isSimExpiring(s.daysLeft));
+  const simExpiring = simBase.filter((s) => isSimExpiring(s.daysLeft, SIM_WINDOW_DAYS));
   const simPriced = simBase.filter((s) => s.monthlyPrice != null);
   const countKind = (k: SimRow["kind"]) => simBase.filter((s) => s.kind === k).length;
   const simByStrip = simBase.filter((s) =>
-    simFilter === "all" ? true : simFilter === "exp" ? isSimExpiring(s.daysLeft) : simFilter === "priced" ? s.monthlyPrice != null : s.kind === simFilter);
+    simFilter === "all" ? true : simFilter === "exp" ? isSimExpiring(s.daysLeft, SIM_WINDOW_DAYS) : simFilter === "priced" ? s.monthlyPrice != null : s.kind === simFilter);
   const simRows = simByStrip.filter((s) => (owner === "co" ? s.companyOwned : owner === "pv" ? !s.companyOwned : true) && (!noHolder || !simHolder(s)));
 
   const simPane = (

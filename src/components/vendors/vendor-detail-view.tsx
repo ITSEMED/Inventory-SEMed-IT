@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { AUDIT_ACTION_LABEL, type AuditTrailRow } from "@/components/audit/audit-trail-list";
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { usePolicy } from "@/components/policy-provider";
 import { daysUntil, formatDate, formatDateTime } from "@/lib/utils";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
@@ -45,8 +45,6 @@ export type VendorProfile = {
 const TABS = ["contracts", "assets", "repairs", "spend", "log"] as const;
 type Tab = (typeof TABS)[number];
 const PAGE_SIZE = 20;
-/** เกณฑ์ "ใกล้หมดประกัน" — 90 วันตามขั้นแรกสุดของ ESCALATION_DAYS (ค่าเดียวกับการ์ดเดิมของหน้านี้) */
-const WARRANTY_SOON_DAYS = 90;
 
 const PROCUREMENT_STATUS_LABEL: Record<string, string> = {
   requested: "ขอมา", verified: "ตรวจแล้ว", approved: "อนุมัติแล้ว",
@@ -101,6 +99,8 @@ export function VendorDetailView({
   incidentWaitStats?: { count: number; avgMinutes: number | null; totalMinutes?: number };
   auditLog: AuditTrailRow[];
 }) {
+  // เกณฑ์ "ใกล้หมดอายุ" ของสัญญาและประกัน — /settings/policies (เดียวกับศูนย์แจ้งเตือน)
+  const { contract: CONTRACT_EXPIRY_WINDOW_DAYS, warranty: WARRANTY_SOON_DAYS } = usePolicy().alertWindows;
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [pending, start] = useTransition();
@@ -256,7 +256,7 @@ export function VendorDetailView({
           {kRows.map(({ c, d }) => {
             const startMs = new Date(c.startDate).getTime(), endMs = new Date(c.endDate).getTime();
             const passed = endMs > startMs ? Math.max(0, Math.min(100, ((nowMs - startMs) / (endMs - startMs)) * 100)) : 100;
-            const tone = contractTone(d);
+            const tone = contractTone(d, CONTRACT_EXPIRY_WINDOW_DAYS);
             const open = kOpen === c.id;
             const contact = [c.contactName, c.contactPhone, c.contactEmail].filter(Boolean).join(" · ");
             return (

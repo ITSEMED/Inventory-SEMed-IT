@@ -16,11 +16,12 @@ import { addLicenseManualSeat, deleteLicenseAddon, deleteLicenseManualSeat, reve
 import { addonActive, addonBase, addonEndISO, addonOneTime, addonTag, addonYearly, type AddonRow } from "@/lib/software/addons.pure";
 import { withVat } from "@/lib/software/annual-cost";
 import { formatDate } from "@/lib/utils";
-import { LICENSE_EXPIRING_DAYS, type LedgerHolder, type LicenseVerdictKind, type SeatLedger } from "@/lib/software/license-view.pure";
+import { type LedgerHolder, type LicenseVerdictKind, type SeatLedger } from "@/lib/software/license-view.pure";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
 import "./nx-software.css";
+import { usePolicy } from "@/components/policy-provider";
 
 export type DetailPlan = {
   id: number;
@@ -158,6 +159,7 @@ export function SoftwareDetailNxView({ detail: d, departments, computers, licens
   computers: Computer[];
   licenseTypes: string[];
 }) {
+  const LICENSE_EXPIRING_DAYS = usePolicy().alertWindows.license;
   const router = useRouter();
   const multi = d.plans.length > 1;
   const root = d.plans[0];

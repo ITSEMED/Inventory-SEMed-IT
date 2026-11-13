@@ -1,3 +1,5 @@
+import { VAT_PERCENT } from "@/lib/software/annual-cost";
+
 /**
  * เครื่องมือเปรียบเทียบราคา — ตรรกะคำนวณล้วน (ไม่มี IO/React/Prisma) ใช้ร่วมกันทั้งหน้าจอ ไดอะล็อก และใบพิมพ์ PDF
  * เพื่อให้ตัวเลขบนจอกับบนกระดาษที่เซ็นแล้วเป็นตัวเดียวกันเสมอ — ห้ามคำนวณซ้ำที่อื่น
@@ -15,7 +17,8 @@ export type VatMode = "exclusive" | "inclusive" | "none";
 
 export const MAX_ITEMS = 30;
 export const MAX_QUOTES = 8;
-export const DEFAULT_VAT_RATE = 7;
+/** อัตรา VAT ตั้งต้นของใบเสนอราคาใหม่ (%) — มาจากค่าเดียวของระบบ (software/annual-cost.ts) · แต่ละใบเก็บอัตราของตัวเอง */
+export const DEFAULT_VAT_RATE = VAT_PERCENT;
 
 export type Weights = { price: number; delivery: number; warranty: number; quality: number };
 export const DEFAULT_WEIGHTS: Weights = { price: 50, delivery: 15, warranty: 15, quality: 20 };

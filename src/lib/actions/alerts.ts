@@ -6,7 +6,8 @@ import { dismissedStillCounted, withoutDismissed, type BellAlertLists } from "@/
 import type { AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "./_session";
-import { RED_TIER_DAYS, isRedTier } from "@/lib/utils/alert-throttle";
+import { isRedTier } from "@/lib/utils/alert-throttle";
+import { getPolicy } from "@/lib/policy/policy-server";
 import { rankBellGroups } from "@/lib/alerts/bell-urgency";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
@@ -146,7 +147,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     // รายการที่ผู้ใช้กด "ล้าง" ไว้และยังค้างอยู่ หักออกจากเลขแดงของคนนี้ (bell-dismiss.ts) — รายการใหม่ยังนับสดจากจำนวนข้างบน
     // ใช้รายการจากแคชกลาง (getCachedAlerts 120 วิ ใช้ร่วมทุกคน) เฉพาะเมื่อเคยกดล้าง — คนที่ไม่เคยกดไม่มีงานเพิ่ม
     if (state.bellDismissed.length) {
-      const sub = dismissedStillCounted((await getCachedAlerts()) as unknown as Partial<BellAlertLists>, new Set(state.bellDismissed));
+      const sub = dismissedStillCounted((await getCachedAlerts()) as unknown as Partial<BellAlertLists>, new Set(state.bellDismissed), (await getPolicy()).redTierDays);
       for (const k of scope) redByScope[k] = Math.max(0, redByScope[k] - (sub[k] ?? 0));
     }
     let redCount = 0;
@@ -223,6 +224,7 @@ export async function getAlertSummary(): Promise<AlertSummary> {
     const op = await requireAuth();
     const [a, state] = await Promise.all([getCachedAlerts(), getOrCreateNotifyState(op.email!)]);
     const scope = resolveBellScope({ isSystemAdmin: op.isSystemAdmin, scoped: state.bellScoped, keys: state.bellScope });
+    const red = (await getPolicy()).redTierDays;
 
     const g = (
       key: string, label: string, tone: AlertTone, tier: AlertTier, href: string, items: AlertItem[]
@@ -253,15 +255,15 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("pdpaBreach", "เหตุละเมิด PDPA ยังไม่แจ้ง สคส.", "red", "today", "/pdpa?tab=breach", w("pdpaBreachUnreported", a.pdpaBreachUnreported)),
       g("pdpaRequest", "คำขอเจ้าของข้อมูลใกล้ครบ 30 วัน", "amber", "today", "/pdpa?tab=dsr", w("pdpaRequestDue", a.pdpaRequestDue)),
       // นับถอยหลังที่เข้าเกณฑ์แดงแล้ว (≤ RED_TIER_DAYS) — ไกลกว่านั้นอยู่กลุ่ม backlog ด้านล่าง
-      g("expirySoon", `ประกัน / SIM / แบต UPS ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, "sky", "today", "/alerts", [
-        ...w("warranty", a.warranty).filter((w) => isRedTier(w.days)),
-        ...w("sim", a.sim).filter((s) => isRedTier(s.days)),
-        ...w("upsBattery", a.upsBattery).filter((u) => isRedTier(u.days)),
-        ...w("software", a.software).filter((s) => isRedTier(s.days)),
-        ...w("componentWarranty", a.componentWarranty).filter((c) => isRedTier(c.days)),
-        ...w("ispContract", a.ispContract).filter((i) => isRedTier(i.days)),
-        ...w("contractExpiring", a.contractExpiring).filter((c) => isRedTier(c.days)),
-        ...w("domainExpiring", a.domainExpiring).filter((c) => isRedTier(c.days)),
+      g("expirySoon", `ประกัน / SIM / แบต UPS ใกล้หมด (≤${red} วัน)`, "sky", "today", "/alerts", [
+        ...w("warranty", a.warranty).filter((w) => isRedTier(w.days, red)),
+        ...w("sim", a.sim).filter((s) => isRedTier(s.days, red)),
+        ...w("upsBattery", a.upsBattery).filter((u) => isRedTier(u.days, red)),
+        ...w("software", a.software).filter((s) => isRedTier(s.days, red)),
+        ...w("componentWarranty", a.componentWarranty).filter((c) => isRedTier(c.days, red)),
+        ...w("ispContract", a.ispContract).filter((i) => isRedTier(i.days, red)),
+        ...w("contractExpiring", a.contractExpiring).filter((c) => isRedTier(c.days, red)),
+        ...w("domainExpiring", a.domainExpiring).filter((c) => isRedTier(c.days, red)),
       ]),
 
       // ── กองงานสะสม — เห็นได้แต่ไม่บวกเลขแดง ทำวันนี้ก็ไม่จบ ──
@@ -272,12 +274,12 @@ export async function getAlertSummary(): Promise<AlertSummary> {
       g("warrantyExpired", "ประกันหมดไปแล้ว", "slate", "backlog", "/alerts", w("warrantyExpired", a.warrantyExpired)),
       g("lowstock", "ของสิ้นเปลืองใกล้หมด", "slate", "backlog", "/stock", w("lowStock", a.lowStock)),
       g("expiryLater", "ประกัน / สัญญา ใกล้หมดในอีก 1–3 เดือน", "slate", "backlog", "/alerts", [
-        ...w("warranty", a.warranty).filter((w) => !isRedTier(w.days)),
-        ...w("componentWarranty", a.componentWarranty).filter((c) => !isRedTier(c.days)),
-        ...w("software", a.software).filter((s) => !isRedTier(s.days)),
-        ...w("ispContract", a.ispContract).filter((i) => !isRedTier(i.days)),
-        ...w("contractExpiring", a.contractExpiring).filter((c) => !isRedTier(c.days)),
-        ...w("domainExpiring", a.domainExpiring).filter((c) => !isRedTier(c.days)),
+        ...w("warranty", a.warranty).filter((w) => !isRedTier(w.days, red)),
+        ...w("componentWarranty", a.componentWarranty).filter((c) => !isRedTier(c.days, red)),
+        ...w("software", a.software).filter((s) => !isRedTier(s.days, red)),
+        ...w("ispContract", a.ispContract).filter((i) => !isRedTier(i.days, red)),
+        ...w("contractExpiring", a.contractExpiring).filter((c) => !isRedTier(c.days, red)),
+        ...w("domainExpiring", a.domainExpiring).filter((c) => !isRedTier(c.days, red)),
       ]),
     ];
 

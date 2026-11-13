@@ -6,6 +6,7 @@ import {
   HardDrive, ServerCrash, Unplug, Siren, ScrollText, Radar, MonitorOff, Activity, Globe2,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
+import type { AlertWindowKind } from "@/lib/policy/policy.pure";
 
 /**
  * นิยามของ alert ทุกหมวด — **แหล่งเดียว**
@@ -100,7 +101,20 @@ export type AlertCategoryMeta = {
   redRule: AlertRedRule;
   /** true = หมวดนับถอยหลังไกล ๆ ที่ digest ต้อง throttle ไม่ให้ส่งซ้ำทุกวัน */
   throttleDigest?: boolean;
+  /**
+   * หมวดนับถอยหลังที่หน้าต่างเตือนตั้งได้ที่ /settings/policies — ชื่อหมวดไม่ฝังจำนวนวันแล้ว
+   * แสดงพร้อมจำนวนวันด้วย alertTitle()/alertDigestLabel() (เดิมเขียน "(90 วัน)" ตายตัวในชื่อ)
+   */
+  windowKind?: AlertWindowKind;
 };
+
+/** ชื่อหมวดพร้อมหน้าต่างเตือนที่ตั้งไว้ เช่น "ประกันใกล้หมด (90 วัน)" */
+export function alertTitle(cat: AlertCategoryMeta, windows: Record<AlertWindowKind, number>): string {
+  return cat.windowKind ? `${cat.title} (${windows[cat.windowKind]} วัน)` : cat.title;
+}
+export function alertDigestLabel(cat: AlertCategoryMeta, windows: Record<AlertWindowKind, number>): string {
+  return cat.windowKind ? `${cat.digestLabel} (${windows[cat.windowKind]} วัน)` : cat.digestLabel;
+}
 
 const ALL: AlertSurface[] = ["dashboard", "today", "board", "bell", "digest"];
 /** เรื้อรัง/ไม่ด่วน — ไม่ขึ้นหน้าแรกและ /today เพราะจะกลบงานที่ต้องทำวันนี้ */
@@ -161,17 +175,17 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "nasLowSpace", title: "NAS พื้นที่เหลือต่ำกว่าเกณฑ์", digestLabel: "💾 NAS พื้นที่เหลือต่ำกว่าเกณฑ์", icon: HardDrive, severity: "warning", empty: "พื้นที่ NAS ยังเหลือเกินเกณฑ์", href: "/network/nas", surfaces: ALL, kind: "state", entity: "nas_volume", redRule: "always" },
 
   // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──
-  { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", digestLabel: "🔋 UPS เปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
-  { key: "sim", title: "SIM ใกล้หมดอายุ (30 วัน)", digestLabel: "📱 SIM ใกล้หมด (30 วัน)", icon: Signal, severity: "warning", empty: "ไม่มี SIM ใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
-  { key: "warranty", title: "ประกันใกล้หมด (90 วัน)", digestLabel: "🛡️ ประกันใกล้หมด (90 วัน)", icon: ShieldAlert, severity: "warning", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
-  { key: "componentWarranty", title: "ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", digestLabel: "🖥️ ประกันชิ้นส่วนคอมใกล้หมด (90 วัน)", icon: Cpu, severity: "warning", empty: "ไม่มีชิ้นส่วนที่ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "component", redRule: "byDays", throttleDigest: true },
-  { key: "ispContract", title: "สัญญา ISP ใกล้หมด (90 วัน)", digestLabel: "🌐 สัญญา ISP ใกล้หมด (90 วัน)", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด", href: "/network", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต", digestLabel: "🔋 UPS เปลี่ยนแบต", windowKind: "ups", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "sim", title: "SIM ใกล้หมดอายุ", digestLabel: "📱 SIM ใกล้หมด", windowKind: "sim", icon: Signal, severity: "warning", empty: "ไม่มี SIM ใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "warranty", title: "ประกันใกล้หมด", digestLabel: "🛡️ ประกันใกล้หมด", windowKind: "warranty", icon: ShieldAlert, severity: "warning", empty: "ไม่มีอุปกรณ์ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
+  { key: "componentWarranty", title: "ประกันชิ้นส่วนคอมใกล้หมด", digestLabel: "🖥️ ประกันชิ้นส่วนคอมใกล้หมด", windowKind: "component", icon: Cpu, severity: "warning", empty: "ไม่มีชิ้นส่วนที่ประกันใกล้หมด", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "component", redRule: "byDays", throttleDigest: true },
+  { key: "ispContract", title: "สัญญา ISP ใกล้หมด", digestLabel: "🌐 สัญญา ISP ใกล้หมด", windowKind: "isp", icon: Wifi, severity: "warning", empty: "ไม่มีสัญญา ISP ใกล้หมด", href: "/network", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
   // โดเมน + ใบรับรอง SSL ใกล้หมด (หมวดที่ 51) — ใบรับรองรอบ 90 วันที่ต่ออายุเองเตือนเฉพาะ <14 วัน · โฮสติ้ง/VPS อยู่ contractExpiring
   // entity "monitor": โดเมน = id ของโดเมน · ใบรับรอง = -id ของบริการ (buildDomainExpiryAlerts)
-  { key: "domainExpiring", title: "โดเมน/SSL ใกล้หมดอายุ (90 วัน)", digestLabel: "🌐 โดเมน/SSL ใกล้หมดอายุ (90 วัน)", icon: Globe2, severity: "warning", empty: "ไม่มีโดเมนหรือใบรับรองใกล้หมดอายุ", href: "/network/monitor", surfaces: ALL, kind: "countdown", entity: "monitor", redRule: "byDays", throttleDigest: true },
-  { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด (60 วัน)", digestLabel: "📄 สัญญา/MA ใกล้หมด (60 วัน)", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด", href: "/contracts", surfaces: ALL, kind: "countdown", entity: "contract", redRule: "byDays", throttleDigest: true },
-  { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด (90 วัน)", digestLabel: "💿 Software หมดอายุ (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ", href: "/software", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
-  { key: "softwareRegister", title: "ทะเบียนซอฟต์แวร์ ISO ใกล้หมดอายุ (90 วัน)", digestLabel: "📋 ทะเบียนซอฟต์แวร์ ISO ใกล้หมด (90 วัน)", icon: AppWindow, severity: "warning", empty: "ไม่มีรายการทะเบียนซอฟต์แวร์ใกล้หมดอายุ", href: "/software/register", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
+  { key: "domainExpiring", title: "โดเมน/SSL ใกล้หมดอายุ", digestLabel: "🌐 โดเมน/SSL ใกล้หมดอายุ", windowKind: "domain", icon: Globe2, severity: "warning", empty: "ไม่มีโดเมนหรือใบรับรองใกล้หมดอายุ", href: "/network/monitor", surfaces: ALL, kind: "countdown", entity: "monitor", redRule: "byDays", throttleDigest: true },
+  { key: "contractExpiring", title: "สัญญา/MA ใกล้หมด", digestLabel: "📄 สัญญา/MA ใกล้หมด", windowKind: "contract", icon: FileText, severity: "warning", empty: "ไม่มีสัญญาใกล้หมด", href: "/contracts", surfaces: ALL, kind: "countdown", entity: "contract", redRule: "byDays", throttleDigest: true },
+  { key: "software", title: "ลิขสิทธิ์ซอฟต์แวร์ใกล้หมด", digestLabel: "💿 Software หมดอายุ", windowKind: "license", icon: AppWindow, severity: "warning", empty: "ไม่มีซอฟต์แวร์ใกล้หมดอายุ", href: "/software", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
+  { key: "softwareRegister", title: "ทะเบียนซอฟต์แวร์ ISO ใกล้หมดอายุ", digestLabel: "📋 ทะเบียนซอฟต์แวร์ ISO ใกล้หมด", windowKind: "license", icon: AppWindow, severity: "warning", empty: "ไม่มีรายการทะเบียนซอฟต์แวร์ใกล้หมดอายุ", href: "/software/register", surfaces: ALL, kind: "countdown", entity: "software", redRule: "byDays", throttleDigest: true },
 
   // ── กองงานสะสม — ต้องเห็นและทยอยแก้ แต่ไม่ใช่ "ต้องทำวันนี้" จึงไม่บวกเลขแดง ──
   // วัดจากข้อมูลจริง: noOwner 92 + warrantyExpired 229 ถ้าเอาเข้าเลขแดง เลขจะค้างหลักร้อยตลอดเวลา
@@ -224,13 +238,13 @@ export type CountableAlerts = Partial<Record<AlertCategoryKey, { days?: number |
  * ของเดิมใน alerts.ts รวม warrantyExpired (229 รายการ) และ noOwner แบบกฎเก่า (343 รายการ) เข้าไปด้วย
  * เลขจึงอยู่หลักร้อยตลอดเวลาและไม่ได้บอกอะไรเลย
  */
-export function countRedTier(data: CountableAlerts): number {
+export function countRedTier(data: CountableAlerts, redTierDays: number): number {
   let n = 0;
   for (const c of ALERT_CATEGORIES) {
     if (c.redRule === "never") continue;
     const items = data[c.key];
     if (!items) continue;
-    n += c.redRule === "always" ? items.length : items.filter((i) => isRedTier(i.days)).length;
+    n += c.redRule === "always" ? items.length : items.filter((i) => isRedTier(i.days, redTierDays)).length;
   }
   return n;
 }

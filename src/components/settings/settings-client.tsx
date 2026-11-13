@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition, type CSSProperties } from 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck, GitPullRequestArrow, PenLine } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck, GitPullRequestArrow, PenLine, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -382,6 +382,8 @@ const SYSTEM_LINKS: SystemLink[] = [
   { href: "/settings/trash", label: "ถังขยะ (กู้คืน)", desc: "กู้คืนรายการที่ลบ — พนักงาน อุปกรณ์ คำร้อง คำขอเบิก โครงการงบ สัญญา ฯลฯ", icon: Trash2, category: "data" },
   { href: "/settings/bulk-import", label: "ส่งออก/นำเข้าอุปกรณ์+พนักงาน", desc: "ส่งออกเป็น Excel แก้ไขนอกระบบ แล้วนำเข้ากลับเป็นการอัปเดตของเดิม", icon: FileSpreadsheet, category: "data" },
 
+  // ค่าที่เดิมฝังในโค้ด (2569-11-13) — หน้าต่างเตือนล่วงหน้าต่อหมวด วันส่งสรุปซ้ำ เลขแดง รอบแบต UPS
+  { href: "/settings/policies", label: "เกณฑ์และนโยบาย", desc: "เริ่มเตือนประกัน/สัญญา/ลิขสิทธิ์/SIM ฯลฯ เมื่อเหลือกี่วัน · วันส่งสรุป Discord ซ้ำ · เลขแดงบนกระดิ่ง · รอบเปลี่ยนแบต UPS", icon: SlidersHorizontal, category: "notify" },
   { href: "/settings/lifecycle", label: "อายุใช้งานอุปกรณ์", desc: "กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อม", icon: Coins, category: "asset" },
   // ป้ายเดิม "พิกัด GPS สาขา" ไม่ครอบคลุม — หน้านี้จัดการสาขา/อาคาร/ห้องด้วย (sites/[id])
   { href: "/settings/sites", label: "สาขา อาคาร และห้อง", desc: "พิกัดบนแผนที่ · ห้องในแต่ละอาคาร (ใช้เลือกที่ตั้งอุปกรณ์)", icon: MapPin, category: "asset" },

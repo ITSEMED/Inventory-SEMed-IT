@@ -2,7 +2,6 @@
  * ตรรกะของหน้า /vendors ที่ไม่ผูกกับหน้าจอ — จัดกลุ่มร้านตามสิ่งที่เราใช้ ค้นหา เส้นเวลาสัญญา
  * หน้าจอ: src/components/vendors/nx-vendors.tsx · ไม่มี import จาก server/prisma (เทสต์รันตรง ๆ ได้)
  */
-import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 
 /** ป้ายไทยของแต่ละความสัมพันธ์ — คีย์ชุดเดียวกับ VENDOR_RELATIONS ใน actions/vendor.ts (ไฟล์ "use server" export ค่าคงที่ไม่ได้) */
 export const VENDOR_RELATION_LABEL: Record<string, string> = {
@@ -72,10 +71,11 @@ export type VendorView = VendorRow & {
   similar: boolean;
 };
 
-export function toVendorView(row: VendorRow, similarIds: Set<number>): VendorView {
+/** `contractWindowDays` = policy.alertWindows.contract (/settings/policies) */
+export function toVendorView(row: VendorRow, similarIds: Set<number>, contractWindowDays: number): VendorView {
   const usage = Object.values(row.use).reduce((sum, n) => sum + n, 0);
   const expired = row.contracts.filter((c) => c.daysLeft < 0).length;
-  const expiring = row.contracts.filter((c) => c.daysLeft >= 0 && c.daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS).length;
+  const expiring = row.contracts.filter((c) => c.daysLeft >= 0 && c.daysLeft <= contractWindowDays).length;
   const live = row.contracts.length - expired;
   const upcoming = row.contracts.filter((c) => c.daysLeft >= 0).map((c) => c.daysLeft);
   const buys = BUY_KEYS.some((k) => (row.use[k] ?? 0) > 0);
@@ -131,8 +131,8 @@ export function vendorInitials(name: string): string {
 }
 
 export type ContractTone = "ok" | "warn" | "crit";
-export const contractTone = (daysLeft: number): ContractTone =>
-  daysLeft < 0 ? "crit" : daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS ? "warn" : "ok";
+export const contractTone = (daysLeft: number, windowDays: number): ContractTone =>
+  daysLeft < 0 ? "crit" : daysLeft <= windowDays ? "warn" : "ok";
 export const contractDaysLabel = (daysLeft: number): string =>
   daysLeft < 0 ? `หมดแล้ว ${-daysLeft} วัน` : daysLeft === 0 ? "หมดอายุวันนี้" : `เหลือ ${daysLeft} วัน`;
 

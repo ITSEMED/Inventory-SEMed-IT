@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "./_session";
 import { getAlerts } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest } from "@/lib/notify";
+import { getPolicy } from "@/lib/policy/policy-server";
 import { getNotifyConfig } from "@/lib/notify-config";
 import { encrypt } from "@/lib/crypto";
 import { isPushConfigured } from "@/lib/push-vapid";
@@ -31,7 +32,7 @@ export async function sendTestDigest(): Promise<{ ok: boolean; error?: string; s
     await requireAdmin();
     const alerts = await getAlerts();
     const payload =
-      formatAlertsDigest(alerts) ?? {
+      formatAlertsDigest(alerts, await getPolicy()) ?? {
         embeds: [{
           title: "🔔 ทดสอบ Nexus",
           description: "ทดสอบการเชื่อมต่อ Discord สำเร็จ — ตอนนี้ไม่มีรายการแจ้งเตือนค้าง",

@@ -18,6 +18,7 @@ import { addonBase, addonYearly, type AddonRow } from "@/lib/software/addons.pur
 import { NX_DIALOG } from "@/components/design/design-actions";
 import "@/components/pm/nx-pm-dialogs.css";
 import "@/components/software/nx-software-dialogs.css";
+import { VAT_PERCENT } from "@/lib/software/annual-cost";
 
 /** แผนที่แพ็กเสริมผูกได้ — สิทธิ์ของแผนเอง (ไม่รวมแพ็กเสริม) ใช้โชว์ "สิทธิ์รวม" ระหว่างกรอก */
 export type AddonPlanOption = { id: number; name: string; baseTotal: number | null; endISO: string | null };
@@ -170,7 +171,7 @@ export function LicenseAddonDialog({ open, onOpenChange, softwareName, plans, ad
                   </div>
                   <label className="nxsf-vat">
                     <input type="checkbox" checked={f.priceIncludesVat} onChange={(e) => set("priceIncludesVat", e.target.checked)} />
-                    <span>ราคานี้รวม VAT แล้ว<small>ระบบหัก VAT 7% ออกก่อนคิดค่าใช้จ่ายต่อปี</small></span>
+                    <span>ราคานี้รวม VAT แล้ว<small>ระบบหัก VAT {VAT_PERCENT}% ออกก่อนคิดค่าใช้จ่ายต่อปี</small></span>
                   </label>
                 </>
               )}

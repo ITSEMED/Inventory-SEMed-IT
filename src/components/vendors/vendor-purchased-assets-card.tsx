@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/data-table";
 import { formatDate, formatCurrency, cn, daysUntil } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
+import { usePolicy } from "@/components/policy-provider";
 
 // เกณฑ์ที่เริ่มโชว์ช่องค้นหา — ร้านที่ขายของให้เยอะ (บ่อยครั้งคือร้านหลัก) กลายเป็นการ์ดยาวไล่สายตาไม่จบ
 const SEARCH_THRESHOLD = 6;
@@ -20,15 +21,14 @@ export type PurchasedAsset = {
   categoryName: string; purchasePrice: number | null; dateAdded: string | null; warrantyEnd: string | null;
 };
 
-/** เกณฑ์ "ใกล้หมดประกัน" — ใช้ 90 วันตามขั้นแรกสุดของ ESCALATION_DAYS ในระบบแจ้งเตือน */
-const WARRANTY_SOON_DAYS = 90;
 
-function warrantyState(warrantyEnd: string | null, nowMs: number): { kind: "none" | "active" | "soon" | "expired"; days: number | null } {
+/** `soonDays` = policy.alertWindows.warranty (/settings/policies) */
+function warrantyState(warrantyEnd: string | null, nowMs: number, soonDays: number): { kind: "none" | "active" | "soon" | "expired"; days: number | null } {
   if (!warrantyEnd) return { kind: "none", days: null };
   // นับเป็นวันตามปฏิทินไทย — Math.ceil ของชั่วโมงที่เหลือคลาดได้ 1 วันตามเวลาที่เปิดหน้า
   const days = daysUntil(warrantyEnd, new Date(nowMs)) ?? 0;
   if (days < 0) return { kind: "expired", days };
-  if (days <= WARRANTY_SOON_DAYS) return { kind: "soon", days };
+  if (days <= soonDays) return { kind: "soon", days };
   return { kind: "active", days };
 }
 
@@ -39,8 +39,9 @@ function warrantyState(warrantyEnd: string | null, nowMs: number): { kind: "none
  * nowMs รับเข้ามาจากฝั่ง server แทนการเรียก Date.now() ตอน render (กัน hydration mismatch — DESIGN.md ข้อ 7)
  */
 export function VendorPurchasedAssetsCard({ assets, nowMs }: { assets: PurchasedAsset[]; nowMs: number }) {
+  const WARRANTY_SOON_DAYS = usePolicy().alertWindows.warranty;
   const [q, setQ] = useState("");
-  const expiringSoon = assets.filter((a) => warrantyState(a.warrantyEnd, nowMs).kind === "soon").length;
+  const expiringSoon = assets.filter((a) => warrantyState(a.warrantyEnd, nowMs, WARRANTY_SOON_DAYS).kind === "soon").length;
   const needle = q.trim().toLowerCase();
   const visible = needle
     ? assets.filter((a) => `${a.assetId} ${a.label} ${a.categoryName}`.toLowerCase().includes(needle))
@@ -99,7 +100,7 @@ export function VendorPurchasedAssetsCard({ assets, nowMs }: { assets: Purchased
       {visible.length > 0 && (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {pagedVisible.map((a) => {
-            const w = warrantyState(a.warrantyEnd, nowMs);
+            const w = warrantyState(a.warrantyEnd, nowMs, WARRANTY_SOON_DAYS);
             return (
               <Link
                 key={a.id}

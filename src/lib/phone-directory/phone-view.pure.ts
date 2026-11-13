@@ -73,5 +73,5 @@ export function daysLeftLabel(days: number): string {
 }
 
 /** ซิมที่ต้องต่ออายุ: เหลือไม่เกิน 30 วัน หรือเลยกำหนดแล้ว (เกณฑ์เดียวกับกฎธุรกิจข้อ 6) */
-export const SIM_EXPIRY_WARN_DAYS = 30;
-export const isSimExpiring = (daysLeft: number | null) => daysLeft != null && daysLeft <= SIM_EXPIRY_WARN_DAYS;
+/** SIM ใกล้หมด = เหลือไม่เกิน `windowDays` วัน — policy.alertWindows.sim (/settings/policies) */
+export const isSimExpiring = (daysLeft: number | null, windowDays: number) => daysLeft != null && daysLeft <= windowDays;

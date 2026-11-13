@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { getAlerts, ALERT_QUERY_CAP } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest, formatAlertsDigestText } from "@/lib/notify";
+import { getPolicy } from "@/lib/policy/policy-server";
 import { cleanupAgentComputersRetention } from "@/lib/agent-computers/retention";
 import { syncM365Licenses } from "@/lib/m365-sync";
 import { deactivateDueResignedLogins } from "@/lib/employees/offboard";
@@ -86,8 +87,9 @@ export async function GET(request: NextRequest) {
     // เดิม catch เงียบสนิท — reaper พังต่อเนื่องได้โดยไม่มีสัญญาณอะไรเลย ทั้งที่ ALERT_QUERY_CAP
     // (src/lib/alerts.ts) ตั้งใจพึ่งพาว่า reaper ทำงานอยู่เพื่อไม่ให้ ack เก่าค้างบัง alert ใหม่
     try { reaped = await reapAlertAcks(alerts); } catch (e) { console.error("alert ack reap failed:", (e as Error).message); }
-    const discordPayload = formatAlertsDigest(alerts);
-    const telegramText = formatAlertsDigestText(alerts);
+    const policy = await getPolicy();
+    const discordPayload = formatAlertsDigest(alerts, policy);
+    const telegramText = formatAlertsDigestText(alerts, policy);
     if (!discordPayload && !telegramText) return NextResponse.json({ success: true, sent: false, reason: "no alerts", reaped });
     // ยิงทั้งสองช่องทางพร้อมกัน — ช่องไหนไม่ได้ตั้งค่าไว้จะคืน ok:false เงียบๆ (เห็นได้ในตารางประวัติการส่ง) ไม่ทำให้อีกช่องพลอยไม่ส่ง
     const [discordResult, telegramResult] = await Promise.all([
