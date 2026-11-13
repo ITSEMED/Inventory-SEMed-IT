@@ -7,7 +7,7 @@
 - ผู้ใช้สั่งย้ายเพราะ PC-CLICKUP2 เปิด 24 ชม. (เครื่องสแกนของโรงพยาบาล = เครื่องตรวจของ `/network/monitor` ด้วย)
 - **ทำแล้ว** (สคริปต์ครั้งเดียว + audit 2 แถว): อนุมัติ Agent PC-CLICKUP2 (AgentDevice id 38158, MSI MS-7E61, 192.168.1.76, Agent 1.10.1) · ผูกกับทรัพย์สิน **15001012** (ผู้ใช้เลือก — ชื่อในทะเบียนยังเป็น PC-50-03) · ปลด PC-50-01 (id 539) ตั้ง PC-CLICKUP2 เป็นเครื่องสแกน HOSPITAL · PC-50-01 ถอนงาน `AgentComputers-IpScan`/`IpScanPoll` เองแล้ว (log 15:20:41)
 - **ยืนยันแล้ว**: PC-CLICKUP2 heartbeat 15:28 น. แล้วส่งผลตรวจบริการรอบแรกครบ (ทุกตัว up ยกเว้นเว็บโรงเรียน slow) — ยังไม่ได้ดูผลสแกน IP รอบแรกจากเครื่องนี้ (รอบตั้งเวลาถัดไปทุกต้นชั่วโมง)
-- **ผู้ใช้ต้องทำเอง** (ไม่ทำ = VLAN 20/100 ขึ้นแดง "ดึงข้อมูลไม่ได้" แต่ VLAN 1 และการเฝ้าดูบริการทำงานปกติ): ① FortiGate → REST API Admin `ip-scanner` → Trusted Host เปลี่ยนเป็น `192.168.1.76/32` ② บน PC-CLICKUP2 รัน `-Mode setup-fortigate` (ขั้นตอนในหัวข้อ "ติดตั้งเครื่องสแกน" ข้อ 2 ใช้ token เดิมได้) ③ จอง IP .76 ให้ PC-CLICKUP2 บน DHCP (IP ต้องคงที่) ④ ลบ `C:\ProgramData\AgentComputers\fortigate.json` บน PC-50-01 (มี token อยู่ ไม่ได้ใช้แล้ว)
+- **FortiGate ย้ายครบแล้ว (2569-11-13 17:33)**: ผู้ใช้แก้ Trusted Host เป็น .76/32 + รัน setup-fortigate บน PC-CLICKUP2 แล้ว · "สแกนตอนนี้" ผ่านครบ 3 วง (VLAN 1 = 124 · VLAN 20 = 19 · VLAN 100 = 19 · ไม่มี error) · **ค้าง**: ลบ `C:\ProgramData\AgentComputers\fortigate.json` บน PC-50-01 (มี token ไม่ได้ใช้แล้ว — Claude ลบเองไม่ได้ ผู้ใช้ต้องลบ) · จอง IP .76 ใน DHCP (ผู้ใช้แจ้งว่าทำแล้ว ยังไม่ได้ตรวจ)
 
 ## หลายสาขา (2569-10-26 — แบบ A ที่ผู้ใช้เลือก: `docs/mockups/ip-scanner-branches.src.html` · แบบ B ที่ไม่เลือก: `ip-scanner-branches-b.src.html`)
 
