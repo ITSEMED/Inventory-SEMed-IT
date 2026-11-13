@@ -118,6 +118,8 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
           isIssue && { label: "ผู้เบิก", value: requester },
           isIssue && { label: "แผนกที่เบิก", value: t.department?.name ?? "" },
           isIssue && t.issueType && { label: "ประเภทการเบิก", value: t.issueType === "customer" ? "ส่งมอบให้ลูกค้า" : "ใช้ในองค์กร" },
+          // S/N รายชิ้นที่กรอกตอนจ่ายแบบของสิ้นเปลือง/ส่งมอบให้ลูกค้า (src/lib/stock-serials.ts) — ไม่ได้กรอก = ไม่แสดง
+          t.serialNos.length > 0 && { label: `S/N (${t.serialNos.length} ชิ้น)`, value: t.serialNos.join(", ") },
           { label: "ลูกค้า / หน่วยงานที่รับ", value: t.recipientOrg ?? "" },
           { label: "ประเภทข้อมูลที่ส่ง", value: t.dataCategory ?? "" },
           { label: "ผู้อนุมัติ", value: approverName ?? "" },
