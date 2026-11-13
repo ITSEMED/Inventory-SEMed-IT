@@ -487,8 +487,8 @@ export function PmTaskPanel({
             <section className="nxpm-panel nxpm-box" aria-label="การจัดการอื่น">
               <h2>การจัดการอื่น</h2>
               <div className="nxpm-set">
-                <span>พิมพ์ใบบันทึกผล<small>พิมพ์ลงแบบฟอร์มที่ตั้งค่าไว้ ใช้ได้ทุกสถานะ</small></span>
-                <a href={`/api/pm/${schedule.id}/overlay-pdf`} target="_blank" rel="noopener noreferrer" className="nxr-btn"><Printer aria-hidden="true" />พิมพ์</a>
+                <span>พิมพ์ใบบันทึกผล<small>ใช้แบบฟอร์มที่ตั้งค่าไว้ ถ้ายังไม่ตั้งระบบจัดหน้าให้ · ใช้ได้ทุกสถานะ</small></span>
+                <Link href={`/pm/task/${encodeURIComponent(schedule.pmNo)}/print`} className="nxr-btn"><Printer aria-hidden="true" />พิมพ์</Link>
               </div>
               {done && canCreate && (
                 <div className="nxpm-set">

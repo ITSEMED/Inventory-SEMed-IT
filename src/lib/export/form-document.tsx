@@ -67,6 +67,12 @@ export type FormSpec = {
   accent?: string;
   /** ทิศทางกระดาษ — ไม่ใส่ = portrait เดิม (ค่าเริ่มต้นของฟอร์มส่วนใหญ่) */
   orientation?: "portrait" | "landscape";
+  /** ทิศทางกระดาษรายหน้า (index = หน้าตามการแบ่งด้วย pageBreakBefore) — ไม่ใส่/ช่องว่าง = ใช้ `orientation`
+   *  เป็น array ไม่ใช่ฟังก์ชัน เพราะ spec ถูกส่งจาก server component ลงหน้าพิมพ์ (ต้อง serialize ได้) */
+  pageOrientation?: ("portrait" | "landscape" | null)[];
+  /** false = ไม่พิมพ์ "หน้า x/y" ที่หัวกระดาษ (นับตามกลุ่ม pageBreakBefore ไม่ใช่แผ่นจริง — ใช้คู่กับ footerLeft/footerRight
+   *  ซึ่งนับเลขหน้าจากแผ่นจริง เมื่อเนื้อหาบางหน้าล้นเป็นหลายแผ่น) */
+  headerPageCount?: boolean;
   /** ให้ช่องเซ็นขึ้นหน้าใหม่พร้อมเนื้อหาชิ้นสุดท้ายเสมอ (ส่วนข้อความทั้งส่วน หรือแถวสุดท้ายของตาราง)
    *  ไม่ใส่ = พฤติกรรมเดิม: เนื้อหาเต็มหน้าพอดีแล้วช่องเซ็นตกไปอยู่หน้าถัดไปลำพัง ไม่มีเนื้อหากำกับ */
   keepSignaturesWithLastSection?: boolean;
@@ -316,7 +322,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
   return (
     <Document title={spec.title} author={spec.org}>
       {pages.map((pageSections, pi) => (
-        <Page key={pi} size="A4" orientation={spec.orientation ?? "portrait"} style={st.page}>
+        <Page key={pi} size="A4" orientation={spec.pageOrientation?.[pi] ?? spec.orientation ?? "portrait"} style={st.page}>
           {/* หัวฟอร์ม — ซ้ำทุกหน้า (เลขที่เอกสาร/วันที่เดียวกันตลอดฉบับ) */}
           <View style={st.header}>
             {spec.logo ? (
@@ -340,7 +346,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
                 accent ? <Text style={st.formCodeChip}>{safeText(spec.formCode)}</Text> : <Text style={st.formCode}>{safeText(spec.formCode)}</Text>
               ) : null}
               {spec.date ? <Text style={st.date}>{safeText(`วันที่: ${spec.date}`)}</Text> : null}
-              {pages.length > 1 ? <Text style={st.date}>{safeText(`หน้า ${pi + 1}/${pages.length}`)}</Text> : null}
+              {pages.length > 1 && spec.headerPageCount !== false ? <Text style={st.date}>{safeText(`หน้า ${pi + 1}/${pages.length}`)}</Text> : null}
             </View>
           </View>
 

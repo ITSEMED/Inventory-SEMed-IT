@@ -318,6 +318,8 @@ export function PmOverviewNx({
                         <p><b>{r.title}</b>{place ? ` · ${place}` : ""} · กำหนด {shortDate(r.dueKey)} · {mk.note}</p>
                         <div className="nxpm-in-round">{ts.map(mini)}</div>
                         <div className="nxpm-acts">
+                          <Link href={`/pm/round/${encodeURIComponent(r.batchNo)}/print`} className="nxr-btn"><Printer aria-hidden="true" />พิมพ์สรุปรอบ</Link>
+                          <Link href={`/pm/round/${encodeURIComponent(r.batchNo)}/print?devices=1`} className="nxr-btn"><Printer aria-hidden="true" />สรุป + ใบรายเครื่อง</Link>
                           {canCreate && mk.full && <CopyPmRoundDialog source={{ kind: "batch", id: r.id }} subject={`${r.batchNo} ${r.title}`} variant="button" />}
                           {canDelete && <button type="button" className="nxr-btn dng" disabled={deleting} onClick={() => removeRound(r, ts.length)}><Trash2 aria-hidden="true" />ลบทั้งรอบ</button>}
                         </div>
@@ -396,7 +398,7 @@ export function PmOverviewNx({
                         </td>
                         <td><span className="k">ผู้รับผิดชอบ</span>{t.assignedToName ?? "ยังไม่ระบุ"}</td>
                         <td>
-                          <a href={`/api/pm/${t.id}/overlay-pdf`} target="_blank" rel="noopener noreferrer" className="nxpm-ic" aria-label={`พิมพ์ใบบันทึกผล ${t.pmNo}`} title="พิมพ์ใบบันทึกผล" onClick={(e) => e.stopPropagation()}><Printer aria-hidden="true" /></a>
+                          <Link href={`/pm/task/${encodeURIComponent(t.pmNo)}/print`} className="nxpm-ic" aria-label={`พิมพ์ใบบันทึกผล ${t.pmNo}`} title="พิมพ์ใบบันทึกผล" onClick={(e) => e.stopPropagation()}><Printer aria-hidden="true" /></Link>
                         </td>
                       </tr>
                     ))}
