@@ -25,6 +25,8 @@ export type StockLedgerRow = {
   adjustSign: 1 | -1 | 0 | null;
   /** เลขที่เอกสาร ราคา ประกัน หมายเหตุ ผู้บันทึก */
   extra: string | null;
+  /** S/N รายชิ้นที่จ่ายแบบของสิ้นเปลือง/ส่งมอบให้ลูกค้า — ว่าง = ไม่ได้กรอก (StockTransaction.serialNos) */
+  serialNos?: string[];
 };
 
 const TYPE_LABEL: Record<StockLedgerRow["type"], string> = { receive: "รับเข้า", issue: "จ่ายออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด", issue_cancelled: "จ่ายออก (ยกเลิกแล้ว)", cancel: "ยกเลิกรายการเบิก" };
@@ -76,6 +78,9 @@ export function StockLedgerNx({ rows }: { rows: StockLedgerRow[] }) {
                       {adjust ? `ปรับยอดเป็น ${r.balanceAfter.toLocaleString()}` : TYPE_LABEL[r.type]}
                       {r.detail && <div className="mu">{r.href ? <Link href={r.href} style={{ color: "inherit", textUnderlineOffset: 3 }}>{r.detail}</Link> : r.detail}</div>}
                       {r.extra && <div className="mu">{r.extra}</div>}
+                      {r.serialNos && r.serialNos.length > 0 && (
+                        <ul className="nxsk-sn" aria-label="S/N ที่จ่าย">{r.serialNos.map((s) => <li key={s} translate="no">{s}</li>)}</ul>
+                      )}
                     </td>
                     <td className="num in" data-l="รับ">{plus ? `+${n}` : ""}</td>
                     <td className="num out" data-l="จ่าย" style={r.type === "issue_cancelled" ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>{minus ? `−${n}` : ""}</td>

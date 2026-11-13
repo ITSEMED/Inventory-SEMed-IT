@@ -3570,6 +3570,9 @@ model StockTransaction {
   /// เก็บเป็น Int เปล่า (ไม่ทำ relation) ตามแบบ oldAssetId/createdAssetId ใน ProcurementRequestItem —
   /// ฝั่งนั้นตั้งใจไม่เพิ่ม back-relation array เพื่อไม่ให้โมเดลพ่วงกันเยอะเกิน batch-fetch เอาทีหลังแทน
   procurementRequestItemId Int?            @map("procurement_request_item_id")
+  /// S/N รายชิ้นที่จ่ายออกไป — ไม่บังคับ ใช้เฉพาะ issue แบบของสิ้นเปลือง/ส่งมอบให้ลูกค้า (เช่น แฟลชไดรฟ์ที่ให้ลูกค้า)
+  /// แบบจ่ายให้พนักงาน S/N อยู่ที่ Asset.serialNo ของเครื่องที่สร้างแทน · ตรวจด้วย normalizeIssueSerials() (src/lib/stock-serials.ts)
+  serialNos                String[]        @default([]) @map("serial_nos")
 
   stockItem    StockItem     @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
   employee     Employee?     @relation(fields: [employeeId], references: [id])

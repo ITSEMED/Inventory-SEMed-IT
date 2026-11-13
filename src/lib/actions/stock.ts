@@ -15,6 +15,7 @@ import { compressImage } from "@/lib/image-upload";
 import { cancelIssueInTx } from "@/lib/stock/cancel-issue";
 import { OPEN_TICKET_WHERE, repairTicketPartsBlockReason } from "@/lib/repair-status";
 import { oldAssetDispositionBlockReason } from "@/lib/stock/replace-old-asset.pure";
+import { normalizeIssueSerials } from "@/lib/stock-serials";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -349,6 +350,8 @@ export async function issueStock(input: {
    *  จะถูกรายงานเหมารวมว่า "ใช้ในองค์กร" อยู่ดี (ทุก filter เขียนเป็น !== "customer")
    *  แต่ query ที่กรองที่ระดับ DB ตีความ null ไม่เหมือนกัน — เขียนให้ชัดปลอดภัยกว่า */
   issueType?: StockIssueType | null;
+  /** S/N รายชิ้นที่จ่าย — ไม่บังคับ (src/lib/stock-serials.ts) */
+  serialNos?: string[] | null;
 }): Promise<ActionResult> {
   return moveStock({ ...input, issueType: input.issueType ?? "internal", txnType: "issue", delta: -Math.abs(input.quantity) });
 }
@@ -491,10 +494,14 @@ export async function issueStockToCustomer(input: {
   note?: string | null;
   /** รายการในคำขอเบิกที่ทำให้เกิดการส่งมอบนี้ — ไม่บังคับ */
   procurementRequestItemId?: number | null;
+  /** S/N รายชิ้นที่ส่งมอบ — ไม่บังคับ (src/lib/stock-serials.ts) */
+  serialNos?: string[] | null;
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
     if (!input.recipientOrg?.trim()) return { ok: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
+    const sn = normalizeIssueSerials(input.serialNos, input.quantity);
+    if (!sn.ok) return { ok: false, error: sn.error };
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     const { email } = await requireCap("stock:create");
     const moved = await prisma.$transaction(async (tx) => {
@@ -522,6 +529,7 @@ export async function issueStockToCustomer(input: {
           approvedBy: input.approvedById ?? null,
           approverName: input.approverName?.trim() || null,
           procurementRequestItemId: input.procurementRequestItemId ?? null,
+          serialNos: sn.serials,
         },
       });
       return { name: item.name, unit: item.unit, onHand: newOnHand };
@@ -529,7 +537,7 @@ export async function issueStockToCustomer(input: {
     await syncLowStockAlert(input.stockItemId);
     await logAudit({
       entity: "stock_item", entityId: input.stockItemId, entityRef: moved.name, action: "update", byEmail: email,
-      summary: `ส่งมอบให้ลูกค้า ${moved.name} ${input.quantity} ${moved.unit} → ${input.recipientOrg.trim()} (คงเหลือ ${moved.onHand})`,
+      summary: `ส่งมอบให้ลูกค้า ${moved.name} ${input.quantity} ${moved.unit} → ${input.recipientOrg.trim()} (คงเหลือ ${moved.onHand})${sn.serials.length ? ` · S/N ${sn.serials.join(", ")}` : ""}`,
     });
     revalidateStock(input.stockItemId);
     return { ok: true };
@@ -834,9 +842,13 @@ async function moveStock(input: {
   partWarrantyEnd?: string | null;
   procurementRequestItemId?: number | null;
   issueType?: StockIssueType | null;
+  /** S/N รายชิ้น (เฉพาะ issue) — ไม่บังคับ ตรวจด้วย normalizeIssueSerials */
+  serialNos?: string[] | null;
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
+    const sn = normalizeIssueSerials(input.txnType === "issue" ? input.serialNos : null, input.quantity);
+    if (!sn.ok) return { ok: false, error: sn.error };
     const { email } = await requireCap("stock:update");
     // เบิกเข้าใบซ่อมได้เฉพาะใบที่ยังเปิดอยู่ — เดิมไม่เช็คเลย เบิกเข้าใบที่ยกเลิก/ลบ/รับคืนแล้วได้
     if (input.repairTicketId != null) {
@@ -892,6 +904,7 @@ async function moveStock(input: {
           note: input.note ?? null,
           vendorId: input.vendorId ?? null,
           unitPrice: txnUnitPrice,
+          serialNos: sn.serials,
           warrantyEnd: input.txnType === "receive" && input.warrantyEnd ? parseDateInput(input.warrantyEnd) : null,
           repairTicketId: input.repairTicketId ?? null,
           partWarrantyEnd: input.partWarrantyEnd ? parseDateInput(input.partWarrantyEnd) : null,
@@ -913,7 +926,7 @@ async function moveStock(input: {
     const verb = input.txnType === "receive" ? "รับเข้า" : input.txnType === "issue" ? "เบิก" : "รับคืน";
     await logAudit({
       entity: "stock_item", entityId: input.stockItemId, entityRef: moved.name, action: "update", byEmail: email,
-      summary: `${verb} ${moved.name} ${input.quantity} ${moved.unit}${ticket ? ` เข้าใบซ่อม ${ticket.ticketNo}` : ""} (คงเหลือ ${moved.onHand})`,
+      summary: `${verb} ${moved.name} ${input.quantity} ${moved.unit}${ticket ? ` เข้าใบซ่อม ${ticket.ticketNo}` : ""} (คงเหลือ ${moved.onHand})${sn.serials.length ? ` · S/N ${sn.serials.join(", ")}` : ""}`,
     });
     return { ok: true };
   } catch (e) {

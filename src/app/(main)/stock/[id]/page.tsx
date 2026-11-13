@@ -151,6 +151,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
         warranty ? `ประกันถึง ${formatDate(warranty)}` : null,
         t.note,
       ].filter(Boolean).join(" · ") || null,
+      serialNos: t.serialNos,
     };
   });
 

@@ -352,3 +352,6 @@ a.nxsk-li:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .nxsk-miss button::after { content: ""; position: absolute; inset: -7px -2px; }
 .nasx .nxsk-miss button:hover { border-style: solid; }
 .nasx button.nxsk-th.none { background: transparent; }
+/* S/N ที่จ่ายใต้รายการในสมุดความเคลื่อนไหว (stock-ledger-nx.tsx — docs/mockups/issue-serial-a.html) */
+.nxsk-sn { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.nxsk-sn li { font-family: var(--nx-mono); font-size: 13px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--nx-line); color: var(--nx-text); overflow-wrap: anywhere; }

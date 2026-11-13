@@ -24,6 +24,7 @@ import { adjustStock, issueStock, issueStockToCustomer, issueStockToInternal, de
 import { cn } from "@/lib/utils";
 import { NX_DIALOG } from "@/components/design/design-actions";
 import { QtyStepper, StockMath, StockPlate, lowStockNote, type StockPlateInfo } from "./stock-dialog-parts";
+import { resizeSerials } from "@/lib/stock-serials";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -119,11 +120,12 @@ export function StockRowActions({
   const issueQtyNum = Number(issueForm.qty);
   const issueQty = issueForm.qty !== "" && Number.isInteger(issueQtyNum) && issueQtyNum >= 1 && issueQtyNum <= onHand ? issueQtyNum : null;
   const issueCut = issueForm.mode === "internal" ? 1 : issueQty;
+  const issueSnFilled = resizeSerials(issueForm.serialNos, issueQty ?? 0).filter((x) => x.trim() !== "").length;
   const adjustNum = newOnHand !== "" && Number.isInteger(Number(newOnHand)) && Number(newOnHand) >= 0 ? Number(newOnHand) : null;
 
   function submitIssue(e: React.FormEvent) {
     e.preventDefault();
-    const errs = validateIssueForm(issueForm);
+    const errs = validateIssueForm(issueForm, issueQty ?? 0);
     if (issueForm.mode !== "internal" && issueQty == null) errs.qty = onHand > 0 ? `จ่ายได้ 1–${onHand.toLocaleString()} ${unit}` : "ของหมด จ่ายออกไม่ได้";
     setIssueErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: issueSummaryRef }); return; }
@@ -134,6 +136,7 @@ export function StockRowActions({
         employeeId: issueForm.emp?.id ?? null,
         departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
         documentNo: issueForm.documentNo || null, note: issueForm.note || null, txnDate: issueForm.txnDate || null,
+        serialNos: resizeSerials(issueForm.serialNos, issueQty!),
       }), "บันทึกการจ่ายของเรียบร้อย");
     } else if (issueForm.mode === "customer") {
       run(() => issueStockToCustomer({
@@ -144,6 +147,7 @@ export function StockRowActions({
         approvedById: issueForm.approverEmp?.id ?? null,
         approverName: issueForm.approverEmp?.fullName ?? null,
         documentNo: issueForm.documentNo || null, note: issueForm.note || null, txnDate: issueForm.txnDate || null,
+        serialNos: resizeSerials(issueForm.serialNos, issueQty!),
       }), "บันทึกการส่งมอบให้ลูกค้าเรียบร้อย");
     } else {
       const p = buildIssuePayload(issueForm.extras);
@@ -335,13 +339,14 @@ export function StockRowActions({
           <form onSubmit={submitIssue} className="contents">
             <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
             <IssueStockForm value={issueForm} onChange={(v) => { setIssueForm(v); if (Object.keys(issueErrors).length > 0) setIssueErrors({}); }} departments={departments} sites={sites}
-              vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} showDate />
+              vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} showDate serialCount={issueQty ?? 0} />
             <StockMath from={onHand} to={issueCut == null ? null : onHand - issueCut} warn
               note={lowStockNote(issueCut == null ? null : onHand - issueCut, info.reorderLevel)} />
             <div className="nxpw-foot">
               <div className="nxpw-out">
                 <span>ตัดคลัง <b className={issueCut == null ? "no" : undefined}>{issueCut == null ? "จำนวนไม่ถูกต้อง" : `${issueCut.toLocaleString()} ${unit}`}</b></span>
                 <span>{issueForm.mode === "internal" ? <>สร้างอุปกรณ์ <b>{issueForm.extras.pieces.length} เครื่อง</b></> : issueForm.mode === "customer" ? "ส่งมอบให้ลูกค้า" : "ไม่ออกเลขครุภัณฑ์"}</span>
+                {issueForm.mode !== "internal" && issueQty != null && issueSnFilled > 0 && <span>S/N <b>{issueSnFilled} จาก {issueQty}</b></span>}
               </div>
               <div className="nxpw-acts">
                 <Button type="button" variant="outline" onClick={() => guardCloseIssue(false, (v) => setOpen(v ? "issue" : null))} disabled={pending}>ยกเลิก</Button>

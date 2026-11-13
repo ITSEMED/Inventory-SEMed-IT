@@ -333,6 +333,8 @@ export type IssueItemInput = {
   vendorName?: string | null;
   warrantyEnd?: string | null;
   pieces?: { label?: string | null; serialNo?: string | null; warrantyAdvice?: string | null }[];
+  /** consumable/customer: S/N รายชิ้นที่จ่าย — ไม่บังคับ (src/lib/stock-serials.ts) */
+  serialNos?: string[] | null;
   oldAssetId?: number | null;
   oldDisposition?: "retired" | "lost" | "none";
   // customer
@@ -498,6 +500,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           documentNo: req.poNumber,
           note: input.note ?? `ส่งมอบตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
           procurementRequestItemId: itemId,
+          serialNos: input.serialNos ?? null,
         });
         if (!r.ok) return failed(r.error ?? "ส่งมอบไม่สำเร็จ");
       } else {
@@ -508,6 +511,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           documentNo: req.poNumber,
           note: input.note ?? `เบิกตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
           procurementRequestItemId: itemId,
+          serialNos: input.serialNos ?? null,
         });
         if (!r.ok) return failed(r.error ?? "เบิกไม่สำเร็จ");
       }

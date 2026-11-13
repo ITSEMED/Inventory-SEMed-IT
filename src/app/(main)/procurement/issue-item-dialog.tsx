@@ -21,6 +21,8 @@ import { buildIssuePayload, emptyIssueExtras } from "@/components/procurement/is
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "@/components/stock/issue-stock-form";
 import { issueRequestItem, receiveItemToStock } from "@/lib/actions/procurement-requests";
 import { nextAssetId } from "@/lib/actions/assets";
+import { IssueSerialList } from "@/components/stock/issue-serial-list";
+import { duplicateSerialIndexes, resizeSerials } from "@/lib/stock-serials";
 import { ISSUE_MODE_TH, suggestIssueMode, type IssueMode } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
 import { NX_DIALOG } from "@/components/design/design-actions";
@@ -157,7 +159,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   const submitStock = (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === "internal" || mode === "customer") {
-      const errs = validateIssueForm(form);
+      const errs = validateIssueForm(form, mode === "customer" && !qtyInvalid ? qtyNum : 0);
       if (mode === "customer" && qtyInvalid) errs.qty = `จ่ายได้ 1–${remaining} ชิ้น`;
       setIssueErrors(errs);
       if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: issueSummaryRef }); return; }
@@ -180,6 +182,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
             oldAssetId: p.returnedOldAssetId,
             oldDisposition: p.returnedOldAssetId ? (p.returnedOldDisposition ?? "retired") : "none",
+            serialNos: mode === "customer" ? resizeSerials(form.serialNos, qtyNum) : undefined,
           });
           if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
           done(r.createdAssetId);
@@ -191,10 +194,17 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
         focusFirstError({ qty: `จ่ายได้ 1–${remaining} ชิ้น` }, { summaryRef: issueSummaryRef });
         return;
       }
+      const conSerials = resizeSerials(form.serialNos, qtyNum);
+      if (duplicateSerialIndexes(conSerials).size > 0) {
+        const errs = { serialNos: "S/N ซ้ำกัน — แก้ช่องที่ขึ้นสีแดงก่อนยืนยัน" };
+        setIssueErrors(errs);
+        focusFirstError(errs, { summaryRef: issueSummaryRef });
+        return;
+      }
       setIssueErrors({});
       start(async () => {
         try {
-          const r = await issueRequestItem(item.id, { mode: "consumable", qty: qtyNum, note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
+          const r = await issueRequestItem(item.id, { mode: "consumable", qty: qtyNum, note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null, serialNos: conSerials });
           if (!r.success) { toast.error(r.error ?? "จ่ายไม่สำเร็จ"); return; }
           done();
         } catch { sessionErrorToast(); }
@@ -247,6 +257,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   const giveQty = oneAtATime ? Math.min(1, remaining) : qtyInvalid ? 0 : qtyNum;
   const stockLeft = onHand + receiveNum - giveQty;
   const leftAfter = remaining - giveQty;
+  const snFilled = resizeSerials(form.serialNos, giveQty).filter((x) => x.trim() !== "").length;
   const setQtyNum = (n: number) => setQty(String(Math.min(remaining, Math.max(1, n))));
   const close = () => guardClose(false, (v) => !v && onClose());
 
@@ -376,11 +387,13 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             {(mode === "internal" || mode === "customer") && (
               <IssueStockForm value={form} onChange={(v) => { setForm(v); if (Object.keys(issueErrors).length > 0) setIssueErrors({}); }} departments={departments} sites={sites}
                 vendorNames={vendorNames} onHand={onHand} unit="ชิ้น" allowModeToggle={false} showQty={false} showReceiveQty
-                errors={issueErrors} />
+                errors={issueErrors} serialCount={qtyInvalid ? 0 : qtyNum} />
             )}
 
             {mode === "consumable" && (
               <>
+                <IssueSerialList value={form.serialNos} count={qtyInvalid ? 0 : qtyNum} foldable error={issueErrors.serialNos}
+                  onChange={(v) => { setForm((f) => ({ ...f, serialNos: v })); if (issueErrors.serialNos) setIssueErrors({}); }} />
                 {onHand <= 0 && (
                   <Field label="รับเข้าก่อนจ่าย (ชิ้น)" hint="ของในคลังหมด — ใส่จำนวนที่เพิ่งได้รับมาเพื่อรับเข้าแล้วจ่ายในครั้งเดียว">
                     <Input value={conReceiveQty} onChange={(e) => setConReceiveQty(e.target.value)} inputMode="numeric" className="max-w-40" />
@@ -398,6 +411,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
               <div className="nxpw-out">
                 <span>ตัดคลัง <b className={giveQty > 0 ? undefined : "no"}>{giveQty > 0 ? `${giveQty.toLocaleString()} ชิ้น` : "จำนวนไม่ถูกต้อง"}</b></span>
                 <span>คลังเหลือ <b className={stockLeft >= 0 ? undefined : "no"}>{stockLeft.toLocaleString()}</b></span>
+                {mode !== "internal" && giveQty > 0 && snFilled > 0 && <span>S/N <b>{snFilled} จาก {giveQty}</b></span>}
                 <span>
                   {leftAfter > 0
                     ? <>ค้างจ่ายอีก <b>{leftAfter.toLocaleString()}</b> · {stockLeft > 0 ? "ของยังมี จ่ายต่อได้" : <span className="no">ของหมด จะขึ้นเป็นรอของเข้า</span>}</>

@@ -12,6 +12,8 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { IssueAssetExtras, emptyIssueExtras, type IssueExtrasValue } from "@/components/procurement/issue-asset-extras";
 import { searchItTechnicians } from "@/lib/actions/lookups";
 import { QtyStepper } from "./stock-dialog-parts";
+import { IssueSerialList } from "./issue-serial-list";
+import { duplicateSerialIndexes, resizeSerials } from "@/lib/stock-serials";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -35,12 +37,15 @@ export type IssueFormValue = {
   dataCategory: string;
   receiveQty: string;
   extras: IssueExtrasValue;
+  /** consumable/customer: S/N รายชิ้น (ไม่บังคับ) — ส่งด้วย resizeSerials(serialNos, จำนวนที่จ่าย) */
+  serialNos: string[];
 };
 
 export const EMPTY_ISSUE_FORM: IssueFormValue = {
   mode: "internal", qty: "", emp: null, deptId: "", siteId: "", documentNo: "", txnDate: "",
   approverEmp: null, note: "", recipientOrg: "", dataCategory: "", receiveQty: "",
   extras: emptyIssueExtras(),
+  serialNos: [],
 };
 
 /**
@@ -49,11 +54,13 @@ export const EMPTY_ISSUE_FORM: IssueFormValue = {
  * caller ทั้ง 2 จุด (stock-row-actions.tsx, issue-item-dialog.tsx) ต้องส่ง errors ที่ได้กลับเข้า
  * <IssueStockForm errors> ด้วยเสมอ ไม่งั้นข้อความจะไม่โผล่ที่ไหนเลย
  */
-export function validateIssueForm(v: IssueFormValue): Record<string, string> {
+export function validateIssueForm(v: IssueFormValue, serialCount?: number): Record<string, string> {
   const errs: Record<string, string> = {};
   if (v.mode === "customer" && !v.recipientOrg.trim()) errs.recipientOrg = "กรุณาระบุชื่อบริษัท/ลูกค้าที่รับ";
   if (v.mode === "internal" && !v.emp?.id) errs.emp = "กรุณาระบุผู้เบิก";
   if (v.mode === "internal" && v.extras.mode !== "new" && !v.extras.oldAsset) errs.oldAsset = "โหมดทดแทนต้องเลือกอุปกรณ์เดิมที่จะปลดระวาง — เลือกได้ที่ช่องด้านล่าง";
+  // นับเฉพาะช่องที่มองเห็น (serialCount) — ลดจำนวนที่จ่ายลงแล้ว S/N ของช่องท้ายที่ถูกซ่อนไปไม่ถูกส่งและไม่ควรฟ้อง
+  if (v.mode !== "internal" && duplicateSerialIndexes(resizeSerials(v.serialNos, serialCount ?? v.serialNos.length)).size > 0) errs.serialNos = "S/N ซ้ำกัน — แก้ช่องที่ขึ้นสีแดงก่อนยืนยัน";
   return errs;
 }
 
@@ -78,9 +85,12 @@ interface Props {
   errors?: Record<string, string>;
   /** แสดงช่อง "วันที่จ่าย" (ผู้เรียกต้องส่ง value.txnDate ต่อให้ action ด้วย) */
   showDate?: boolean;
+  /** จำนวนช่อง S/N (consumable/customer) — ค่าตั้งต้น = value.qty · คำขอเบิกถือจำนวนเอง (showQty=false) จึงต้องส่งมา */
+  serialCount?: number;
 }
 
-export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true, errors = {}, showDate = false }: Props) {
+export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true, errors = {}, showDate = false, serialCount }: Props) {
+  const snCount = serialCount ?? (Number.isInteger(Number(value.qty)) ? Math.max(0, Math.min(Number(value.qty), 500)) : 0);
   const set = <K extends keyof IssueFormValue>(k: K, val: IssueFormValue[K]) => onChange({ ...value, [k]: val });
   // เลือกพนักงานแล้วดึงแผนกมาเติมให้อัตโนมัติ (เหมือนฟอร์มสาธารณะ procurement-request/loan-request) —
   // เดิมช่อง emp กับ deptId เป็นอิสระต่อกันโดยสิ้นเชิง ต้องเลือกแผนกเองซ้ำทุกครั้ง (ผู้ใช้แจ้ง 2569-09-03)
@@ -147,6 +157,9 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
           </div>
         </section>
       )}
+      {value.mode === "consumable" && (
+        <IssueSerialList value={value.serialNos} count={snCount} onChange={(v) => set("serialNos", v)} foldable error={errors.serialNos} />
+      )}
 
       {value.mode === "customer" && (
         <section className="nxpw-sec">
@@ -166,6 +179,9 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
             {deptField("แผนกผู้เบิก")}
           </div>
         </section>
+      )}
+      {value.mode === "customer" && (
+        <IssueSerialList value={value.serialNos} count={snCount} onChange={(v) => set("serialNos", v)} error={errors.serialNos} />
       )}
 
       {value.mode === "internal" && (

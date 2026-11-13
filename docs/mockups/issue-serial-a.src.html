@@ -1,0 +1,161 @@
+<title>S/N ตอนจ่ายของสิ้นเปลือง / ส่งมอบให้ลูกค้า แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A — ช่อง S/N รายชิ้น (ไม่บังคับ) ในหน้าต่าง "จ่ายรายการ" ของคำขอเบิก (/procurement) และ "จ่ายของออกจากคลัง" (/stock)
+   วิธีจ่าย "ของสิ้นเปลือง" และ "ส่งมอบให้ลูกค้า" — ช่องมีเท่าจำนวนที่จ่าย ยิงบาร์โค้ดต่อเนื่องได้
+   ของใหม่ (ตัวย่อ nxqd- เดิม ต่อท้าย nx-procurement-dialogs.css ตอนลงโค้ด): .nxqd-pcs.sn · .nxqd-pc .ix · .nxsk-sn */
+/*__NX_THEME__*/
+/*__CSS:src/components/pm/nx-pm-dialogs.css__*/
+/*__CSS:src/components/procurement/nx-procurement-dialogs.css__*/
+
+/* ── ของ mockup เท่านั้น: ฉาก แถบควบคุม และตัวควบคุมกลางจำลอง ── */
+:root { --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; --mk-bg: #eef1f5; --destructive: 2 62% 40%; --warm: 28 90% 31%; --btn-inv: #151a22; --btn-inv-fg: #ffffff; --btn-w: 15 20 30; --ov: rgb(15 20 30 / .38); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --warm: 38 92% 56%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --ov: rgb(0 0 0 / .6); } }
+:root[data-theme="dark"] { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --warm: 38 92% 56%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --ov: rgb(0 0 0 / .6); }
+body { background: var(--mk-bg); margin: 0; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+.mk-root.nasx { padding: 0; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 80ch; line-height: 1.6; flex: 1 1 300px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 18px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-stage { background: var(--ov); padding: 24px 16px 64px; min-height: 82dvh; }
+.dialog-content { position: relative; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.5; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+.dialog-content * { box-sizing: border-box; }
+.dialog-content :where(h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.dialog-content :where(ul, ol) { list-style: none; }
+.dialog-content :where(button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.dialog-content .nxpw-foot { bottom: 0; }
+.mk-x { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: hsl(var(--muted-foreground)); }
+.mk-x svg { width: 18px; height: 18px; }
+.mk-hd { display: grid; gap: 4px; padding-right: 44px; }
+.mk-hd p { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.mk-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.mk-f > label, .mk-f > .lb { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.mk-f > label b, .mk-f > .lb b { color: hsl(var(--destructive)); font-weight: 500; }
+.mk-f > small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.mk-in, .mk-sel { width: 100%; min-width: 0; min-height: 44px; border-radius: 14px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); color: hsl(var(--foreground)); font: inherit; font-size: 14px; padding: 0 14px; }
+textarea.mk-in { padding: 11px 14px; resize: vertical; min-height: 72px; display: block; }
+.mk-in::placeholder { color: hsl(var(--muted-foreground)); }
+.mk-sel { appearance: none; background-image: linear-gradient(45deg, transparent 50%, hsl(var(--muted-foreground)) 50%), linear-gradient(135deg, hsl(var(--muted-foreground)) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+.mk-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mk-date span { color: hsl(var(--muted-foreground)); font-size: 13px; }
+@media (max-width: 639px) { .mk-in, .mk-sel { font-size: 16px; } }
+.dialog-content .mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; border: 1px solid rgb(var(--btn-w) / 0.24); background: rgb(var(--btn-w) / 0.04); color: hsl(var(--foreground)); }
+.dialog-content .mk-btn.pri { background: var(--btn-inv); color: var(--btn-inv-fg); border-color: transparent; font-weight: 600; }
+.mk-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9; max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 12px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); }
+
+/*__CSS:src/components/stock/nx-stock.css__*/
+
+/*__SN_START__ ของใหม่ */
+.nxqd-pcs.sn .nxqd-pc { grid-template-columns: 44px minmax(0, 1fr); }
+.nxqd-pc .ix { font-size: 13px; color: hsl(var(--muted-foreground)); text-align: center; font-variant-numeric: tabular-nums; }
+.nxqd-pc .mk-in.mono:not(:placeholder-shown) { font-family: "Geist Mono", ui-monospace, monospace; }
+.nxqd-pc .er { grid-column: 2; font-size: 13px; color: hsl(var(--destructive)); margin-top: -4px; }
+.nxqd-pc.bad .mk-in { border-color: hsl(var(--destructive)); }
+.nxsk-sn { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.nxsk-sn code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 13px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--nx-line); color: var(--nx-text); }
+@media (max-width: 559px) { .nxqd-pcs.sn .nxqd-pc { grid-template-columns: 36px minmax(0, 1fr); } }
+/*__SN_END__*/
+.mk-page { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
+</style>
+
+<div class="nxs">
+ <div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A</b> · <b>ใส่ S/N ตอนจ่ายแบบของสิ้นเปลืองและส่งมอบให้ลูกค้า</b> · ชื่อของ ยอดคลัง ชื่อลูกค้า และผู้ส่งมอบมาจากรายการจริง (แฟลชไดรฟ์ USB 2.0 64 GB จ่าย 3 ชิ้น 11 พ.ย.) · <b>S/N และเลขคำขอเป็นตัวอย่าง</b> · เปลี่ยนวิธีจ่าย กดเพิ่ม/ลดจำนวน หรือพิมพ์ S/N ซ้ำกันดูได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าจอ" id="vsel">
+        <button type="button" data-v="dlg" aria-pressed="true">หน้าต่างจ่าย</button><button type="button" data-v="ledger" aria-pressed="false">ประวัติในหน้าคลัง</button>
+      </div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-stage" id="stage"><div class="dialog-content nx-dlg nxpw nxqd" role="dialog" aria-labelledby="dt" id="dlg" style="max-width:680px"></div></div>
+  <div class="nxsk"><div class="mk-page" id="ledger" hidden></div></div>
+  <div class="mk-toast" id="toast" role="status" hidden></div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const PLUS='<svg class="nxpw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHEV='<svg class="nxpw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const f=(label,inner,req,hint)=>'<div class="mk-f"><span class="lb">'+label+(req?' <b>*</b>':'')+'</span>'+inner+(hint?'<small>'+hint+'</small>':'')+'</div>';
+const inp=(v,ph)=>'<input class="mk-in" value="'+(v||"")+'" placeholder="'+(ph||"")+'">';
+const sel=(opts,cur)=>'<select class="mk-sel">'+opts.map(o=>'<option'+(o===cur?" selected":"")+'>'+o+'</option>').join("")+'</select>';
+const ITEM={name:"แฟลชไดรฟ์ USB 2.0 64 GB",stock:10,unit:"ชิ้น"};
+const REQ={no:"PR-20261111-0001 (ตัวอย่าง)",by:"ธีรศักดิ์ โอ่งกลาง",qty:3};
+let mode="customer",qty=3,sn=["AA25110001","AA25110002",""],snOpen={consumable:false},more=false;
+
+function syncSn(){ while(sn.length<qty) sn.push(""); sn.length=qty; }
+function dups(){ const c={}; sn.forEach(s=>{const k=s.trim(); if(k) c[k]=(c[k]||0)+1;}); return c; }
+function snBlock(){
+  const c=dups(),filled=sn.filter(s=>s.trim()).length;
+  return '<section class="nxpw-sec"><div class="nxpw-sh"><h3>S/N รายชิ้น</h3><span>ใส่แล้ว <b>'+filled+'/'+qty+'</b> · ไม่บังคับ</span></div>'
+   +'<div class="nxqd-pcs sn">'+sn.map((s,i)=>{const bad=s.trim()&&c[s.trim()]>1;return '<div class="nxqd-pc'+(bad?" bad":"")+'"><span class="ix">#'+(i+1)+'</span><input class="mk-in mono" data-sn="'+i+'" value="'+s+'" placeholder="S/N ชิ้นที่ '+(i+1)+' (สแกนหรือพิมพ์)" aria-label="S/N ชิ้นที่ '+(i+1)+'" spellcheck="false" autocapitalize="off"'+(bad?' aria-invalid="true"':'')+'>'+(bad?'<small class="er">S/N นี้ซ้ำกับชิ้นอื่นในรายการนี้</small>':'')+'</div>';}).join("")+'</div>'
+   +'<small style="font-size:13px;color:hsl(var(--muted-foreground))">ยิงบาร์โค้ดได้ Enter = ชิ้นถัดไป · วาง S/N หลายบรรทัดในช่องแรกได้ ระบบแยกลงทีละช่องให้ · จำนวนช่องเท่ากับจำนวนที่จ่าย</small></section>';
+}
+function snFold(){
+  return '<button type="button" class="nxpw-dis slim" data-x="snopen" aria-expanded="false"><span class="a"><b>ระบุ S/N รายชิ้น</b><small>ไม่บังคับ — ใช้กับของที่มีเลขประจำชิ้น เช่น แฟลชไดรฟ์ ฮาร์ดดิสก์</small></span>'+CHEV+'</button>';
+}
+function dialog(){
+  syncSn();
+  const opt=(m,t,h,extra)=>'<button type="button" class="nxqd-opt" role="radio" data-mode="'+m+'" aria-checked="'+(mode===m)+'"><b>'+t+(m==="consumable"?'<em>แนะนำ</em>':'')+'</b><small>'+h+'</small>'+(extra||"")+'</button>';
+  const step='<div class="nxqd-qty"><div class="nxqd-step"><button type="button" data-q="-1" aria-label="ลดจำนวน"'+(qty<=1?" disabled":"")+'>−</button><input inputmode="numeric" value="'+qty+'" aria-label="จำนวนที่จ่าย"><button type="button" data-q="1" aria-label="เพิ่มจำนวน"'+(qty>=REQ.qty?" disabled":"")+'>+</button></div>'+(qty===REQ.qty?'<span>จ่ายครบส่วนที่เหลือ</span>':'<button type="button" class="mk-btn" data-x="all">จ่ายทั้งหมด '+REQ.qty+'</button>')+'</div>';
+  let body="";
+  if(mode==="customer"){
+    body='<section class="nxpw-sec"><div class="nxpw-g2">'+f("บริษัท/ลูกค้าที่รับ",inp("บริษัท นิชชินโบ ไมโคร ดีไวซส์ (ประเทศไทย) จํากัด"),true)+f("ประเภทข้อมูลที่ส่ง (PDPA)",inp("","เช่น ผลตรวจสุขภาพ, รูป X-ray"))+'</div>'
+     +'<div class="nxpw-g2">'+f("ผู้ดำเนินการส่งมอบ",inp("ธีรศักดิ์ โอ่งกลาง"))+f("แผนกผู้เบิก",sel(["— เลือกแผนก —","รังสีวิทยา","การตลาด"],"รังสีวิทยา"))+'</div></section>'
+     +snBlock();
+  } else if(mode==="consumable"){
+    body=(snOpen.consumable?snBlock():snFold())
+     +(more?'<div class="mk-f"><span class="lb">หมายเหตุ</span><textarea class="mk-in"></textarea></div>':'<button type="button" class="nxpw-more" data-x="more">'+PLUS+' เพิ่มหมายเหตุ</button>');
+  } else {
+    body='<p class="nxqd-info">วิธีนี้มีช่อง S/N อยู่แล้ว (ในหน้าจริงไม่เปลี่ยน) — ใน mockup นี้แสดงเฉพาะ 2 วิธีที่เพิ่มช่องใหม่</p>';
+  }
+  const give=mode==="internal"?1:qty,left=ITEM.stock-give,filled=sn.filter(s=>s.trim()).length,hasDup=Object.values(dups()).some(n=>n>1);
+  $("dlg").innerHTML='<button type="button" class="mk-x" data-x="close" aria-label="ปิดหน้าต่าง">'+X+'</button>'
+   +'<div class="mk-hd"><h2 id="dt">จ่ายรายการ #1</h2><p>คำขอ '+REQ.no+' · ผู้ขอ '+REQ.by+'</p></div>'
+   +'<div class="nxqd-item"><div><b>'+ITEM.name+'</b><br><span>ขอ <i>'+REQ.qty+'</i> · จ่ายแล้ว <i>0</i> · เหลือ <i>'+REQ.qty+'</i></span></div><div class="stk"><b>'+ITEM.stock+'</b><span>ชิ้นในคลัง</span></div></div>'
+   +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>วิธีจ่าย</h3></div><div class="nxqd-opts" role="radiogroup" aria-label="วิธีจ่าย">'
+   +opt("consumable","ของสิ้นเปลือง","ตัดจากคลังอย่างเดียว ไม่มีอุปกรณ์")+opt("internal","จ่ายให้พนักงาน","ตัดจากคลัง แล้วสร้างอุปกรณ์ผูกกับผู้รับ",'<small class="w">ของนี้ไม่ได้ตั้งค่าให้ออกเลขครุภัณฑ์</small>')+opt("customer","ส่งมอบให้ลูกค้า","ตัดจากคลัง ไม่ออกเลขครุภัณฑ์ · บันทึกชื่อลูกค้าและประเภทข้อมูล (PDPA)")+'</div></section>'
+   +(mode==="internal"?"":f("จ่ายกี่ชิ้น",step))
+   +body
+   +'<div class="nxpw-foot"><div class="nxpw-out"><span>ตัดคลัง <b>'+give+' ชิ้น</b></span><span>คลังเหลือ <b>'+left+'</b></span>'+(mode==="internal"?"":'<span>S/N <b'+(hasDup?' class="no"':'')+'>'+(hasDup?"ซ้ำกัน แก้ก่อนยืนยัน":filled+" จาก "+qty+" ชิ้น")+'</b></span>')+'</div>'
+   +'<div class="nxpw-acts"><button type="button" class="mk-btn" data-x="close">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="save">ยืนยันจ่าย '+give+' ชิ้น</button></div></div>';
+}
+function ledger(){
+  const row=(d,t,det,extra,snl,out,bal)=>'<tr><td class="c2 mu">'+d+'</td><td class="c2"><div>'+t+'</div>'+(det?'<div class="mu">'+det+'</div>':'')+(extra?'<div class="mu">'+extra+'</div>':'')+(snl?'<div class="nxsk-sn" aria-label="S/N ที่จ่าย">'+snl.map(s=>'<code translate="no">'+s+'</code>').join("")+'</div>':'')+'</td><td class="num in" data-l="รับ"></td><td class="num out" data-l="จ่าย">−'+out+'</td><td class="num bal" data-l="คงเหลือ">'+bal+'</td></tr>';
+  $("ledger").innerHTML='<section class="nx-card nxsk-ledger"><div class="nxsk-oh"><h2>ความเคลื่อนไหว</h2><span>'+ITEM.name+'</span></div><div style="overflow-x:auto"><table class="nxsk-tbl"><thead><tr><th>วันที่</th><th>รายการ</th><th class="num">รับ</th><th class="num">จ่าย</th><th class="num">คงเหลือ</th></tr></thead><tbody>'
+   +row("13 พ.ย. 2569","จ่าย","ให้ลูกค้า บริษัท แอลไพน์ เทคโนโลยี แมนูแฟคเจอริ่ง (ประเทศไทย) จํากัด","ผู้ส่งมอบ คุณัชญ์ ม่วงน้อย · การตลาด",["AA25110004"],1,6)
+   +row("11 พ.ย. 2569","จ่าย","ให้ลูกค้า บริษัท นิชชินโบ ไมโคร ดีไวซส์ (ประเทศไทย) จํากัด","ผู้ส่งมอบ ธีรศักดิ์ โอ่งกลาง · รังสีวิทยา",["AA25110001","AA25110002","AA25110003"],3,7)
+   +row("30 ต.ค. 2569","จ่าย","ให้ลูกค้า บริษัท สยามฟูโกกุ","รายการก่อนมีช่อง S/N — ไม่มีเลขให้แสดง",null,1,10)
+   +'</tbody></table></div></section><p style="margin:14px 4px;font-size:13.5px;color:var(--nx-muted)">S/N ที่จ่ายแล้วขึ้นใต้รายการ (ตัวอย่าง) · ค้นหา S/N จากช่องค้นหาหน้า /movements ได้ (ไม่อยู่ใน mockup)</p>';
+}
+function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600);}
+function render(){dialog();ledger();}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.mode){mode=b.dataset.mode;render();return;}
+  if(b.dataset.q){qty=Math.min(REQ.qty,Math.max(1,qty+Number(b.dataset.q)));render();return;}
+  if(b.dataset.v){document.querySelectorAll("#vsel button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("stage").hidden=b.dataset.v!=="dlg";$("ledger").hidden=b.dataset.v!=="ledger";return;}
+  const x=b.dataset.x;
+  if(x==="snopen"){snOpen.consumable=true;render();setTimeout(()=>document.querySelector('[data-sn="0"]')?.focus());}
+  else if(x==="more"){more=true;render();}
+  else if(x==="all"){qty=REQ.qty;render();}
+  else if(x==="save"){toast(Object.values(dups()).some(n=>n>1)?"หน้าจริง: ขึ้น error ใต้ช่องที่ซ้ำ ไม่บันทึก":"หน้าจริง: ตัดคลัง "+qty+" ชิ้น และเก็บ S/N ที่กรอกไว้กับรายการจ่ายนี้");}
+  else if(x==="close"){toast("หน้าจริง: ปิดหน้าต่าง (ถามก่อนถ้ากรอกค้างไว้)");}
+});
+document.addEventListener("input",e=>{const i=e.target.dataset?.sn;if(i==null)return;const v=e.target.value;
+  if(v.includes("\n")){v.split(/\r?\n/).forEach((s,k)=>{if(+i+k<qty)sn[+i+k]=s.trim();});render();return;}
+  sn[+i]=v;const pos=e.target.selectionStart;render();const n=document.querySelector('[data-sn="'+i+'"]');n.focus();n.setSelectionRange(pos,pos);});
+document.addEventListener("paste",e=>{const i=e.target.dataset?.sn;if(i==null)return;const t=(e.clipboardData||window.clipboardData).getData("text");if(!/\n/.test(t))return;e.preventDefault();t.split(/\r?\n/).filter(Boolean).forEach((s,k)=>{if(+i+k<qty)sn[+i+k]=s.trim();});render();});
+document.addEventListener("keydown",e=>{const i=e.target.dataset?.sn;if(i==null||e.key!=="Enter")return;e.preventDefault();const n=document.querySelector('[data-sn="'+(+i+1)+'"]');if(n)n.focus();});
+const setMode=d=>{R.dataset.theme=d?"dark":"light";$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d);};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+setMode(true);render();
+</script>

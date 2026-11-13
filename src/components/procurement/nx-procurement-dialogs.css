@@ -99,3 +99,11 @@
 }
 .nxqd-step input { min-width: 0; }
 .nxqd-pc input { min-width: 0; }
+/* S/N รายชิ้นตอนจ่ายของสิ้นเปลือง / ส่งมอบให้ลูกค้า (issue-serial-list.tsx — docs/mockups/issue-serial-a.html) */
+.nxqd-pcs.sn .nxqd-pc { grid-template-columns: 44px minmax(0, 1fr); }
+.nxqd-pc .ix { font-size: 13px; color: hsl(var(--muted-foreground)); text-align: center; font-variant-numeric: tabular-nums; }
+.nxqd-pc .er { grid-column: 2; font-size: 13px; color: hsl(var(--destructive)); margin-top: -4px; }
+.nxqd-pc.bad input { border-color: hsl(var(--destructive)); }
+.nxqd-pcs.sn input:placeholder-shown { font-family: inherit; }
+.nxqd-hint { font-size: 13px; color: hsl(var(--muted-foreground)); }
+@media (max-width: 559px) { .nxqd-pcs.sn .nxqd-pc { grid-template-columns: 36px minmax(0, 1fr); } }
