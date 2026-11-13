@@ -59,6 +59,7 @@ const SEAT_SOURCES = [
   { v: "edr", l: "เครื่องที่ติดตั้ง EDR" },
   { v: "m365_basic", l: "พนักงานที่ใช้ Microsoft 365 Basic" },
   { v: "m365_standard", l: "พนักงานที่ใช้ Microsoft 365 Standard" },
+  { v: "license_keys", l: "คีย์ในคลังที่ผูกกับเครื่องแล้ว" },
 ];
 
 function toDateInput(v: string | null): string {

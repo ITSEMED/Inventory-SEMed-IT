@@ -10,6 +10,7 @@ import type { SeatConsumer } from "./seat-source";
  *   "edr"           → เครื่องที่ติดตั้ง EDR (ไม่นับเครื่องชำรุด/สูญหาย)
  *   "m365_basic"    → พนักงานที่ใช้ M365 Basic
  *   "m365_standard" → พนักงานที่ใช้ M365 Standard
+ *   "license_keys"  → เครื่องที่ผูกคีย์จากคลังคีย์ของลิขสิทธิ์นั้น (LicenseKey status=assigned) — เช่น Windows FPP
  *
  * บวกด้วย LicenseManualSeat ของลิขสิทธิ์นั้นเสมอ (ทุก seatSource รวมทั้ง null) — ที่นั่งที่ไม่ใช่
  * พนักงานและไม่ใช่เครื่องคอม เช่น mailbox ส่วนกลางของแผนกใน M365 ซึ่งกิน license จริงแต่ไม่มีวัน
@@ -25,7 +26,7 @@ export type SeatConsumerIndex = (licenseId: number, seatSource: string | null) =
 
 /** ดึงรายชื่อผู้ใช้ seat ทุกแหล่งครั้งเดียว แล้วคืนตัวช่วยหยิบตามลิขสิทธิ์ */
 export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
-  const [edrComputers, m365Emps, manualSeats] = await Promise.all([
+  const [edrComputers, m365Emps, manualSeats, assignedKeys] = await Promise.all([
     prisma.asset.findMany({
       where: { computerSpecs: { edrInstalled: true }, status: { notIn: ["retired", "lost", "transferred"] } },
       select: { assetId: true, deviceName: true, location: true, department: { select: { name: true } }, assignedEmployee: { select: { fullName: true } } },
@@ -37,6 +38,11 @@ export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
       orderBy: { fullName: "asc" },
     }),
     prisma.licenseManualSeat.findMany({ orderBy: { label: "asc" } }),
+    prisma.licenseKey.findMany({
+      where: { status: "assigned", assetDbId: { not: null } },
+      select: { licenseId: true, asset: { select: { assetId: true, deviceName: true, location: true, department: { select: { name: true } }, assignedEmployee: { select: { fullName: true } } } } },
+      orderBy: { asset: { assetId: "asc" } },
+    }),
   ]);
 
   const edr: SeatConsumer[] = edrComputers.map((c) => ({
@@ -62,12 +68,28 @@ export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
     manualByLicense.set(s.licenseId, list);
   }
 
+  // เครื่องหนึ่งนับครั้งเดียวต่อลิขสิทธิ์ แม้ผูกไว้หลายคีย์
+  const keysByLicense = new Map<number, Map<string, SeatConsumer>>();
+  for (const k of assignedKeys) {
+    if (!k.asset) continue;
+    const m = keysByLicense.get(k.licenseId) ?? new Map<string, SeatConsumer>();
+    m.set(k.asset.assetId, {
+      kind: "computer",
+      label: `${k.asset.assetId}${k.asset.deviceName ? ` · ${k.asset.deviceName}` : ""}`,
+      sub: k.asset.assignedEmployee?.fullName ?? null,
+      dept: k.asset.department?.name ?? null,
+      place: k.asset.location,
+    });
+    keysByLicense.set(k.licenseId, m);
+  }
+
   return (licenseId, seatSource) => {
     const fromSource =
       seatSource === "edr" ? edr
         : seatSource === "m365_basic" ? basic
           : seatSource === "m365_standard" ? standard
-            : [];
+            : seatSource === "license_keys" ? [...(keysByLicense.get(licenseId)?.values() ?? [])]
+              : [];
     return [...fromSource, ...(manualByLicense.get(licenseId) ?? [])];
   };
 }

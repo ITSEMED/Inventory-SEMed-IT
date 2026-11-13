@@ -19,4 +19,5 @@ export const SEAT_SOURCE_LABEL: Record<string, string> = {
   edr: "นับจากเครื่องที่ติดตั้ง EDR",
   m365_basic: "นับจากพนักงานที่ใช้ M365 Basic",
   m365_standard: "นับจากพนักงานที่ใช้ M365 Standard",
+  license_keys: "นับจากคีย์ที่ผูกกับเครื่อง",
 };
