@@ -7,6 +7,7 @@ import { logAudit } from "./audit";
 import { encrypt, decrypt } from "@/lib/crypto";
 import { entitledWithAddons, toAddonRow } from "@/lib/software/addons.pure";
 import { todayISOInThailand } from "@/lib/utils";
+import { parseKeyLines } from "@/lib/software/key-lines.pure";
 
 type Result = { ok: boolean; error?: string; added?: number };
 
@@ -16,8 +17,13 @@ function maskTail(key: string): string {
   return clean.length <= 5 ? clean : `…${clean.slice(-5)}`;
 }
 
-/** เพิ่มคีย์เข้าคลัง — วางได้หลายคีย์ (บรรทัดละคีย์) */
-export async function addLicenseKeys(licenseId: number, keysText: string): Promise<Result> {
+/**
+ * เพิ่มคีย์เข้าคลัง — วางได้หลายคีย์ (บรรทัดละคีย์) · ต่อท้ายด้วย Tab/จุลภาค + รหัสทรัพย์สินหรือชื่อเครื่อง
+ * = ผูกเครื่องให้ทันที (รูปแบบอยู่ที่ lib/software/key-lines.pure.ts)
+ * `syncToComputer` = เขียนคีย์เดียวกันเป็น Windows Product Key ของเครื่องที่ผูกด้วย (ช่องในหน้าอุปกรณ์)
+ * ทั้งชุดสำเร็จหรือไม่เขียนเลย — หาเครื่องไม่เจอแม้บรรทัดเดียวก็ไม่เพิ่มอะไร
+ */
+export async function addLicenseKeys(licenseId: number, keysText: string, opts?: { syncToComputer?: boolean }): Promise<Result> {
   try {
     const { email } = await requireCap("software:create");
     const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, addons: true } });
@@ -25,31 +31,68 @@ export async function addLicenseKeys(licenseId: number, keysText: string): Promi
     // โควต้า = สิทธิ์รวมแพ็กเสริมที่เพิ่มที่นั่ง (@db.Date ตัดส่วนวันที่ตรง ๆ ได้)
     const quota = entitledWithAddons(lic.totalSeats, lic.expiryDate ? lic.expiryDate.toISOString().slice(0, 10) : null, lic.addons.map(toAddonRow), todayISOInThailand());
 
-    const rawKeys = keysText
-      .split(/[\r\n]+/)
-      .map((k) => k.trim())
-      .filter(Boolean);
-    if (rawKeys.length === 0) return { ok: false, error: "ไม่มีคีย์ให้เพิ่ม" };
     // กันวางคีย์เดียวกันซ้ำในชุดที่กำลังเพิ่ม (เผลอ paste ซ้ำ) — เช็คข้าม batch กับของเดิมในคลังทำไม่ได้
     // เพราะ keyEnc เข้ารหัสด้วย random IV ทุกครั้ง เทียบ ciphertext ตรงๆ ไม่ได้อยู่แล้วโดยธรรมชาติ
-    const keys = Array.from(new Set(rawKeys));
+    const lines = parseKeyLines(keysText);
+    if (lines.length === 0) return { ok: false, error: "ไม่มีคีย์ให้เพิ่ม" };
 
     if (quota != null) {
       const existing = await prisma.licenseKey.count({ where: { licenseId } });
-      if (existing + keys.length > quota) {
+      if (existing + lines.length > quota) {
         return { ok: false, error: `เกินโควต้า — ซื้อไว้ ${quota} seat มีในคลังแล้ว ${existing} คีย์ เพิ่มได้อีกไม่เกิน ${Math.max(0, quota - existing)} คีย์` };
       }
     }
 
-    const data = keys.map((k) => ({
-      licenseId,
-      keyEnc: encrypt(k)!,
-      keyMasked: maskTail(k),
-      status: "available" as const,
-    }));
-    await prisma.licenseKey.createMany({ data });
-    await logAudit({ entity: "software", entityId: licenseId, action: "create", byEmail: email, summary: `เพิ่มคีย์เข้าคลัง ${data.length} รายการ (${lic.softwareName ?? ""})` });
+    // หาเครื่องจากรหัสทรัพย์สินก่อน ไม่เจอค่อยหาจากชื่อเครื่อง (ต้องเจอเครื่องเดียว)
+    const refs = [...new Set(lines.map((l) => l.ref).filter((r): r is string => !!r))];
+    const found = refs.length
+      ? await prisma.asset.findMany({
+          where: { OR: [{ assetId: { in: refs } }, { deviceName: { in: refs, mode: "insensitive" } }] },
+          select: { id: true, assetId: true, deviceName: true, computerSpecs: { select: { assetId: true } } },
+        })
+      : [];
+    const resolved = new Map<string, (typeof found)[number]>();
+    const bad: string[] = [];
+    for (const ref of refs) {
+      const byId = found.find((a) => a.assetId === ref);
+      const byName = found.filter((a) => (a.deviceName ?? "").toLowerCase() === ref.toLowerCase());
+      const a = byId ?? (byName.length === 1 ? byName[0] : null);
+      if (!a) bad.push(byName.length > 1 ? `${ref} (ชื่อซ้ำ ${byName.length} เครื่อง)` : ref);
+      else resolved.set(ref, a);
+    }
+    if (bad.length) return { ok: false, error: `หาเครื่องไม่เจอ: ${bad.slice(0, 8).join(", ")}${bad.length > 8 ? ` และอีก ${bad.length - 8}` : ""} — ยังไม่ได้เพิ่มคีย์` };
+    const sync = !!opts?.syncToComputer;
+    if (sync) {
+      const noSpec = [...resolved.values()].filter((a) => !a.computerSpecs).map((a) => a.assetId);
+      if (noSpec.length) return { ok: false, error: `เครื่องเหล่านี้ไม่มีข้อมูลสเปคคอมพิวเตอร์ บันทึก Windows Key ไม่ได้: ${noSpec.slice(0, 8).join(", ")}` };
+    }
+
+    const now = new Date();
+    const data = lines.map(({ key, ref }) => {
+      const a = ref ? resolved.get(ref)! : null;
+      return {
+        licenseId,
+        keyEnc: encrypt(key)!,
+        keyMasked: maskTail(key),
+        status: a ? ("assigned" as const) : ("available" as const),
+        assetDbId: a?.id ?? null,
+        assignedAt: a ? now : null,
+      };
+    });
+    const toSync = sync ? lines.filter((l) => l.ref).map((l) => ({ key: l.key, asset: resolved.get(l.ref!)! })) : [];
+    await prisma.$transaction(async (tx) => {
+      await tx.licenseKey.createMany({ data });
+      for (const s of toSync) {
+        await tx.assetComputerSpec.update({ where: { assetId: s.asset.id }, data: { osProductKey: encrypt(s.key) } });
+      }
+    }, { timeout: 60_000, maxWait: 15_000 });
+    const assignedCount = data.filter((d) => d.assetDbId != null).length;
+    await logAudit({ entity: "software", entityId: licenseId, action: "create", byEmail: email, summary: `เพิ่มคีย์เข้าคลัง ${data.length} รายการ${assignedCount ? ` (ผูกเครื่อง ${assignedCount})` : ""} (${lic.softwareName ?? ""})` });
+    for (const s of toSync) {
+      await logAudit({ entity: "asset", entityId: s.asset.id, entityRef: s.asset.assetId, action: "update", byEmail: email, summary: `บันทึก Windows Product Key จากคลังคีย์ ${lic.softwareName ?? ""}` });
+    }
     revalidatePath("/software");
+    if (toSync.length) revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true, added: data.length };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

@@ -16,6 +16,7 @@ import "@/components/software/nx-software-dialogs.css";
 import {
   addLicenseKeys, assignLicenseKey, unassignLicenseKey, deleteLicenseKey, revealLicenseKey,
 } from "@/lib/actions/license-keys";
+import { parseKeyLines } from "@/lib/software/key-lines.pure";
 
 export type KeyLite = {
   id: number;
@@ -44,6 +45,7 @@ export function LicenseKeysDialog({
   const setOpen = (v: boolean) => { if (!controlled) setOpenState(v); onOpenChange?.(v); };
   const [pending, start] = useTransition();
   const [paste, setPaste] = useState("");
+  const [syncPc, setSyncPc] = useState(false);
   const [revealed, setRevealed] = useState<Record<number, string>>({});
   const [assigning, setAssigning] = useState<number | null>(null); // keyId being assigned
   const [pcQuery, setPcQuery] = useState("");
@@ -60,7 +62,7 @@ export function LicenseKeysDialog({
 
   const doAdd = () => {
     start(async () => {
-      const r = await addLicenseKeys(licenseId, paste);
+      const r = await addLicenseKeys(licenseId, paste, { syncToComputer: syncPc });
       if (r.ok) { toast.success(`เพิ่ม ${r.added} คีย์เข้าคลัง`); setPaste(""); router.refresh(); }
       else toast.error(r.error ?? "ผิดพลาด");
     });
@@ -85,7 +87,9 @@ export function LicenseKeysDialog({
     start(async () => { const r = await deleteLicenseKey(id); if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
   };
 
-  const pasteCount = paste.split("\n").filter((l) => l.trim()).length;
+  const pasteLines = parseKeyLines(paste);
+  const pasteCount = pasteLines.length;
+  const pasteLinked = pasteLines.filter((l) => l.ref).length;
   // คีย์ว่างขึ้นก่อน (เป็นของที่หยิบไปใช้ต่อได้) แล้วตามด้วยคีย์ที่ผูกเครื่องแล้ว
   const ordered = [...available, ...assigned];
 
@@ -113,15 +117,26 @@ export function LicenseKeysDialog({
           </div>
 
           <section className="nxpw-sec">
-            <div className="nxpw-sh"><h3>เพิ่มคีย์เข้าคลัง</h3><span>บรรทัดละ 1 คีย์</span></div>
-            <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={3} aria-label="คีย์ที่จะเพิ่ม บรรทัดละ 1 คีย์"
-              placeholder={"XXXXX-XXXXX-XXXXX-XXXXX-XXXXX\nYYYYY-YYYYY-YYYYY-YYYYY-YYYYY"} className="nxsf-mono" />
+            <div className="nxpw-sh"><h3>เพิ่มคีย์เข้าคลัง</h3><span>บรรทัดละ 1 คีย์ · ผูกเครื่อง: คีย์ Tab รหัสเครื่อง</span></div>
+            <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={3}
+              aria-label="คีย์ที่จะเพิ่ม บรรทัดละ 1 คีย์ ต่อท้ายด้วย Tab และรหัสทรัพย์สินหรือชื่อเครื่องเพื่อผูกเครื่อง"
+              placeholder={"XXXXX-XXXXX-XXXXX-XXXXX-XXXXX\nYYYYY-YYYYY-YYYYY-YYYYY-YYYYY\tPC-11-01"} className="nxsf-mono" />
             <div className="nxsf-addrow">
-              <span className="nxsf-hint">{pasteCount > 0 ? <>พบ <b>{pasteCount}</b> คีย์</> : "วางคีย์ได้หลายอันในครั้งเดียว"}</span>
+              <span className="nxsf-hint">
+                {pasteCount > 0
+                  ? <>พบ <b>{pasteCount}</b> คีย์{pasteLinked > 0 && <> · ผูกเครื่อง <b>{pasteLinked}</b></>}</>
+                  : "วางได้หลายคีย์ หรือคัดลอก 2 คอลัมน์ (คีย์ · เครื่อง) จาก Excel"}
+              </span>
               <Button type="button" variant="outline" disabled={pending || pasteCount === 0} onClick={doAdd}>
                 <Plus className="h-4 w-4" /> {pasteCount > 0 ? `เพิ่ม ${pasteCount} คีย์เข้าคลัง` : "เพิ่มเข้าคลัง"}
               </Button>
             </div>
+            {pasteLinked > 0 && (
+              <label className="nxsf-vat">
+                <input type="checkbox" checked={syncPc} onChange={(e) => setSyncPc(e.target.checked)} />
+                <span>บันทึกเป็น Windows Product Key ของเครื่องด้วย<small>เขียนทับค่าเดิมในหน้าอุปกรณ์ของเครื่องที่ผูก</small></span>
+              </label>
+            )}
           </section>
 
           <section className="nxpw-sec">
