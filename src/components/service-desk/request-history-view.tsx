@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, Search } from "lucide-react";
 import { cn, formatDate, TH_TIME_ZONE } from "@/lib/utils";
-import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
+import { DEFAULT_MINUTES_PER_BUSINESS_DAY, fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import type { RequestHistoryRow } from "@/lib/request-history";
 import "@/components/service-desk/nx-requests.css";
@@ -69,7 +69,7 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
   const [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false);
 
-  const dayMin = perDay > 0 ? perDay : 420;
+  const dayMin = perDay > 0 ? perDay : DEFAULT_MINUTES_PER_BUSINESS_DAY;
   const closedThisMonth = rows.filter((r) => r.closedYm === nowYm).length;
 
   const inRange = (r: RequestHistoryRow) => {

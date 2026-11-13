@@ -3,7 +3,7 @@ import { PDFDocument } from "pdf-lib";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { drawOverlayText, embedOverlayFont, type OverlayPlacement } from "@/lib/pdf-overlay";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { currentFiscalYearBE, formatDate, formatDateTime } from "@/lib/utils";
 import { PM_TYPE_MAP } from "@/lib/pm-types";
 import { PM_ROW_FIELD_KEYS, pmRowFieldText, type PmPrintItem } from "@/lib/pm-form-fields";
 import { evaluateClose, type PmItemKindValue, type PmItemResultValue } from "@/lib/pm-item-result";
@@ -79,7 +79,8 @@ export async function renderPmFormOverlay(scheduleId: number, printedByEmail: st
       ).overall
     : "";
 
-  const fiscalYear = task.batch?.fiscalYear ?? new Date(task.dueDate).getFullYear() + 543 - (new Date(task.dueDate).getMonth() < 9 ? 1 : 0);
+  // ปีงบ ต.ค.–ก.ย. ตามเวลาไทย — สูตรเดิม (getMonth() < 9 ? -1) ได้ปีย้อนหลัง 1 ปีทั้งปี
+  const fiscalYear = task.batch?.fiscalYear ?? currentFiscalYearBE(new Date(task.dueDate));
 
   for (const f of template.fields) {
     if (f.rowCount > 1 && (PM_ROW_FIELD_KEYS as readonly string[]).includes(f.fieldKey)) {

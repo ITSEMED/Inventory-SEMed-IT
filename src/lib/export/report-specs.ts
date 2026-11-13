@@ -5,6 +5,7 @@ import type { ComplianceReport } from "@/lib/compliance/report";
 import type { MttrReport } from "@/lib/utils/mttr";
 import type { Tone } from "./pdf-theme";
 import { ORG } from "./pdf-theme";
+import { scoreBand } from "@/lib/data-quality/score";
 import { scoreThresholdInsight, pendingShareInsight, topOutlierInsight, meanMedianSkewInsight } from "./report-insights";
 import { compareDelta } from "@/lib/report-compare";
 
@@ -28,7 +29,8 @@ export type HealthSpecInput = {
 const HEALTH_SAMPLE_PER_RULE = 20;
 
 export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
-  const scoreTone = input.score >= 80 ? "ok" : input.score >= 60 ? "warn" : "critical";
+  // เกณฑ์เดียวกับหน้า /health (scoreBand) — เดิม 80/60 ทำให้คะแนนเดียวกันได้สีต่างกันระหว่างจอกับ PDF
+  const scoreTone = ({ good: "ok", warn: "warn", bad: "critical" } as const)[scoreBand(input.score)];
   return {
     title: "รายงานสุขภาพข้อมูล (Data Quality)",
     org: ORG,

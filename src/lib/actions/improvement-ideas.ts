@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import type { IdeaStatus, Prisma } from "@prisma/client";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { currentFiscalYearBE } from "@/lib/utils";
+import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { assessIdeaStatusTransition, assessPublishChange, assessPromoteEligibility } from "./improvement-ideas.pure";
 
 /**
@@ -122,7 +122,8 @@ export async function promoteIdeaToProject(id: number): Promise<ActionResult & {
           budget: 0,
           startDate: start,
           endDate: end,
-          fiscalYearBE: currentFiscalYearBE(start),
+          // โมดูลงบยึดปีปฏิทิน (ไม่ใช่ปีงบ ต.ค.) — ใช้ currentFiscalYearBE แล้วไอเดียที่ยกช่วง ต.ค.–ธ.ค. ไปโผล่ปีหน้า
+          fiscalYearBE: currentBudgetYearBE(start),
           ideaId: idea.id,
         },
       });

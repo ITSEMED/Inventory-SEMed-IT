@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { currentFiscalYearBE } from "@/lib/utils";
+import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import type { ExpenseCreateContext } from "@/components/maintenance/create-expense-from-visit-button";
 
 /**
@@ -7,7 +7,7 @@ import type { ExpenseCreateContext } from "@/components/maintenance/create-expen
  * ดึงจาก 2 หน้าที่แสดงใบงาน (/maintenance/[visitNo] และการ์ดใน asset detail) — รวมไว้ที่เดียวกันไม่ให้เพี้ยน
  */
 export async function getExpenseCreateContext(visitId: number, referenceDateIso: string): Promise<ExpenseCreateContext> {
-  const fiscalYearBE = currentFiscalYearBE(new Date(referenceDateIso));
+  const fiscalYearBE = currentBudgetYearBE(new Date(referenceDateIso));
   const [categories, vendors, projects, existingExpense] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, nameTh: true } }),
     prisma.vendor.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -27,7 +27,7 @@ export async function getExpenseCreateContexts(
 ): Promise<Map<number, ExpenseCreateContext>> {
   const out = new Map<number, ExpenseCreateContext>();
   if (visits.length === 0) return out;
-  const fyOf = new Map(visits.map((v) => [v.id, currentFiscalYearBE(new Date(v.referenceDateIso))]));
+  const fyOf = new Map(visits.map((v) => [v.id, currentBudgetYearBE(new Date(v.referenceDateIso))]));
   const fiscalYears = Array.from(new Set(fyOf.values()));
   const [categories, vendors, projectRows, expenseRows] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, nameTh: true } }),

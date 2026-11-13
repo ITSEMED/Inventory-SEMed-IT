@@ -6,6 +6,7 @@ import { NxFx } from "@/components/nx/nx-fx";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
+import { scoreBand } from "@/lib/data-quality/score";
 
 /**
  * Dashboard ธีมดาร์กมินิมอล (ภาษาภาพเดียวกับหน้า NAS — ขยายไปทั้งแอปทีละหน้า ตัดสินใจ 2569-10-03)
@@ -227,7 +228,7 @@ export function NxDashboard({ data }: { data: NxDashboardData }) {
                   <circle cx={64} cy={64} r={52} fill="none" strokeWidth={9} style={{ stroke: "rgb(var(--nx-w) / 0.08)" }} />
                   {data.health && (
                     <circle cx={64} cy={64} r={52} fill="none" strokeWidth={9} strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 52 * (data.health.score / 100)} ${2 * Math.PI * 52}`} transform="rotate(-90 64 64)"
-                      style={{ stroke: data.health.score >= 80 ? "var(--nx-ok)" : data.health.score >= 60 ? "var(--nx-warn)" : "var(--nx-crit)", filter: "drop-shadow(0 0 6px currentColor)" }} />
+                      style={{ stroke: ({ good: "var(--nx-ok)", warn: "var(--nx-warn)", bad: "var(--nx-crit)" } as const)[scoreBand(data.health.score)], filter: "drop-shadow(0 0 6px currentColor)" }} />
                   )}
                   <text x={64} y={70} textAnchor="middle" style={{ fill: "var(--nx-text)", fontSize: 22, fontWeight: 300 }}>{data.health ? `${data.health.score}%` : "—"}</text>
                 </svg>

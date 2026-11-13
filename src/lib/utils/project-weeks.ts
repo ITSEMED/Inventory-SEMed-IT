@@ -17,6 +17,8 @@
  * ต้องเป็นวันนี้ของคนที่กำลังดูจอ
  */
 
+import { todayISOInThailand } from "@/lib/utils";
+
 export const MONTHS_TH = [
   "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
   "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
@@ -44,7 +46,8 @@ export function beToCe(yearBE: number): number {
  * 3 เดือน) — ฟังก์ชันนี้แก้บั๊กนั้นโดยคืนปีปฏิทินตรง ๆ ไม่มีจุดพลิกกลางปี
  */
 export function currentBudgetYearBE(now: Date = new Date()): number {
-  return now.getFullYear() + 543;
+  // ปีตามเวลาไทย ไม่ใช่ของเครื่อง (Vercel เป็น UTC — 1 ม.ค. 00:00–06:59 น. เคยได้ปีที่แล้ว)
+  return Number(todayISOInThailand(now).slice(0, 4)) + 543;
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/;

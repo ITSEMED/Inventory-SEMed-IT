@@ -1,4 +1,6 @@
 import { TH_TIME_ZONE, formatDate } from "@/lib/utils";
+import { WARRANTY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { AGENT_STALE_DAYS } from "./asset-row-config";
 
 /**
  * ตรรกะของส่วนบนหน้ารายละเอียดอุปกรณ์ในธีม nx (asset-item-nx.tsx) — แบบที่อนุมัติ: docs/mockups/asset-item-nx-minimal-d.html
@@ -69,12 +71,12 @@ export function todoItems(i: {
     else if (days <= 90) out.push({ key: "warranty", tone: "warn", title: `ประกันเหลือ ${days} วัน`, note: `หมด ${formatDate(new Date(w))}` });
   }
   for (const c of i.componentWarranties) {
-    if (c.daysLeft >= 0 && c.daysLeft <= 30) out.push({ key: `cw-${c.label}`, tone: "warn", title: `ประกัน${c.label}เหลือ ${c.daysLeft} วัน`, note: "ประกันรายชิ้นส่วน แยกจากประกันตัวเครื่อง" });
+    if (c.daysLeft >= 0 && c.daysLeft <= WARRANTY_WINDOW_DAYS) out.push({ key: `cw-${c.label}`, tone: "warn", title: `ประกัน${c.label}เหลือ ${c.daysLeft} วัน`, note: "ประกันรายชิ้นส่วน แยกจากประกันตัวเครื่อง" });
   }
   const a = i.agent;
   if (a) {
     const hb = ms(a.lastHeartbeatAt);
-    if (hb != null && i.nowMs - hb > 14 * DAY) out.push({ key: "agent", tone: "warn", title: "Agent ไม่รายงานตัว", note: `รายงานล่าสุด ${formatDate(new Date(hb))}` });
+    if (hb != null && i.nowMs - hb > AGENT_STALE_DAYS * DAY) out.push({ key: "agent", tone: "warn", title: "Agent ไม่รายงานตัว", note: `รายงานล่าสุด ${formatDate(new Date(hb))}` });
     if (a.ramUsedPercent != null && a.ramUsedPercent >= 85) {
       const free = (a.ramSlotsTotal ?? 0) - (a.ramSlotsUsed ?? 0);
       out.push({ key: "ram", tone: "warn", title: `RAM ใช้ ${Math.round(a.ramUsedPercent)}%`,

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MONTHS_TH, SLOTS_PER_YEAR, beToCe, weekOfMonth, slotOf, monthOfSlot, weekOfSlot,
-  slotLabel, slotOfIsoDate, planSlots, currentSlot, groupRuns,
+  slotLabel, slotOfIsoDate, planSlots, currentSlot, groupRuns, currentBudgetYearBE,
 } from "./project-weeks";
 
 // ── การแบ่งสัปดาห์ในเดือน ────────────────────────────────────────────────────
@@ -160,4 +160,16 @@ test("groupRuns: ช่องติดกันทั้งหมด → รว�
 
 test("groupRuns: มีช่องว่างคั่น → แยกเป็นหลาย run", () => {
   assert.deepEqual(groupRuns([0, 1, 5, 6, 7, 10]), [{ start: 0, end: 1 }, { start: 5, end: 7 }, { start: 10, end: 10 }]);
+});
+
+// ── ปีของโมดูลงบ (ปีปฏิทินตามเวลาไทย) ────────────────────────────────────────
+
+test("currentBudgetYearBE: ขึ้นปีใหม่ตอน 00:00 น. ของ 1 ม.ค. ตามเวลาไทย ไม่ใช่ UTC", () => {
+  assert.equal(currentBudgetYearBE(new Date("2026-12-31T16:59:00.000Z")), 2569); // 31 ธ.ค. 23:59 น.
+  assert.equal(currentBudgetYearBE(new Date("2026-12-31T17:00:00.000Z")), 2570); // 1 ม.ค. 00:00 น.
+});
+
+test("currentBudgetYearBE: ต.ค.–ธ.ค. ยังเป็นปีเดิม (ไม่พลิกแบบปีงบ ต.ค.–ก.ย.)", () => {
+  assert.equal(currentBudgetYearBE(new Date("2026-11-13T05:00:00.000Z")), 2569);
+  assert.equal(currentBudgetYearBE(new Date("2026-10-01")), 2569);
 });

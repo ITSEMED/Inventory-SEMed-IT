@@ -81,7 +81,7 @@ export function buildBudgetFinancialSpec(input: {
       { label: "จองแล้ว (ยังไม่จ่าย)", value: formatCurrency(summary.totals.committed) },
       { label: "จ่ายจริง", value: formatCurrency(summary.totals.paid) },
       { label: "คงเหลือ", value: formatCurrency(remaining), tone: remaining < 0 ? "critical" : undefined },
-      { label: "% ใช้ (จอง+จ่าย)", value: `${usedPct}%`, tone: usedPct > 100 ? "critical" : usedPct > 90 ? "warn" : "ok" },
+      { label: "% ใช้ (จอง+จ่าย)", value: `${usedPct}%`, tone: usedPct > 100 ? "critical" : usedPct >= 90 ? "warn" : "ok" },
     ],
     callouts,
     charts: [
@@ -145,7 +145,7 @@ export function buildBudgetBoardSpec(input: {
     logo: true,
     kpis: [
       { label: "งบตามแผน", value: formatCurrency(summary.totals.plan) },
-      { label: "ใช้ไปแล้ว", value: `${usedPct}%`, tone: usedPct > 100 ? "critical" : usedPct > 90 ? "warn" : "ok" },
+      { label: "ใช้ไปแล้ว", value: `${usedPct}%`, tone: usedPct > 100 ? "critical" : usedPct >= 90 ? "warn" : "ok" },
       { label: "คงเหลือ", value: formatCurrency(remaining), tone: remaining < 0 ? "critical" : undefined },
       { label: "เทียบปีก่อน", value: yoyPct === null ? "—" : `${yoyPct > 0 ? "+" : ""}${yoyPct}%` },
       { label: "โครงการ", value: `${projects.total}`, delta: projects.delayed > 0 ? `${projects.delayed} ล่าช้า` : undefined },

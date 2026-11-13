@@ -347,7 +347,7 @@ export function ProjectDialog({ year, departments, row, onClose, onSaved }: { ye
           {/* ผู้รับผิดชอบหลัก (อีเมล) — ใช้จับคู่รายงานแยกรายคน/KPI Y1 (โครงการพัฒนาสำเร็จ) แยกจาก
               "ทีม/ผู้ดูแล" ด้านบนซึ่งเป็นข้อความอิสระไม่ผูกกับทะเบียนพนักงาน */}
           <Field label="ผู้รับผิดชอบหลัก (อีเมล — ไม่บังคับ)">
-            <Input type="email" value={picEmail} onChange={(e) => setPicEmail(e.target.value)} placeholder="เช่น porameth.panruengrit@semed.co.th" />
+            <Input type="email" value={picEmail} onChange={(e) => setPicEmail(e.target.value)} placeholder="เช่น name@semed.co.th" />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="วันเริ่ม" required error={errors.startDate} id="f-startDate"><DatePicker value={startDate} onChange={setStartDate} /></Field>
