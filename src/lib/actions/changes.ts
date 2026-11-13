@@ -242,14 +242,19 @@ export async function cancelChange(changeId: number, reason: string): Promise<Re
   return { ok: true };
 }
 
-/** ลบได้เฉพาะใบร่าง (ยังไม่เคยส่งให้ใคร) — ใบที่ส่งแล้วเป็นหลักฐาน ให้ยกเลิกแทน */
+/**
+ * ลบใบ — ผู้มีสิทธิ์ change:delete ลบได้เฉพาะใบร่าง (ยังไม่เคยส่งให้ใคร) · ใบที่ส่งแล้วเป็นหลักฐาน ลบได้เฉพาะผู้ดูแลระบบ
+ * (เช่นใบที่บันทึกไว้ทดสอบ — ผู้ใช้สั่ง 2569-11-13) · ขั้นอนุมัติลบตามด้วย onDelete: Cascade · audit log ของใบยังเก็บไว้
+ */
 export async function deleteChangeDraft(changeId: number): Promise<Result> {
   const op = await requireCap("change:delete");
   const c = await prisma.systemChange.findUnique({ where: { id: changeId }, select: { changeNo: true, status: true, title: true, submittedAt: true } });
   if (!c) return { ok: false, error: "ไม่พบใบนี้" };
-  if (c.status !== "draft" || c.submittedAt) return { ok: false, error: "ลบได้เฉพาะใบร่างที่ยังไม่เคยส่ง ใบอื่นให้ยกเลิกแทน" };
+  const isDraft = c.status === "draft" && !c.submittedAt;
+  if (!isDraft && !op.isSystemAdmin) return { ok: false, error: "ใบที่ส่งแล้วลบได้เฉพาะผู้ดูแลระบบ ใบอื่นให้ยกเลิกแทน" };
+  // ลิงก์/การ์ด LINE ที่ส่งไปแล้วใช้ไม่ได้อีก เพราะแถวขั้นอนุมัติ (tokenHash) หายไปพร้อมกัน
   await prisma.systemChange.delete({ where: { id: changeId } });
-  await logAudit({ entity: "system_change", entityId: changeId, entityRef: c.changeNo, action: "delete", byEmail: op.email, summary: `ลบใบร่าง ${c.changeNo}: ${c.title}` });
+  await logAudit({ entity: "system_change", entityId: changeId, entityRef: c.changeNo, action: "delete", byEmail: op.email, summary: `ลบ${isDraft ? "ใบร่าง" : `ใบ (สถานะ ${c.status})`} ${c.changeNo}: ${c.title}` });
   revalidate();
   return { ok: true };
 }

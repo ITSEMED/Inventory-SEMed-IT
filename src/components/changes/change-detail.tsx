@@ -53,8 +53,12 @@ export function ChangeDetail({ row, clash, systems, viewer, canUpdate, canDelete
     if (!(await confirm({ title: "เริ่มลงมือตอนนี้?", description: `บันทึกเวลาเริ่มของ ${row.changeNo} เป็นตอนนี้ แก้เวลาได้ตอนบันทึกผล`, confirmLabel: "เริ่มลงมือ" }))) return;
     run(() => beginChange(row.id), "บันทึกเวลาเริ่มลงมือแล้ว เมื่อทดสอบเสร็จให้กดบันทึกผล");
   }
+  const isDraft = row.status === "draft";
   async function removeDraft() {
-    if (!(await confirm({ title: "ลบใบร่างนี้?", description: `${row.changeNo} ยังไม่เคยส่งให้ใคร ลบแล้วกู้คืนไม่ได้`, confirmLabel: "ลบใบร่าง", tone: "destructive" }))) return;
+    const ok = await confirm(isDraft
+      ? { title: "ลบใบร่างนี้?", description: `${row.changeNo} ยังไม่เคยส่งให้ใคร ลบแล้วกู้คืนไม่ได้`, confirmLabel: "ลบใบร่าง", tone: "destructive" }
+      : { title: `ลบ ${row.changeNo} ถาวร?`, description: `ใบนี้ส่งเข้าสายอนุมัติแล้ว (${st.label}) — ลบแล้วประวัติการอนุมัติและผลการลงมือหายทั้งหมด กู้คืนไม่ได้ ถ้าเป็นใบจริงที่ไม่ทำแล้วให้ "ยกเลิกใบนี้" แทน`, confirmLabel: "ลบถาวร", tone: "destructive" });
+    if (!ok) return;
     run(() => deleteChangeDraft(row.id), `ลบ ${row.changeNo} แล้ว`, () => router.push("/changes"));
   }
 
@@ -76,7 +80,7 @@ export function ChangeDetail({ row, clash, systems, viewer, canUpdate, canDelete
     canUpdate && act && row.status !== "cancelled" && { key: "line", label: "ส่ง LINE ขออนุมัติซ้ำ", on: () => run(() => resendChangeApproval(row.id), "ส่ง LINE ให้ผู้อนุมัติแล้ว") },
     canUpdate && row.status === "done" && { key: "result", label: "แก้ผล / ผูกเหตุขัดข้อง", on: () => setOpen({ kind: "result" }) },
     canUpdate && canCancelChange(row.status) && { key: "cancel", label: "ยกเลิกใบนี้", on: () => setOpen({ kind: "cancel" }) },
-    canDelete && row.status === "draft" && { key: "delete", label: "ลบใบร่าง", on: removeDraft },
+    canDelete && (isDraft || viewer.isAdmin) && { key: "delete", label: isDraft ? "ลบใบร่าง" : "ลบใบนี้ถาวร (ผู้ดูแลระบบ)", on: removeDraft },
   ].filter(Boolean) as { key: string; label: string; on: () => void }[];
 
   const chain = row.steps.length ? (
