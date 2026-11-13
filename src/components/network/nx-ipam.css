@@ -239,4 +239,4 @@
 .nxip-out ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .nxip-out li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13.5px; color: var(--nx-soft); min-height: 32px; }
 .nxip-out li code { font-family: var(--nx-mono); color: var(--nx-text); letter-spacing: -0.02em; }
-.nxip-out li a { color: var(--nx-text); }
+.nxip-out li a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-text); }
