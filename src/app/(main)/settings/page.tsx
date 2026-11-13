@@ -55,7 +55,7 @@ export default async function SettingsPage() {
     // ตัวเลขบนปุ่ม "Key สมัคร" (เฉพาะแอดมิน) = key ที่ยังรอใช้
     op.isSystemAdmin ? prisma.signupKey.count({ where: { usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } }) : Promise.resolve(0),
     // กลุ่มคลังสต็อก (แท็บเฉพาะแอดมิน) — ต่อท้ายเสมอ (destructuring ของ Promise.all เป็นตามลำดับ)
-    op.isSystemAdmin ? prisma.stockGroup.findMany({ include: { _count: { select: { items: true, countSessions: true } } }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    op.isSystemAdmin ? prisma.stockGroup.findMany({ include: { _count: { select: { items: true, countSessions: true } }, items: { select: { id: true, name: true, brand: true, model: true, variantLabel: true, sku: true, unit: true, onHand: true, isActive: true }, orderBy: [{ isActive: "desc" }, { name: "asc" }] } }, orderBy: { name: "asc" } }) : Promise.resolve([]),
   ]);
 
   // ป้าย/ล็อกของ Super admin (แบบ B, docs/mockups/settings-super-admin-badge.html) — ด่านจริงอยู่ฝั่ง server
@@ -165,7 +165,7 @@ export default async function SettingsPage() {
           categories={categories}
           signupKeysWaiting={signupKeysWaiting}
           kbCategories={kbCategories.map((c) => ({ id: c.id, name: c.name, code: c.code, articleCount: c._count.articles }))}
-          stockGroups={stockGroups.map((g) => ({ id: g.id, name: g.name, itemCount: g._count.items, sessionCount: g._count.countSessions }))}
+          stockGroups={stockGroups.map((g) => ({ id: g.id, name: g.name, itemCount: g._count.items, sessionCount: g._count.countSessions, items: g.items }))}
         />
       </div>
     </PageShell>

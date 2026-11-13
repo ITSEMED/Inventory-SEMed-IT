@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type CSSProperties } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -12,7 +14,13 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { createStockGroup, renameStockGroup, deleteStockGroup } from "@/lib/actions/stock-groups";
 import { NX_DLG } from "@/styles/nx-fonts";
 
-export type StockGroupRow = { id: number; name: string; itemCount: number; sessionCount: number };
+export type StockGroupItem = {
+  id: number; name: string; brand: string | null; model: string | null; variantLabel: string | null;
+  sku: string | null; unit: string; onHand: number; isActive: boolean;
+};
+export type StockGroupRow = { id: number; name: string; itemCount: number; sessionCount: number; items: StockGroupItem[] };
+
+const itemTitle = (i: StockGroupItem) => [i.name, [i.brand, i.model].filter(Boolean).join(" "), i.variantLabel].filter(Boolean).join(" · ");
 
 /**
  * กลุ่มคลังสต็อก (mockup: docs/mockups/stock-groups-nx-a.html) — เฉพาะ admin (gate ที่ settings-client.tsx)
@@ -27,8 +35,13 @@ export function StockGroupTab({ groups }: { groups: StockGroupRow[] }) {
   const [edit, setEdit] = useState<StockGroupRow | null>(null);
   const [del, setDel] = useState<StockGroupRow | null>(null);
 
+  const [openId, setOpenId] = useState<number | null>(null);
+
   const needle = q.trim().toLowerCase();
-  const filtered = groups.filter((g) => !needle || g.name.toLowerCase().includes(needle));
+  // ค้นได้ทั้งชื่อกลุ่มและชื่อรายการที่อยู่ข้างใน (หาว่าของชิ้นนี้อยู่กลุ่มไหน)
+  const filtered = groups.filter((g) => !needle || g.name.toLowerCase().includes(needle)
+    || g.items.some((i) => itemTitle(i).toLowerCase().includes(needle) || (i.sku ?? "").toLowerCase().includes(needle)));
+  const maxItems = Math.max(1, ...groups.map((g) => g.itemCount));
   const blockedOf = (g: StockGroupRow) => g.itemCount > 0 || g.sessionCount > 0;
 
   const openAdd = () => { setName(""); setNameError(""); setAdding(true); };
@@ -63,25 +76,53 @@ export function StockGroupTab({ groups }: { groups: StockGroupRow[] }) {
       <div className="nxset-tools">
         <label className="nxr-search">
           <Search aria-hidden="true" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อกลุ่ม" aria-label="ค้นหาชื่อกลุ่ม" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อกลุ่มหรือชื่อรายการ" aria-label="ค้นหาชื่อกลุ่มหรือชื่อรายการ" />
         </label>
       </div>
       <p className="nxset-note">กลุ่มที่ใช้จัดของในหน้าคลัง ตัวกรอง และรอบนับสต็อก · แยกจากหมวดทรัพย์สิน 17 หมวดของทะเบียนอุปกรณ์ · ลบไม่ได้ถ้ายังมีรายการหรือรอบนับผูกอยู่</p>
 
       {filtered.length > 0 ? (
         <section className="nx-card nx-still nxset-list">
-          {filtered.map((g) => (
-            <div key={g.id} className="nxset-irow">
-              <div className="nxset-who">
-                <b>{g.name}</b>
-                <small>{[g.itemCount > 0 ? `ผูกอยู่ ${g.itemCount} รายการ` : "ยังไม่มีรายการ", g.sessionCount > 0 ? `นับไปแล้ว ${g.sessionCount} รอบ` : null].filter(Boolean).join(" · ")}</small>
+          {filtered.map((g) => {
+            const isOpen = openId === g.id;
+            return (
+              <div key={g.id} className="nxset-dwrap">
+                <div className="nxset-drow">
+                  <button type="button" className="nxset-dbt" aria-expanded={isOpen} aria-controls={`stock-group-items-${g.id}`} onClick={() => setOpenId(isOpen ? null : g.id)}>
+                    <ChevronRight aria-hidden="true" />
+                    <span><b>{g.name}</b><small>{g.itemCount > 0 ? `${g.itemCount} รายการ` : "ยังไม่มีรายการ"}</small></span>
+                  </button>
+                  <div className="nxset-bar"><i style={{ "--p": `${Math.round((g.itemCount / maxItems) * 100)}%` } as CSSProperties} />{g.itemCount} รายการ</div>
+                  <span className="num">{g.sessionCount > 0 ? `นับ ${g.sessionCount} รอบ` : "ยังไม่เคยนับ"}</span>
+                  <div className="nxset-ra">
+                    <button type="button" className="nxset-ic" aria-label={`แก้ไขชื่อกลุ่ม ${g.name}`} title="แก้ไข" onClick={() => openEdit(g)}><Pencil aria-hidden="true" /></button>
+                    <button type="button" className="nxset-ic dng" aria-label={`ลบกลุ่ม ${g.name}`} title="ลบ" onClick={() => setDel(g)}><Trash2 aria-hidden="true" /></button>
+                  </div>
+                </div>
+                {isOpen && (
+                  <div className="nxset-dem" id={`stock-group-items-${g.id}`}>
+                    <div className="nxset-demh">
+                      <span>รายการในกลุ่ม {g.name} · {g.itemCount} รายการ</span>
+                      {g.itemCount > 0 && <Link className="nxr-btn" href="/stock">เปิดหน้าคลังสต็อก<ChevronRight aria-hidden="true" /></Link>}
+                    </div>
+                    {g.items.length > 0 ? (
+                      <ul>
+                        {g.items.map((i) => (
+                          <li key={i.id} className={cn(!i.isActive && "off")}>
+                            <i aria-hidden="true">{i.name.trim().charAt(0)}</i>
+                            <b><Link href={`/stock/${i.id}`}>{itemTitle(i)}</Link></b>
+                            <small>{[`คงเหลือ ${i.onHand.toLocaleString("th-TH")} ${i.unit}`, i.sku, i.isActive ? null : "ปิดใช้งาน"].filter(Boolean).join(" · ")}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="nxset-empty" style={{ padding: "8px 0" }}>ยังไม่มีรายการในกลุ่มนี้</p>
+                    )}
+                  </div>
+                )}
               </div>
-              <div className="nxset-ra">
-                <button type="button" className="nxset-ic" aria-label={`แก้ไขชื่อกลุ่ม ${g.name}`} title="แก้ไข" onClick={() => openEdit(g)}><Pencil aria-hidden="true" /></button>
-                <button type="button" className="nxset-ic dng" aria-label={`ลบกลุ่ม ${g.name}`} title="ลบ" onClick={() => setDel(g)}><Trash2 aria-hidden="true" /></button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
       ) : (
         <section className="nx-card nx-still"><p className="nxset-empty">{groups.length === 0 ? "ยังไม่มีกลุ่ม — กดเพิ่มกลุ่มเพื่อเริ่ม" : "ไม่พบกลุ่มที่ตรงกับคำค้น"}</p></section>
