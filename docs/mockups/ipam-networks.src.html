@@ -1,0 +1,587 @@
+<title>IPAM — ตั้งวงของสาขา + เพิ่ม IP เอง + ชั้นสแกน</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@300;400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* /network/ipam รอบ 2569-11-13 — ต่อจากแบบ B "สมุดวง" (ipam-nx-minimal-b) ของเดิมอยู่ครบ
+   ก. Agent เห็นนอกวงที่ตั้งไว้ (โน้ตบุ๊กที่เอาออกไปใช้ข้างนอก) ไม่สร้างวงใหม่ — แสดงเป็นรายการ "เห็นนอกวง" ท้ายหน้าแทน
+   ข. ตั้งวงของแต่ละสาขาเอง (ชื่อวง · VLAN · Gateway · ช่วง DHCP · หมายเหตุ) — รางซ้ายจัดกลุ่มตามสาขา สาขาที่ยังไม่มีวงขึ้นการ์ด "ตั้งวง"
+   ค. ชั้นข้อมูลจากหน้าสแกน IP (เห็นภายใน 7 วัน) — สถานะใหม่ "สแกนเห็น"
+   ง. เพิ่ม IP เอง: ระบุว่าใช้ทำอะไร ไม่ต้องมีเครื่องในทะเบียน — ทีละตัว หรือวางหลายบรรทัด · สถานะใหม่ "กรอกเอง"
+   CSS ของหน้าจริงฝังด้วย marker ข้างล่าง ส่วนที่ขึ้นต้น "ใหม่" คือ CSS ที่จะเพิ่มเข้า nx-ipam.css */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --page-halo: rgba(60, 100, 170, 0.12); --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; --page-halo: rgba(150, 170, 210, 0.13); color-scheme: dark; }
+body { margin: 0; background: var(--page-bg) radial-gradient(70% 380px at 50% 0, var(--page-halo), transparent 72%) no-repeat; color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.mk-wrap { border-radius: 20px; padding: 4px; }
+.mk-wrap.inapp { max-width: calc(100vw - 370px - 32px); margin-inline: auto; }
+@media (max-width: 1023px) { .mk-wrap.inapp { max-width: none; } }
+.mk-toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; padding: 12px 20px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); max-width: calc(100vw - 32px); }
+/* ของจริงใช้ DropdownMenu/Dialog กลาง — วาดไว้ให้เห็นช่อง */
+.nxip-menu { position: relative; }
+.nxip-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; min-width: 240px; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxip .nxip-pop button { min-height: 44px; padding: 0 14px; border-radius: 12px; text-align: left; font-size: 14px; }
+.nxip .nxip-pop button:hover { background: rgb(var(--nx-w) / .07); }
+.nxip .nxip-pop hr { border: 0; border-top: 1px solid var(--nx-line); margin: 4px 6px; }
+.nxip .nxip-pop .danger { color: var(--nx-crit); }
+.nxip-ov { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .5); max-width: none; overflow-y: auto; }
+.nxip-dlg { display: grid; gap: 16px; width: min(560px, 100%); padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxip-dlg h2 { font-size: 18px; font-weight: 500; color: var(--nx-text); }
+.nxip-dlg label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.nxip-dlg .nxip-in, .nxip-dlg select, .nxip-dlg textarea { width: 100%; border-radius: 14px; }
+.nxip-dlg p { font-size: 13.5px; color: var(--nx-muted); }
+.nxip-dlg footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/*__CSS:src/components/network/nx-ipam.css__*/
+
+/* ── ใหม่: สถานะ "กรอกเอง" (res) · "สแกนเห็น" (scan) · "ช่วง DHCP" (pool) ── */
+.nxip-bar .res { background: var(--nx-ok); }
+.nxip-bar .scan { background: rgb(var(--nx-w) / .38); }
+.nxip-sw.res { background: color-mix(in srgb, var(--nx-ok) 30%, transparent); border-color: var(--nx-ok); }
+.nxip-sw.scan { background: rgb(var(--nx-w) / .14); border-style: dotted; border-color: var(--nx-text); }
+.nxip-sw.pool { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--nx-info) 30%, transparent) 0 2px, transparent 2px 4px); border-color: color-mix(in srgb, var(--nx-info) 55%, transparent); }
+.nxip .nxip-cell.res { background: color-mix(in srgb, var(--nx-ok) 22%, transparent); border-color: var(--nx-ok); color: var(--nx-text); font-weight: 500; }
+.nxip .nxip-cell.scan { background: rgb(var(--nx-w) / .09); border-style: dotted; border-color: var(--nx-text); color: var(--nx-text); }
+.nxip .nxip-cell.pool { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--nx-info) 14%, transparent) 0 2px, transparent 2px 5px); border-color: color-mix(in srgb, var(--nx-info) 45%, transparent); color: var(--nx-soft); }
+.nxip-pic i.res { background: color-mix(in srgb, var(--nx-ok) 40%, transparent); border-color: var(--nx-ok); }
+.nxip-pic i.scan { background: rgb(var(--nx-w) / .22); border-style: dotted; border-color: var(--nx-text); }
+.nxip-pic i.pool { background: color-mix(in srgb, var(--nx-info) 14%, transparent); border-color: color-mix(in srgb, var(--nx-info) 45%, transparent); }
+.nxip-tag.res { color: var(--nx-ok); }
+
+/* ── ใหม่: รางวงจัดกลุ่มตามสาขา ── */
+.nxip-sites { display: grid; gap: 16px; }
+.nxip-site { display: grid; gap: 8px; min-width: 0; }
+.nasx .nxip-site h3 { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--nx-soft); letter-spacing: 0; padding-inline: 4px; }
+.nxip-site h3 span { font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxip-net .v { font-size: 13px; color: var(--nx-muted); }
+.nxip-net .c em { font-style: normal; font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-size: 13px; color: var(--nx-warn); margin-left: 8px; letter-spacing: 0; }
+.nxip .nxip-net.unset { border-style: dashed; background: transparent; box-shadow: none; color: var(--nx-soft); min-height: 64px; align-content: center; }
+.nxip .nxip-net.unset b { font-weight: 500; color: var(--nx-text); font-size: 14px; }
+.nxip-net.unset small { font-size: 13px; color: var(--nx-muted); }
+@container (min-width: 1380px) { .nxip .nxip-rail { position: static; } }
+.nxip .nxip-net.unset { grid-template-columns: minmax(0, 1fr); }
+.nxip .nxip-cell.scan { background: transparent; border: 1.5px dotted var(--nx-text); }
+
+/* ── ใหม่: หัวผังมีปุ่มหลักของหน้า + สวิตช์ชั้นข้อมูล ── */
+.nxip-layers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxip-kv dd.note { font-family: inherit; letter-spacing: 0; font-size: 13.5px; color: var(--nx-soft); text-align: right; }
+.nxip-unconf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-warn) 55%, transparent); font-size: 13.5px; color: var(--nx-soft); }
+.nxip-unconf p { flex: 1 1 260px; }
+.nxip-unconf b { color: var(--nx-warn); font-weight: 500; }
+
+/* ── ใหม่: เห็นนอกวงที่ตั้งไว้ ── */
+.nxip-out { display: grid; gap: 10px; padding: 16px 20px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); }
+.nxip-out p { font-size: 14px; color: var(--nx-soft); }
+.nxip-out p b { font-weight: 500; color: var(--nx-text); }
+.nxip-out ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.nxip-out li { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; color: var(--nx-soft); }
+.nxip-out li code { font-family: var(--nx-mono); color: var(--nx-text); letter-spacing: -0.02em; }
+
+/* ── ใหม่: หน้าต่างเพิ่ม IP / ตั้งวง ── */
+.nxip-dlg .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.nxip-dlg .err { color: var(--nx-crit); font-size: 13px; }
+.nxip-dlg .ipin { display: flex; align-items: center; gap: 6px; font-family: var(--nx-mono); font-size: 16px; color: var(--nx-text); }
+.nxip-dlg .ipin .nxip-in { width: 96px; font-family: var(--nx-mono); }
+.nxip-dlg textarea { min-height: 150px; padding: 12px 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: 14px/1.6 var(--nx-mono); resize: vertical; }
+.nxip-dlg select { min-height: 44px; padding: 0 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14.5px; }
+.nxip-dlg .live { padding: 10px 14px; border-radius: 12px; background: rgb(var(--nx-w) / .04); font-size: 13.5px; color: var(--nx-soft); }
+.nxip-dlg .live b { color: var(--nx-text); font-weight: 500; }
+.nxip-prev { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 180px; overflow-y: auto; font-size: 13.5px; }
+.nxip-prev li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) auto; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgb(var(--nx-w) / .03); }
+.nxip-prev li code { font-family: var(--nx-mono); color: var(--nx-text); letter-spacing: -0.02em; }
+.nxip-prev li .ok { color: var(--nx-ok); white-space: nowrap; }
+.nxip-prev li .bad { color: var(--nx-crit); white-space: nowrap; }
+@container (max-width: 520px) { .nxip-prev li { grid-template-columns: minmax(0, 1fr) auto; } .nxip-prev li span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
+</style>
+
+<div class="mk-bar">
+  <p><b>IPAM รอบปรับ: ตั้งวงของสาขา · เพิ่ม IP เอง · ชั้นสแกน</b> — โรงพยาบาลเป็นข้อมูลจริง (ทะเบียน + Agent + สแกนย้อนหลัง 7 วัน ณ 13 พ.ย. 2569) · <b>วงของคลินิกนวนครเป็นตัวอย่าง</b>ว่าหน้าตาจะเป็นอย่างไรหลังกรอก IP เอง · ปุ่มทางขวาใช้ดูสภาพของ mockup เท่านั้น</p>
+  <div class="mk-ctl">
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    <div class="nx-seg" role="group" aria-label="ความกว้าง"><button type="button" id="w-full" aria-pressed="true">เต็มจอ</button><button type="button" id="w-app" aria-pressed="false">ในกรอบแอป</button></div>
+  </div>
+</div>
+
+<div class="nasx mk-wrap" id="frame">
+  <div class="nxip" id="page">
+    <div class="nxip-lay nx-enter">
+      <aside class="nxip-rail" aria-labelledby="h-nets">
+        <div class="nxip-railh">
+          <h2 id="h-nets">วงเครือข่าย</h2>
+          <div class="nxip-menu">
+            <button type="button" class="nx-chip" id="menu-btn" aria-haspopup="menu" aria-expanded="false">จัดการ ▾</button>
+            <div class="nxip-pop" id="menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-act="net-add">ตั้งวงใหม่</button>
+              <button type="button" role="menuitem" data-act="net-edit">แก้ข้อมูลวงนี้</button>
+              <button type="button" role="menuitem" data-act="bulk">วาง IP หลายบรรทัดลงวงนี้</button>
+              <hr>
+              <button type="button" role="menuitem" data-act="site-rename">แก้ชื่อสาขาของวงนี้</button>
+              <button type="button" role="menuitem" data-act="site-add">เพิ่มสาขา</button>
+              <hr>
+              <button type="button" role="menuitem" class="danger" data-act="net-del">ลบวงนี้</button>
+            </div>
+          </div>
+        </div>
+        <div class="nxip-sites" id="sites" role="group" aria-label="เลือกวงเครือข่าย"></div>
+      </aside>
+
+      <div class="nxip-main nx-enter">
+        <div class="nxip-unconf" id="unconf" hidden>
+          <p><b>วงนี้ยังไม่ได้ตั้ง</b> — ขึ้นเพราะมีอุปกรณ์ในทะเบียนกรอก IP วงนี้ไว้ ตั้งวงเพื่อระบุ Gateway ช่วง DHCP และให้ข้อมูลจาก Agent/สแกนเข้ามาในวงนี้</p>
+          <button type="button" class="nx-chip" data-act="net-confirm">ตั้งวงนี้</button>
+        </div>
+
+        <section class="nx-card nxip-sheet" aria-labelledby="h-cidr">
+          <div class="nxip-id">
+            <h2 id="h-site"></h2>
+            <div class="nxip-cidr" id="h-cidr"></div>
+            <div class="nxip-use"><div class="nxip-bar" id="use-bar"></div><p id="use-txt"></p></div>
+          </div>
+          <dl class="nxip-kv" id="kv"></dl>
+        </section>
+
+        <div class="nxip-strip" role="group" aria-label="กรองตามสถานะ" id="strip"></div>
+
+        <section class="nx-card" aria-labelledby="h-map">
+          <div class="nxip-maph">
+            <h2 id="h-map">พื้นที่ address <span>1 ช่อง = 1 IP · ตัวเลขท้ายแถวคือจำนวนที่ใช้ในบล็อก</span></h2>
+            <div class="nxip-layers">
+              <button type="button" class="nx-chip nxip-tg" id="tg-agent" aria-pressed="true">Agent</button>
+              <button type="button" class="nx-chip nxip-tg" id="tg-scan" aria-pressed="true">สแกน 7 วัน</button>
+              <button type="button" class="nxip-btn" id="add-ip">+ เพิ่ม IP เอง</button>
+            </div>
+          </div>
+          <div class="nxip-grid" id="grid"></div>
+          <div class="nxip-pic" id="pic" role="img"></div>
+          <div class="nxip-ends"><span>.0</span><span>.255</span></div>
+          <div class="nxip-sel" id="sel" aria-live="polite"></div>
+        </section>
+
+        <section class="nxip-box" aria-labelledby="h-list">
+          <div class="nxip-bh">
+            <h2 id="h-list">ตาราง address <span id="list-n"></span></h2>
+            <div class="nxip-tools">
+              <input class="nxip-in" id="q" type="search" placeholder="ค้นหา IP ชื่อ ใช้สำหรับ MAC ที่ตั้ง" aria-label="ค้นหาในวงนี้">
+              <select class="nxip-sort" id="sort-sel" aria-label="เรียงตาม">
+                <option value="ip">เรียงตาม IP</option><option value="name">เรียงตามชื่อ</option><option value="kind">เรียงตามประเภท</option><option value="loc">เรียงตามที่ตั้ง</option><option value="seen">เรียงตามเห็นล่าสุด</option>
+              </select>
+            </div>
+          </div>
+          <div class="nxip-scroll">
+            <table class="nxip-tbl">
+              <thead><tr>
+                <th data-k="ip" aria-sort="ascending"><button type="button">IP</button></th>
+                <th data-k="st"><button type="button">สถานะ</button></th>
+                <th data-k="name"><button type="button">ชื่อเครื่อง / ใช้สำหรับ</button></th>
+                <th data-k="kind"><button type="button">ประเภท · รุ่น</button></th>
+                <th class="plain h-mac">MAC</th>
+                <th data-k="loc"><button type="button">ที่ตั้ง</button></th>
+                <th data-k="seen"><button type="button">เห็นล่าสุด</button></th>
+              </tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="nxip-none" id="none" hidden>ไม่มี address ที่ตรงกับตัวกรอง</div>
+          <div class="nxip-pg"><span id="pg-txt"></span><div><button type="button" class="nx-chip" id="pg-prev">ก่อนหน้า</button><button type="button" class="nx-chip" id="pg-next">ถัดไป</button></div></div>
+        </section>
+
+        <div class="nxip-gaps" id="gaps"></div>
+        <div class="nxip-out" id="out"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าต่าง: เพิ่ม IP เอง (ทีละตัว) -->
+  <div class="nxip nxip-ov" id="ov-ip" hidden>
+    <form class="nxip-dlg" id="dlg-ip" role="dialog" aria-modal="true" aria-labelledby="dlg-ip-h" novalidate>
+      <h2 id="dlg-ip-h">เพิ่ม IP เอง</h2>
+      <label>วง<select id="ip-net"></select></label>
+      <label>IP<span class="ipin"><span id="ip-pre"></span><input class="nxip-in" id="ip-oct" inputmode="numeric" maxlength="3" aria-label="เลขท้ายของ IP"></span><span class="err" id="ip-oct-e" hidden></span></label>
+      <div class="live" id="ip-live"></div>
+      <label>ใช้สำหรับ <span style="color:var(--nx-crit)">*</span><input class="nxip-in" id="ip-use" placeholder="เช่น เราเตอร์ ISP · เครื่องพิมพ์หน้าเคาน์เตอร์ · กันไว้ให้ NAS ตัวใหม่"><span class="err" id="ip-use-e" hidden></span></label>
+      <div class="two">
+        <label>MAC (ถ้ารู้)<input class="nxip-in" id="ip-mac" placeholder="AA:BB:CC:DD:EE:FF"></label>
+        <label>ที่ตั้ง (ถ้ามี)<input class="nxip-in" id="ip-loc" placeholder="เช่น ห้องตรวจ 2"></label>
+      </div>
+      <label>หมายเหตุ<input class="nxip-in" id="ip-note"></label>
+      <p>ใส่ MAC แล้วระบบจับคู่กับผลสแกนให้เอง ถ้าเครื่องที่ IP นี้ไม่ตรงกับ MAC จะขึ้น "ต้องตรวจ" · ภายหลังถ้าลงทะเบียนเครื่องนี้ด้วย IP เดียวกัน รายการที่กรอกเองจะถูกแทนด้วยข้อมูลจากทะเบียน</p>
+      <footer><button type="button" class="nx-chip" data-close>ยกเลิก</button><button type="button" class="nx-chip" id="ip-bulk">วางหลายบรรทัด…</button><button type="submit" class="nxip-btn">บันทึก</button></footer>
+    </form>
+  </div>
+
+  <!-- หน้าต่าง: วาง IP หลายบรรทัด -->
+  <div class="nxip nxip-ov" id="ov-bulk" hidden>
+    <form class="nxip-dlg" id="dlg-bulk" role="dialog" aria-modal="true" aria-labelledby="dlg-bulk-h" novalidate>
+      <h2 id="dlg-bulk-h">วาง IP หลายบรรทัด</h2>
+      <label>วง<select id="bulk-net"></select></label>
+      <label>บรรทัดละ 1 IP: IP เว้นวรรค ใช้สำหรับ (MAC ต่อท้ายได้)<textarea id="bulk-txt" spellcheck="false"></textarea></label>
+      <ul class="nxip-prev" id="bulk-prev"></ul>
+      <p id="bulk-sum"></p>
+      <footer><button type="button" class="nx-chip" data-close>ยกเลิก</button><button type="submit" class="nxip-btn" id="bulk-go">บันทึก</button></footer>
+    </form>
+  </div>
+
+  <!-- หน้าต่าง: ตั้งวง / แก้ข้อมูลวง -->
+  <div class="nxip nxip-ov" id="ov-net" hidden>
+    <form class="nxip-dlg" id="dlg-net" role="dialog" aria-modal="true" aria-labelledby="dlg-net-h" novalidate>
+      <h2 id="dlg-net-h">ตั้งวง</h2>
+      <div class="two">
+        <label>สาขา<select id="net-site"></select></label>
+        <label>วง (/24)<span class="ipin"><input class="nxip-in" id="net-pre" style="width:100%" placeholder="192.168.5"><span>.0/24</span></span><span class="err" id="net-pre-e" hidden></span></label>
+      </div>
+      <div class="two">
+        <label>ชื่อวง<input class="nxip-in" id="net-name" placeholder="เช่น พนักงาน · กล้อง · IP Phone"></label>
+        <label>VLAN (ถ้ามี)<input class="nxip-in" id="net-vlan" inputmode="numeric" placeholder="เช่น 20"></label>
+      </div>
+      <div class="two">
+        <label>Gateway<span class="ipin"><span class="pre">.</span><input class="nxip-in" id="net-gw" inputmode="numeric" value="1"></span></label>
+        <label>ช่วง DHCP (ถ้ามี)<span class="ipin"><span>.</span><input class="nxip-in" id="net-d1" inputmode="numeric" placeholder="100"><span>–</span><span>.</span><input class="nxip-in" id="net-d2" inputmode="numeric" placeholder="200"></span></label>
+      </div>
+      <label>หมายเหตุ<input class="nxip-in" id="net-note" placeholder="เช่น ใช้เราเตอร์ของ ISP · ไม่มีสวิตช์จัดการได้"></label>
+      <p>ช่วง DHCP ไม่นับเป็น "ว่าง" — IP ว่างตัวถัดไปจะข้ามช่วงนี้ ไม่แนะนำ IP ที่ชนกับเครื่องที่ได้ IP อัตโนมัติ</p>
+      <footer><button type="button" class="nx-chip" data-close>ยกเลิก</button><button type="submit" class="nxip-btn">บันทึก</button></footer>
+    </form>
+  </div>
+</div>
+<div class="mk-toast" id="toast" role="status" hidden></div>
+
+<script>
+/* ข้อมูลสแกนจริง ip_scan_hosts ล่าสุดต่อ IP (13 พ.ย. 2569) [เลขท้าย, ชื่อ, MAC, ผู้ผลิต, พอร์ต, เห็นล่าสุด, ts] */
+const SCAN = {"1":[[1,"","68:CC:AE:B2:AB:26","Fortinet","","13 พ.ย. 11:00",1794542411],[2,"","6C:2B:59:CF:12:A9","Dell","445,3389","13 พ.ย. 11:00",1794542411],[3,"","90:09:D0:23:DD:2F","Synology","80,443,445","13 พ.ย. 11:00",1794542411],[5,"","A4:BB:6D:3F:46:E7","Dell","22","13 พ.ย. 11:00",1794542411],[8,"","40:A6:B7:E6:24:49","Intel","445","13 พ.ย. 11:00",1794542411],[9,"","90:0F:0C:0B:66:6F","","80,443,9100","13 พ.ย. 11:00",1794542411],[10,"","E0:BE:03:15:49:2E","","445","13 พ.ย. 11:00",1794542411],[11,"","50:3E:AA:13:11:14","TP-Link","445","13 พ.ย. 11:00",1794542411],[12,"","58:D5:6E:40:23:A6","D-Link","445","13 พ.ย. 11:00",1794542411],[14,"","00:17:C8:AA:E4:35","Kyocera","80,443,445,9100","13 พ.ย. 11:00",1794542411],[15,"","D4:F0:C9:14:21:77","Kyocera","80,443,445,9100","13 พ.ย. 11:00",1794542411],[16,"","D4:F0:C9:39:A2:19","Kyocera","80,443,9100","13 พ.ย. 11:00",1794542411],[17,"","74:38:B7:52:32:30","Canon","80,443,9100","13 พ.ย. 11:00",1794542411],[18,"","DC:C2:C9:8A:2E:BE","Canon","80,443,9100","13 พ.ย. 11:00",1794542411],[28,"","E4:A8:DF:8E:42:5F","","445","13 พ.ย. 11:00",1794542411],[29,"","74:86:E2:07:37:12","Dell","80,445","13 พ.ย. 11:00",1794542411],[30,"dhcpmon_discover","54:16:51:8D:2A:7C","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[31,"dhcpmon_discover","54:16:51:8D:2B:49","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[32,"dhcpmon_discover","54:16:51:8D:2B:7B","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[33,"dhcpmon_discover","54:16:51:8D:2A:81","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[34,"dhcpmon_discover","54:16:51:8D:2D:51","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[35,"dhcpmon_discover","54:16:51:8D:2B:8A","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[36,"dhcpmon_discover","54:16:51:8D:2A:72","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[37,"dhcpmon_discover","54:16:51:8D:2B:85","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[38,"dhcpmon_discover","54:16:51:84:E9:8A","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[39,"dhcpmon_discover","54:16:51:84:E9:35","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[40,"dhcpmon_discover","54:16:51:84:E9:8F","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[41,"dhcpmon_discover","54:16:51:84:E9:A8","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[42,"dhcpmon_discover","54:16:51:84:E9:C1","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[43,"dhcpmon_discover","54:16:51:84:E9:BC","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[44,"dhcpmon_discover","54:16:51:84:E9:99","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[45,"dhcpmon_discover","54:16:51:84:E9:71","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[46,"dhcpmon_discover","54:16:51:84:E9:85","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[47,"dhcpmon_discover","54:16:51:84:E9:B2","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[48,"dhcpmon_discover","9C:2B:A6:9E:68:C2","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[49,"","C0:B8:E6:04:20:BB","Ruijie","80","13 พ.ย. 11:00",1794542411],[51,"","54:16:51:CE:50:C9","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[52,"","54:16:51:CE:4C:4F","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[53,"","54:16:51:CE:50:AD","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[54,"","54:16:51:E9:8D:4D","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[55,"","54:16:51:E9:8A:17","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[56,"","54:16:51:E9:8B:0D","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[57,"","54:16:51:E9:8A:E7","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[60,"","C4:70:AB:50:31:61","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[61,"","C4:70:AB:50:32:BD","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[63,"","C4:70:AB:50:31:B9","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[64,"AP-123-FL1","C4:70:AB:50:27:C5","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[65,"","C4:70:AB:50:27:2D","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[69,"","6C:3C:8C:05:FC:2E","Dell","","13 พ.ย. 11:00",1794542411],[70,"","C0:51:7E:27:9F:0C","Hikvision","80,554","13 พ.ย. 11:00",1794542411],[71,"","C0:51:7E:5E:1D:09","Hikvision","80,554","13 พ.ย. 11:00",1794542411],[72,"PC-50-01","D4:5D:64:25:BC:E5","ASUS","445,3389","13 พ.ย. 11:00",1794542411],[73,"","2C:F0:5D:3C:E5:9F","MSI","445","13 พ.ย. 11:00",1794542411],[74,"","A0:AD:9F:96:81:1E","ASUS","445","13 พ.ย. 11:00",1794542411],[75,"","4C:D7:17:94:30:1B","Dell","","13 พ.ย. 11:00",1794542411],[76,"","34:5A:60:76:67:AA","MSI","3389","13 พ.ย. 11:00",1794542411],[77,"","A0:AD:9F:15:47:CE","ASUS","","13 พ.ย. 11:00",1794542411],[80,"","00:17:61:12:9E:06","","","13 พ.ย. 11:00",1794542411],[81,"","00:17:61:12:9C:1A","","","13 พ.ย. 11:00",1794542411],[82,"","00:17:61:12:9E:7D","","","13 พ.ย. 11:00",1794542411],[83,"","00:17:61:12:A3:67","","","13 พ.ย. 11:00",1794542411],[84,"","00:17:61:12:9E:22","","","13 พ.ย. 11:00",1794542411],[85,"","00:17:61:12:9E:8D","","","13 พ.ย. 11:00",1794542411],[88,"","00:17:61:10:9E:F1","","","13 พ.ย. 11:00",1794542411],[89,"","00:17:61:10:9E:FD","","","13 พ.ย. 11:00",1794542411],[90,"","00:17:61:11:43:C5","","","13 พ.ย. 11:00",1794542411],[93,"","00:17:61:10:9E:FB","","","13 พ.ย. 11:00",1794542411],[94,"","00:17:61:10:9E:E8","","","13 พ.ย. 11:00",1794542411],[95,"","00:17:61:10:6B:CA","","","13 พ.ย. 11:00",1794542411],[100,"","7E:66:8B:9D:51:95","","","13 พ.ย. 11:00",1794542411],[101,"NB-81-19","DC:F5:05:8C:27:FB","","","13 พ.ย. 08:00",1794531609],[102,"PC-60-13","A0:AD:9F:96:83:01","ASUS","","13 พ.ย. 11:00",1794542411],[103,"DESKTOP-PR78SSP","20:7B:D2:AF:9E:98","","445","13 พ.ย. 11:00",1794542411],[104,"","1E:B4:DA:47:CB:D8","","","13 พ.ย. 08:00",1794531609],[105,"","02:E6:55:F1:EF:4C","","","13 พ.ย. 11:00",1794542411],[106,"Xiaomi-14T-Pro","7A:76:90:71:B0:98","","","13 พ.ย. 11:00",1794542411],[107,"","AE:A4:50:71:40:B9","","","13 พ.ย. 11:00",1794542411],[108,"111-FL1-01","C4:70:AB:50:28:59","Ruijie","80,443","13 พ.ย. 11:00",1794542411],[109,"","3A:88:08:F7:C8:5A","","","13 พ.ย. 11:00",1794542411],[110,"PC-81-3","14:85:7F:B0:C3:F4","Intel","","12 พ.ย. 09:00",1794448813],[111,"PC-Clickup","60:CF:84:5E:EC:41","ASUS","445","13 พ.ย. 11:00",1794542411],[112,"","1A:A7:84:71:9D:2C","","","13 พ.ย. 09:00",1794535249],[113,"","4E:E6:A3:13:1B:97","","","13 พ.ย. 11:00",1794542411],[114,"DESKTOP-PR78SSP","90:09:DF:15:97:F3","Intel","445","13 พ.ย. 11:00",1794542411],[115,"PC-22-01","5C:62:8B:D9:56:FE","TP-Link","445","13 พ.ย. 11:00",1794542411],[116,"PC-40-05","7C:10:C9:53:23:3D","ASUS","","13 พ.ย. 11:00",1794542411],[119,"PC-81-2","E0:0A:F6:65:0B:D5","","","11 พ.ย. 18:00",1794394816],[120,"","8A:EB:39:94:F8:3E","","","13 พ.ย. 08:00",1794531609],[121,"PC-50-13","14:B5:CD:7A:5A:A9","","","13 พ.ย. 11:00",1794542411],[122,"PC-40-13","4C:D7:17:94:30:66","Dell","","13 พ.ย. 11:00",1794542411],[123,"PC-14-01","CC:96:E5:02:70:D1","Dell","","13 พ.ย. 11:00",1794542411],[124,"PC-60-10","A0:AD:9F:96:83:DB","ASUS","","13 พ.ย. 11:00",1794542411],[125,"PC-FIN-02","74:86:E2:07:62:F9","Dell","445","13 พ.ย. 11:00",1794542411],[126,"HPBD336A","00:0E:C6:98:10:E3","","80,443","13 พ.ย. 11:00",1794542411],[127,"NB-50-03","2C:6D:C1:E7:6E:22","Intel","","13 พ.ย. 11:00",1794542411],[128,"PC-10-03","6C:3C:8C:08:B7:2D","Dell","","13 พ.ย. 11:00",1794542411],[129,"PC-50-15","14:B5:CD:77:1C:3F","","","13 พ.ย. 11:00",1794542411],[130,"","DA:83:F0:BB:C0:4B","","","13 พ.ย. 11:00",1794542411],[131,"A16-khxng-Mam","AE:B1:3D:D2:09:CE","","","13 พ.ย. 11:00",1794542411],[132,"PC-50-02","DC:21:48:0A:F9:BA","Intel","445","13 พ.ย. 11:00",1794542411],[133,"","12:18:C9:A9:02:8A","","","13 พ.ย. 11:00",1794542411],[134,"","5E:86:59:08:78:5E","","","13 พ.ย. 11:00",1794542411],[135,"NB-81-16","00:45:E2:E1:55:33","","445","13 พ.ย. 11:00",1794542411],[136,"PC-60-12","A0:AD:9F:96:7A:60","ASUS","","13 พ.ย. 11:00",1794542411],[137,"","3E:95:7A:F8:7B:DB","","445","13 พ.ย. 11:00",1794542411],[138,"","92:4C:B0:DA:81:19","","","12 พ.ย. 16:00",1794474012],[139,"PC-21-01","74:86:E2:07:38:74","Dell","445","13 พ.ย. 11:00",1794542411],[140,"NB-50-02","8C:55:4A:CA:C2:A9","Intel","","12 พ.ย. 17:00",1794477611],[142,"PC-70-15","9C:2F:9D:9D:65:B7","","","12 พ.ย. 18:00",1794481211],[144,"PC-70-04","DC:8B:28:3A:5D:68","Intel","","13 พ.ย. 08:00",1794531609],[145,"PC-14-02","CC:96:E5:02:C4:5B","Dell","","13 พ.ย. 11:00",1794542411],[146,"PC-60-03","74:86:E2:18:4D:96","Dell","","13 พ.ย. 11:00",1794542411],[147,"DESKTOP-LHUFC7K","50:76:AF:C2:77:48","Intel","80","13 พ.ย. 11:00",1794542411],[148,"PC-60-07","74:86:E2:11:58:5F","Dell","","13 พ.ย. 11:00",1794542411],[149,"PC-40-12","4C:D7:17:93:E0:AA","Dell","","13 พ.ย. 11:00",1794542411],[150,"","76:57:52:28:D1:0D","","","11 พ.ย. 18:00",1794394816],[151,"","8E:FE:C4:65:EA:13","","","13 พ.ย. 11:00",1794542411],[152,"PC-13-03","70:85:C2:D2:41:4A","","","13 พ.ย. 11:00",1794542411],[153,"","02:03:15:D2:CA:EA","","","13 พ.ย. 08:00",1794531609],[154,"PC-33-01","E4:A8:DF:DA:2C:70","","445","13 พ.ย. 11:00",1794542411],[155,"PC-40-08","E4:A8:DF:A4:2B:92","","","13 พ.ย. 11:00",1794542411],[156,"PC-12-06","6C:2F:80:75:87:E4","Intel","445","13 พ.ย. 11:00",1794542411],[157,"PC-40-07","E4:A8:DF:A3:8D:A4","","","13 พ.ย. 11:00",1794542411],[158,"","8A:30:02:3F:1E:D4","","","7 พ.ย. 14:00",1794034814],[159,"Redmi-A3","62:C6:C9:4B:24:EC","","","11 พ.ย. 18:00",1794394816],[160,"","02:AE:75:25:94:89","","","11 พ.ย. 09:00",1794362414],[161,"SemedDR7","BC:F4:D4:80:5B:99","","","9 พ.ย. 16:00",1794214821],[162,"LAPTOP-T89RIO7M","58:02:05:E5:21:18","","","11 พ.ย. 17:01",1794391273],[163,"","90:09:17:90:EE:3C","","","12 พ.ย. 18:00",1794481211],[164,"","4E:00:58:CB:5F:BE","","","12 พ.ย. 08:00",1794445214],[165,"","F2:B9:FC:F8:A8:26","","","13 พ.ย. 10:00",1794538811],[166,"","00:17:61:11:92:FD","","443","13 พ.ย. 11:00",1794542411],[167,"","02:94:EF:30:81:42","","","11 พ.ย. 14:00",1794380414],[168,"NB-70-09","C8:94:02:73:81:65","","","11 พ.ย. 18:00",1794394816],[169,"LAPTOP-GRCQ29OO","F0:A6:54:9E:49:D7","","","11 พ.ย. 15:00",1794384014],[171,"PC-30-14","6C:2F:80:76:66:C3","Intel","","11 พ.ย. 18:00",1794394816],[172,"NB-81-28","94:BB:43:B4:69:90","","","7 พ.ย. 15:00",1794038415],[173,"PC-14-03","04:D4:C4:EE:71:BF","ASUS","445","13 พ.ย. 11:00",1794542411],[174,"PC-40-01","9C:53:22:BC:C1:50","TP-Link","","12 พ.ย. 18:00",1794481211],[175,"PC-33-03","AC:E2:D3:65:78:6B","HP","445","13 พ.ย. 11:00",1794542411],[176,"DESKTOP-8GEVP48","9C:2F:9D:9C:B4:BD","","","11 พ.ย. 18:00",1794394816],[177,"LAPTOP-BPT9NMTO","58:02:05:E5:20:C8","","","11 พ.ย. 17:01",1794391273],[178,"NB-50-04","B0:FC:36:AA:AF:EB","","","13 พ.ย. 10:00",1794538811],[179,"","D2:B2:D0:8E:DA:1B","","","13 พ.ย. 08:00",1794531609],[181,"PC-12-04","AC:E2:D3:65:78:63","HP","","13 พ.ย. 11:00",1794542411],[182,"NB-President","A8:3B:76:28:B0:37","","","12 พ.ย. 16:00",1794474012],[183,"DESKTOP-GAR99TA","3C:3B:AD:68:2B:EE","","","13 พ.ย. 11:00",1794542411],[184,"","22:B2:7C:1F:06:13","","","11 พ.ย. 18:00",1794394816],[185,"","FE:1F:4D:07:4E:DA","","","7 พ.ย. 18:00",1794049213],[186,"PC-70-19","58:00:E3:65:AE:63","","","13 พ.ย. 08:00",1794531609],[190,"PC-13-01","44:37:E6:E6:4D:11","","","13 พ.ย. 08:00",1794531609],[191,"PC-22-02","74:86:E2:17:56:6E","Dell","445,3389","13 พ.ย. 11:00",1794542411],[195,"DESKTOP-A5UDCS1","6C:3C:8C:08:B6:01","Dell","445","13 พ.ย. 11:00",1794542411],[198,"PC-70-11","5C:62:8B:D9:56:FB","TP-Link","","9 พ.ย. 17:00",1794218414],[199,"PC-30-06","B4:2E:99:1F:B5:43","Gigabyte","445","13 พ.ย. 11:00",1794542411],[201,"PC-70-05","5C:62:8B:D9:4E:94","TP-Link","","10 พ.ย. 18:00",1794308413],[202,"PC-70-07","70:4D:7B:A4:C0:22","ASUS","","13 พ.ย. 08:00",1794531609],[203,"PC-33-04","B0:52:16:8F:D8:DF","","","13 พ.ย. 08:00",1794531609],[204,"PC-40-03","2C:F0:5D:3C:E0:20","MSI","","13 พ.ย. 11:00",1794542411],[205,"","14:5A:FC:45:96:DD","","","7 พ.ย. 08:00",1794013213],[210,"PC-33-03","B0:52:16:8F:F3:5D","","","7 พ.ย. 10:00",1794020417],[212,"PC-12-03","B0:52:16:8F:F1:8B","","","7 พ.ย. 09:00",1794016814],[213,"PC-12-03","AC:E2:D3:65:79:E7","HP","445","13 พ.ย. 11:00",1794542411],[214,"PC-70-19","5C:62:8B:D9:4B:78","TP-Link","","10 พ.ย. 16:00",1794301218],[216,"DESKTOP-NG0V540","D0:C5:D3:27:BA:89","","","10 พ.ย. 08:00",1794272414],[219,"PC-40-06","F4:8E:38:B4:07:4B","Dell","445","13 พ.ย. 11:00",1794542411],[222,"DESKTOP-HQFVH47","5C:62:8B:D9:56:46","TP-Link","","10 พ.ย. 14:00",1794294015],[225,"PC-70-18","B0:52:16:8F:E0:DF","","","12 พ.ย. 17:00",1794477611],[229,"PC-70-10","5C:62:8B:D9:57:24","TP-Link","","12 พ.ย. 18:00",1794481211],[230,"DESKTOP-KBSGF63","B4:2E:99:18:5D:80","Gigabyte","445","13 พ.ย. 11:00",1794542411],[232,"PC-11-02","B4:2E:99:03:F6:3B","Gigabyte","","13 พ.ย. 11:00",1794542411],[233,"PC-40-02","2C:F0:5D:3C:E0:A6","MSI","","13 พ.ย. 11:00",1794542411],[239,"PC-60-08","04:D4:C4:F0:DD:7A","ASUS","","13 พ.ย. 11:00",1794542411],[240,"PC-31-02","E0:D5:5E:8F:3F:44","Gigabyte","445","13 พ.ย. 11:00",1794542411],[241,"PC-31-04","9C:2F:9D:99:48:35","","","12 พ.ย. 18:00",1794481211],[242,"PC-60-06","4C:CC:6A:F1:44:08","MSI","","13 พ.ย. 11:00",1794542411]],"20":[[2,"Redmi-Note-14-5G","DE:E4:FC:3E:DE:D3","","","13 พ.ย. 11:00",1794542411],[3,"","42:EB:2B:25:4C:31","","","13 พ.ย. 11:00",1794542411],[4,"A16-khxng-krs-n","26:F5:96:14:CF:BE","","","13 พ.ย. 11:00",1794542411],[5,"","D2:93:BF:30:77:1C","","","13 พ.ย. 11:00",1794542411],[6,"","96:3B:45:7E:38:EF","","","13 พ.ย. 11:00",1794542411],[7,"","8E:79:02:82:EA:0F","","","13 พ.ย. 11:00",1794542411],[8,"S26-Ultra-khxng-xnuraks","12:D3:28:47:4C:BC","","","13 พ.ย. 08:00",1794531609],[10,"OPPO-A3","2A:7F:87:F9:CC:FC","","","13 พ.ย. 11:00",1794542411],[11,"","E6:2D:A3:66:45:73","","","13 พ.ย. 11:00",1794542411],[12,"","38:54:39:16:27:42","","","13 พ.ย. 11:00",1794542411],[13,"","72:AA:74:C4:B5:B6","","","13 พ.ย. 11:00",1794542411],[14,"PC-81-2","E0:0A:F6:65:0B:D5","","","13 พ.ย. 11:00",1794542411],[15,"","B2:8E:87:6C:53:B9","","","12 พ.ย. 08:00",1794445214],[16,"","4E:EE:5E:2C:26:6F","","","13 พ.ย. 11:00",1794542411],[17,"KASGNAIRK","F2:72:FD:04:01:1D","","","13 พ.ย. 09:00",1794535249],[18,"","F6:7E:7B:B6:3E:A8","","","13 พ.ย. 11:00",1794542411],[19,"","4E:02:DF:34:D8:75","","","13 พ.ย. 11:00",1794542411],[20,"DESKTOP-K","3C:91:80:4C:81:85","","","13 พ.ย. 11:00",1794542411],[21,"","42:8F:54:82:9A:AA","","","13 พ.ย. 11:00",1794542411],[22,"","EE:52:70:D2:5E:10","","","13 พ.ย. 11:00",1794542411],[23,"A16-khxng-Mam","12:D8:60:6A:D2:A6","","","13 พ.ย. 08:00",1794531609],[24,"","E6:8F:A5:92:30:2A","","","13 พ.ย. 11:00",1794542411],[25,"","6A:26:4F:F7:F0:28","","","11 พ.ย. 17:01",1794391273],[26,"","32:58:0B:91:0C:FD","","","13 พ.ย. 08:00",1794531609],[27,"V2562","0E:D8:B7:27:01:DE","","","13 พ.ย. 11:00",1794542411],[29,"A16-khxng-Mam","22:B0:06:C3:A9:36","","","12 พ.ย. 08:00",1794445214],[30,"","D2:09:5E:67:AF:EF","","","13 พ.ย. 10:00",1794538811],[31,"","96:50:41:BE:49:B7","","","13 พ.ย. 11:00",1794542411],[32,"vivo-X300-Pro","0E:C1:54:C2:77:F5","","","13 พ.ย. 11:00",1794542411],[33,"Galaxy-A14","5E:0B:D8:A0:C6:F9","","","13 พ.ย. 11:00",1794542411],[34,"","D6:34:FE:F8:1C:0A","","","10 พ.ย. 09:00",1794276013],[35,"Sale-s-Tab-S8","BE:D6:0A:B6:53:03","","","13 พ.ย. 11:00",1794542411],[36,"vivo-X300-Pro","FC:AB:D0:73:07:89","vivo","","13 พ.ย. 11:00",1794542411],[37,"","DA:80:1D:01:84:3C","","","13 พ.ย. 11:00",1794542411],[38,"","8A:F7:54:B8:C6:85","","","12 พ.ย. 17:00",1794477611],[39,"LAPTOP-AGAD5EF9","9C:2F:9D:72:B2:53","","","13 พ.ย. 11:00",1794542411],[40,"vivo-1820","5C:1C:B9:C8:C4:FF","vivo","","13 พ.ย. 11:00",1794542411],[41,"","B6:68:C9:01:45:F9","","","13 พ.ย. 11:00",1794542411],[43,"DESKTOP-PR78SSP","90:09:DF:15:97:F3","Intel","","13 พ.ย. 11:00",1794542411],[44,"S26-Ultra-khxng-xnuraks","EA:2E:12:8A:FD:55","","","13 พ.ย. 11:00",1794542411],[45,"","26:88:53:DD:D4:50","","","10 พ.ย. 12:00",1794286817],[46,"SM-L715F","A6:19:AF:01:C8:02","","","11 พ.ย. 18:00",1794394816],[47,"","32:B3:0C:06:C2:74","","","13 พ.ย. 08:00",1794531609],[48,"","12:A1:4B:3B:4F:13","","","7 พ.ย. 15:00",1794038415],[49,"AP-123-FL1","C4:70:AB:50:27:C5","Ruijie","","13 พ.ย. 11:00",1794542411],[50,"","6E:37:19:44:33:5F","","","12 พ.ย. 18:00",1794481211],[55,"LGwebOSTV","64:CB:E9:7A:6E:5A","","","13 พ.ย. 11:00",1794542411],[56,"AngellDR","B8:F7:75:A4:A1:CD","Intel","","11 พ.ย. 16:00",1794387618],[57,"","C2:A8:21:6B:DD:88","","","10 พ.ย. 15:00",1794297615],[59,"","5A:EA:D9:B6:F3:0A","","","12 พ.ย. 16:00",1794474012],[60,"","6E:0F:75:A5:2D:5D","","","12 พ.ย. 18:00",1794481211],[61,"LGwebOSTV","64:CB:E9:7A:6E:B2","","","12 พ.ย. 16:00",1794474012],[62,"","8E:8F:C8:2A:73:88","","","13 พ.ย. 09:00",1794535249],[64,"S21-Ultra-khxng-thay-chnk","F6:79:97:F3:AD:61","","","12 พ.ย. 18:00",1794481211]],"100":[[10,"","00:21:F2:3B:F3:64","Flyingvoice","","13 พ.ย. 11:00",1794542411],[11,"","00:21:F2:3B:F3:5C","Flyingvoice","","13 พ.ย. 11:00",1794542411],[12,"","00:21:F2:3B:F3:60","Flyingvoice","","13 พ.ย. 11:00",1794542411],[13,"","00:21:F2:3C:13:28","Flyingvoice","","13 พ.ย. 11:00",1794542411],[15,"","00:21:F2:3C:13:38","Flyingvoice","","13 พ.ย. 11:00",1794542411],[26,"","00:21:F2:3B:F3:78","Flyingvoice","","13 พ.ย. 11:00",1794542411],[27,"","00:21:F2:3B:F3:68","Flyingvoice","","13 พ.ย. 11:00",1794542411],[29,"","00:21:F2:3B:F3:70","Flyingvoice","","13 พ.ย. 11:00",1794542411],[30,"","00:21:F2:3B:F3:74","Flyingvoice","","13 พ.ย. 11:00",1794542411],[31,"","00:21:F2:3B:F3:80","Flyingvoice","","13 พ.ย. 11:00",1794542411],[35,"","00:21:F2:31:06:91","Flyingvoice","","13 พ.ย. 11:00",1794542411],[36,"","00:21:F2:31:06:99","Flyingvoice","","13 พ.ย. 11:00",1794542411],[37,"","00:21:F2:31:06:A1","Flyingvoice","","13 พ.ย. 11:00",1794542411],[39,"","00:21:F2:31:06:A9","Flyingvoice","","13 พ.ย. 11:00",1794542411],[40,"","00:21:F2:31:06:B1","Flyingvoice","","13 พ.ย. 11:00",1794542411],[42,"","00:21:F2:31:06:B9","Flyingvoice","","13 พ.ย. 11:00",1794542411],[43,"","00:21:F2:3B:F3:6C","Flyingvoice","","13 พ.ย. 11:00",1794542411],[44,"","00:21:F2:3B:F3:7C","Flyingvoice","","13 พ.ย. 11:00",1794542411],[156,"","00:21:F2:31:06:71","Flyingvoice","","13 พ.ย. 11:00",1794542411]]};
+const $ = (id) => document.getElementById(id), R = document.documentElement;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ── ข้อมูล: ทะเบียน + Agent ของโรงพยาบาล (ชุดเดียวกับ mockup แบบ B) · สแกน = ip_scan_hosts ล่าสุดต่อ IP เห็นภายใน 7 วัน ── */
+const apFloor = ["ชั้น 1","ชั้น 1","ชั้น 1","ชั้น 1","ชั้น 1","ชั้น 2","ชั้น 2","ชั้น 2","ชั้น 2","ชั้น 3","ชั้น 3","ชั้น 3","ชั้น 4","ชั้น 4","ชั้น 4","ชั้น 5","ชั้น 5","ชั้น 5","ดาดฟ้า"];
+const apName = ["FL1-01","FL1-02","FL1-03","FL1-04","FL1-05","FL2-06","FL2-07","FL2-08","FL2-09","FL3-10","FL3-11","FL3-12","FL4-13","FL4-14","FL4-15","FL5-16","FL5-17","FL5-18","FLR-19"];
+const hosReg = apName.map((n, i) => ({ o: 30 + i, id: String(11009 + i), name: n, kind: "Access Point", model: i === 18 ? "Reyee RAP6260(G)" : "Reyee RAP2260(G)", loc: "อาคาร 115 " + apFloor[i] }));
+hosReg.push({ o: 56, id: "13002", name: "Switch POE", kind: "อุปกรณ์เครือข่าย", model: "Ruijie RG-NBS3100-24GSFP-P", loc: "อาคาร 123 ชั้น 1", mac: "54:16:51:E9:8B:0C" });
+[[80,"1007","อาคาร 115 CCTV","A101",4420,"MultiBio 800"],[81,"1008","อาคาร 115 FL1","A102",4430,"MultiBio 800"],[82,"1003","อาคาร 115 FL3","A305",4440,"MultiBio 800"],[83,"1006","อาคาร 115 FL3(Auto)","A306",4450,"MultiBio 800"],[84,"1002","อาคาร 115 IT","A303",4460,"MultiBio 800"],[85,"1004","อาคาร 115 Server","A304",4470,"MultiBio 800"],[88,"1016","อาคาร 115 Document","A302",4490,"F20"],[89,"1018","อาคาร 115 ชั้น 5","MT",4510,"F20"],[90,"1014","อาคาร 123","Door (123)",4360,"SF400"],[93,"1015","อาคาร 115 MD","A301",4390,"F20"],[94,"1010","อาคาร 111 ชั้น 2","A307",4380,"F20"],[95,"1012","อาคาร 111","Maindoor (111)",4340,"SF300"],[96,"1017","อาคาร 111 LAB","LAB Main (111)",0,"Senseface 4A"]]
+  .forEach(([o, id, loc, label, port, series]) => hosReg.push({ o, id, name: label, kind: "ควบคุมการเข้าออก", model: "ZKTeco " + series, loc, port }));
+const ag = (o, name, id, loc, mac, dhcp, seen, ts) => ({ o, name, id, loc, mac, dhcp, seen, ts, kind: "คอมพิวเตอร์" });
+const hosAgent = [
+  ag(34, "NB-50-02", "15001002", "อาคาร 115 ชั้น 3", "8C:55:4A:CA:C2:A9", true, "12 พ.ย. 21:49", 1),
+  ag(72, "PC-50-01", "15001001", "อาคาร 115 ชั้น 3", "D4:5D:64:25:BC:E5", false, "13 พ.ย. 11:04", 2),
+  ag(74, "PC-50-05", "15001014", "อาคาร 115 ชั้น 3", "A0:AD:9F:96:81:1E", false, "13 พ.ย. 10:57", 2),
+  ag(75, "PC-40-11", "14001011", "อาคาร 115 ชั้น 3", "4C:D7:17:94:30:1B", false, "13 พ.ย. 10:55", 2),
+  ag(124, "PC-CLICKUP", "15001013", "อาคาร 115 ชั้น 3", "60:CF:84:5E:EC:41", true, "13 พ.ย. 10:35", 2),
+  ag(140, "NB-50-03", "15001003", "อาคาร 115 ชั้น 5", "2C:6D:C1:E7:6E:22", true, "13 พ.ย. 10:26", 2),
+  ag(161, "PC-50-34", "15001043", "อาคาร 115 ชั้น 3", "", false, "13 พ.ย. 10:32", 2),
+  ag(191, "PC-22-02", "12201002", "อาคาร 115 ชั้น 3", "74:86:E2:17:56:6E", true, "13 พ.ย. 10:20", 2),
+];
+const scanOf = (v) => (SCAN[v] || []).map(([o, hn, mac, ven, p, seen, ts]) => ({ o, name: hn, mac, ven, ports: p, seen, ts }));
+const res = (o, use, extra = {}) => ({ o, use, by: "itsemed", at: "13 พ.ย. 2569", ...extra });
+
+const SITES = [
+  { id: 1, name: "โรงพยาบาลซีเมดลีฟวิ่งแคร์" },
+  { id: 2, name: "คลินิกสาขาลาดกระบัง" },
+  { id: 3, name: "คลินิกสาขานวนคร" },
+  { id: 4, name: "โรงเรียนซีเมดการบริบาล" },
+  { id: 5, name: "คลินิกสาขาโรจนะ" },
+  { id: 6, name: "คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์" },
+  { id: 7, name: "คลินิกสาขากิ่งแก้ว" },
+];
+let NETS = [
+  { site: 1, pre: "192.168.1", name: "พนักงาน", vlan: 1, gw: 1, dhcp: null, note: "", conf: true, reg: hosReg, agent: hosAgent, scan: scanOf(1),
+    res: [res(1, "FortiGate 121G (gateway)", { mac: "" }), res(10, "NAS Synology — กันไว้", { note: "ยังไม่ลงทะเบียน" })] },
+  { site: 1, pre: "192.168.20", name: "Wi-Fi แขก", vlan: 20, gw: 1, dhcp: [2, 253], note: "แจกจาก FortiGate ทั้งวง", conf: true, reg: [], agent: [], scan: scanOf(20), res: [] },
+  { site: 1, pre: "192.168.100", name: "IP Phone", vlan: 100, gw: 1, dhcp: null, note: "", conf: true, reg: [], agent: [], scan: scanOf(100), res: [] },
+  { site: 2, pre: "192.168.1", name: "", vlan: null, gw: 1, dhcp: null, note: "", conf: false, agent: [], scan: [], res: [],
+    reg: [{ o: 9, id: "1019", name: "ZKTeco Senseface 2A", kind: "ควบคุมการเข้าออก", model: "ZKTeco Senseface 2A", loc: "" }].concat([1,2,3,4].map((n) => ({ o: 10 + n, id: String(11027 + n), name: "AP-0" + n, kind: "Access Point", model: "Reyee RG-RAP72", loc: "" }))) },
+  { site: 3, pre: "192.168.5", name: "คลินิก", vlan: null, gw: 1, dhcp: [100, 200], note: "ตัวอย่าง — ใช้เราเตอร์ของ ISP", conf: true, reg: [], agent: [], scan: [], example: true,
+    res: [res(1, "เราเตอร์ TRUE (gateway)"), res(2, "Access Point ห้องรอ"), res(3, "Access Point ห้องตรวจ"), res(20, "เครื่องพิมพ์หน้าเคาน์เตอร์", { mac: "3C:2A:F4:11:20:9B", loc: "เคาน์เตอร์" }),
+      res(21, "เครื่องพิมพ์สติกเกอร์ยา", { loc: "ห้องยา" }), res(30, "NVR กล้องวงจรปิด", { loc: "ห้องเก็บของ" }), res(50, "PC ห้องตรวจ 1", { loc: "ห้องตรวจ 1" }), res(51, "PC ห้องตรวจ 2", { loc: "ห้องตรวจ 2" }), res(52, "PC เคาน์เตอร์", { loc: "เคาน์เตอร์" })] },
+];
+/* ก. Agent เห็นนอกวงที่ตั้งไว้ — ไม่สร้างวงใหม่ */
+const OUT = {
+  1: [{ ip: "10.10.99.55", name: "NB-81-20", id: "18101020", loc: "หน้างาน", seen: "13 พ.ย. 11:10" }, { ip: "192.168.0.101", name: "NB-81-22", id: "18101022", loc: "หน้างาน", seen: "13 พ.ย. 10:29" }, { ip: "192.168.0.104", name: "NB-81-19", id: "18101019", loc: "หน้างาน", seen: "21 ต.ค. 12:44" }],
+  4: [{ ip: "192.168.1.104", name: "PC-50-23", id: "15001032", loc: "ห้องธุรการ", seen: "13 พ.ย. 10:18" }],
+};
+const GAPS = { 1: [["อุปกรณ์เครือข่าย", 10], ["Access Point", 8], ["ระบบควบคุมการเข้าออก", 1]], 2: [["อุปกรณ์เครือข่าย", 3]] };
+
+const PAGE = 25;
+const S = { net: 0, agent: true, scan: true, filter: null, sel: null, q: "", sort: "ip", dir: 1, page: 1 };
+const ORDER = ["reg", "res", "agent", "scan", "check", "free", "pool", "sys"];
+const LABEL = { reg: "ลงทะเบียนแล้ว", res: "กรอกเอง", agent: "Agent เห็น ยังไม่ลงทะเบียน", scan: "สแกนเห็น ยังไม่รู้จัก", check: "ต้องตรวจ", free: "ว่าง", pool: "ช่วง DHCP", sys: "Gateway และสงวน" };
+const SHORT = { reg: "ลงทะเบียน", res: "กรอกเอง", agent: "Agent เห็น", scan: "สแกนเห็น", check: "ต้องตรวจ", free: "ว่าง", pool: "DHCP", sys: "สงวน" };
+const USED = new Set(["reg", "res", "agent", "scan", "check"]);
+const siteName = (id) => SITES.find((s) => s.id === id).name;
+
+/* สถานะของช่อง: ทะเบียน/กรอกเอง เป็น "เจ้าของ" · Agent/สแกน เป็น "สิ่งที่เห็นจริง"
+   check = เจ้าของซ้ำกัน (ทะเบียน+กรอกเอง หรือทะเบียน 2 เครื่อง) หรือ Agent เห็นเครื่องอื่น หรือ MAC ที่กรอกไม่ตรงกับที่สแกนเห็น
+   สแกนเห็นที่ IP ของเจ้าของ = ยืนยันว่าใช้อยู่ (เติม "เห็นล่าสุด") ไม่ใช่ข้อผิดพลาด */
+function model(nw) {
+  const sys = new Set([0, 255, nw.gw]);
+  const cells = [];
+  for (let o = 0; o < 256; o++) cells.push({ o, st: "free", reg: null, res: null, ag: null, sc: null });
+  for (const r of nw.reg) cells[r.o].reg = r;
+  for (const r of nw.res) cells[r.o].res = r;
+  if (S.agent) for (const a of nw.agent) cells[a.o].ag = a;
+  if (S.scan) for (const s of nw.scan) cells[s.o].sc = s;
+  for (const c of cells) {
+    const macBad = c.res?.mac && c.sc?.mac && c.res.mac !== c.sc.mac;
+    if (c.reg && c.res) c.st = "check";
+    else if (c.reg) c.st = c.ag && c.ag.id !== c.reg.id ? "check" : "reg";
+    else if (c.res) c.st = c.ag || macBad ? "check" : "res";
+    else if (c.ag) c.st = "agent";
+    else if (c.sc) c.st = "scan";
+    else if (sys.has(c.o)) c.st = "sys";
+    else if (nw.dhcp && c.o >= nw.dhcp[0] && c.o <= nw.dhcp[1]) c.st = "pool";
+  }
+  const ranges = [];
+  for (let o = 1; o <= 254; o++) { if (cells[o].st !== "free") continue; const l = ranges[ranges.length - 1]; if (l && l[1] === o - 1) l[1] = o; else ranges.push([o, o]); }
+  const n = Object.fromEntries(ORDER.map((k) => [k, 0]));
+  for (const c of cells) n[c.st] += 1;
+  const cap = 254 - (nw.gw >= 1 && nw.gw <= 254 ? 1 : 0);
+  const used = ["reg", "res", "agent", "scan", "check"].reduce((t, k) => t + n[k], 0);
+  return { pre: nw.pre, cells, ranges, n, used, cap };
+}
+function devRow(c) {
+  const r = c.reg, x = c.res, a = c.ag, s = c.sc;
+  const live = a || s;
+  const seen = a ? a.seen + (a.dhcp ? " · DHCP" : " · IP คงที่") : s ? s.seen + " · สแกน" : "";
+  if (r) return { type: "dev", o: c.o, st: c.st, name: r.name, sub: r.id + (x ? " · กรอกเองว่า " + x.use : a && a.id !== r.id ? " · Agent เห็น " + a.name : ""), kind: r.kind, model: r.model, port: r.port || 0, mac: r.mac || (a && a.id === r.id ? a.mac : "") || s?.mac || "", loc: r.loc, seen, ts: live ? live.ts : 0 };
+  if (x) return { type: "dev", o: c.o, st: c.st, name: x.use, sub: [x.note, "กรอกเอง " + x.at, a ? "Agent เห็น " + a.name : "", x.mac && s && x.mac !== s.mac ? "MAC ไม่ตรงกับที่สแกนเห็น" : ""].filter(Boolean).join(" · "), kind: "กรอกเอง", model: "", port: 0, mac: x.mac || s?.mac || "", loc: x.loc || "", seen, ts: live ? live.ts : 0 };
+  if (a) return { type: "dev", o: c.o, st: c.st, name: a.name, sub: a.id, kind: a.kind, model: "", port: 0, mac: a.mac, loc: a.loc, seen, ts: a.ts };
+  return { type: "dev", o: c.o, st: c.st, name: s.name || "(ไม่มีชื่อ)", sub: s.ports ? "พอร์ตที่เปิด " + s.ports : "", kind: s.ven || "ไม่ทราบผู้ผลิต", model: "", port: 0, mac: s.mac, loc: "", seen, ts: s.ts };
+}
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2400); }
+function copy(ip) { const ok = () => toast("คัดลอก " + ip + " แล้ว"); try { navigator.clipboard.writeText(ip).then(ok, () => toast("คัดลอกไม่ได้ — IP คือ " + ip)); } catch { toast("คัดลอกไม่ได้ — IP คือ " + ip); } }
+const barOf = (m) => ["reg", "res", "agent", "scan", "check"].map((k) => m.n[k] ? `<i class="${k}" style="width:${(m.n[k] / m.cap) * 100}%"></i>` : "").join("");
+const tag = (st, txt) => `<span class="nxip-tag ${st}"><i class="nxip-sw ${st}"></i>${txt ?? LABEL[st]}</span>`;
+
+function render() {
+  const nw = NETS[S.net], m = model(nw);
+
+  /* รางซ้าย: จัดกลุ่มตามสาขา · สาขาที่ยังไม่มีวงขึ้นการ์ดเส้นประ "ตั้งวง" */
+  $("sites").innerHTML = SITES.map((st) => {
+    const list = NETS.map((n, i) => [n, i]).filter(([n]) => n.site === st.id);
+    const out = (OUT[st.id] || []).length;
+    const cards = list.length ? list.map(([n, i]) => { const x = model(n); return `<button type="button" class="nxip-net" data-i="${i}" aria-pressed="${i === S.net}"><span class="c">${n.pre}.0/24${n.conf ? "" : "<em>ยังไม่ได้ตั้ง</em>"}</span><span class="v">${esc([n.vlan ? "VLAN " + n.vlan : "", n.name].filter(Boolean).join(" · ") || "วงจากทะเบียน")}${n.example ? " · ตัวอย่าง" : ""}</span><span class="nxip-bar">${barOf(x)}</span><span class="n">ใช้ ${x.used} / ${x.cap} · ${Math.round((x.used / x.cap) * 100)}%</span></button>`; }).join("")
+      : `<button type="button" class="nxip-net unset" data-site="${st.id}"><b>+ ตั้งวงของสาขานี้</b><small>${out ? `Agent เห็นเครื่องของสาขานี้ ${out} เครื่อง แต่ยังไม่มีวง` : "ยังไม่มีข้อมูล IP"}</small></button>`;
+    return `<div class="nxip-site"><h3>${esc(st.name)}<span>${list.length ? list.length + " วง" : ""}</span></h3>${cards}</div>`;
+  }).join("");
+
+  $("unconf").hidden = nw.conf;
+  const first = m.ranges.find(([a]) => a !== nw.gw)?.[0] ?? null, pct = Math.round((m.used / m.cap) * 100);
+  $("h-site").textContent = siteName(nw.site) + (nw.name ? " · " + nw.name : "");
+  $("h-cidr").innerHTML = `${m.pre}.0<span>/24</span>`;
+  $("use-bar").innerHTML = barOf(m);
+  $("use-txt").innerHTML = `ใช้ไป <b>${m.used}</b> จาก ${m.cap} · <b>${pct}%</b> · ว่าง <b>${m.n.free}</b>${m.n.pool ? ` · ช่วง DHCP <b>${m.n.pool}</b>` : ""}`;
+  $("kv").innerHTML = (nw.vlan ? `<dt>VLAN</dt><dd>${nw.vlan}</dd>` : "")
+    + `<dt>Gateway</dt><dd>${m.pre}.${nw.gw}${nw.conf ? "" : "<small>ค่าตั้งต้น</small>"}</dd>`
+    + `<dt>ช่วง DHCP</dt><dd>${nw.dhcp ? `.${nw.dhcp[0]} – .${nw.dhcp[1]}<small>${nw.dhcp[1] - nw.dhcp[0] + 1} address</small>` : "<small>ยังไม่ได้ระบุ</small>"}</dd>`
+    + (nw.note ? `<dt>หมายเหตุ</dt><dd class="note">${esc(nw.note)}</dd>` : "")
+    + `<dt class="nextk">IP ว่างตัวถัดไป</dt><dd class="next${first === null ? " full" : ""}">${first === null ? "วงนี้เต็มแล้ว" : `<span>${m.pre}.${first}</span><button type="button" class="nx-chip" id="copy-next">คัดลอก</button>`}</dd>`;
+  if (first !== null) $("copy-next").onclick = () => copy(m.pre + "." + first);
+
+  const keys = ORDER.filter((k) => (S.agent || k !== "agent") && (S.scan || k !== "scan") && (k !== "pool" || nw.dhcp) && (k !== "res" || nw.res.length || true));
+  if (S.filter && !keys.includes(S.filter)) S.filter = null;
+  $("strip").innerHTML = keys.map((k) => `<button type="button" data-k="${k}" aria-pressed="${S.filter === k}"><span class="l"><i class="nxip-sw ${k}"></i>${LABEL[k]}</span><span class="v">${m.n[k]}</span></button>`).join("");
+
+  const cell = (c) => `<button type="button" class="nxip-cell ${c.st}${S.filter && S.filter !== c.st ? " dim" : ""}" data-o="${c.o}" aria-pressed="${S.sel === c.o}" aria-label="${m.pre}.${c.o} ${LABEL[c.st]}">${c.o}</button>`;
+  const usedIn = (a, b) => m.cells.slice(a, b).filter((c) => USED.has(c.st)).length;
+  let g = "";
+  for (let k = 0; k < 16; k++) {
+    const a = k * 16, u16 = usedIn(a, a + 16);
+    if (k % 2 === 0) g += `<span class="nxip-rl r32">.${a}/27</span>`;
+    g += `<span class="nxip-rl r16">.${a}/28</span>`;
+    for (let o = a; o < a + 16; o++) g += cell(m.cells[o]);
+    g += `<span class="nxip-rc r16${u16 ? " on" : ""}">${u16}/16</span>`;
+    if (k % 2 === 1) { const u32 = usedIn(a - 16, a + 16); g += `<span class="nxip-rc r32${u32 ? " on" : ""}">${u32}/32</span>`; }
+  }
+  $("grid").innerHTML = g;
+  $("pic").innerHTML = m.cells.map((c) => `<i class="${c.st}${S.filter && S.filter !== c.st ? " dim" : ""}"></i>`).join("");
+  $("pic").setAttribute("aria-label", `พื้นที่ address ของวง ${m.pre}.0/24 ใช้ไป ${m.used} รายละเอียดอยู่ในตาราง address ด้านล่าง`);
+  renderSel(nw, m);
+
+  const q = S.q.trim().toLowerCase(), whole = S.sort === "ip" && !q;
+  let rows = [];
+  for (const c of m.cells) {
+    if (c.st === "sys") { if (whole && (!S.filter || S.filter === "sys")) rows.push({ type: "sys", o: c.o }); }
+    else if (c.st === "free" || c.st === "pool") {
+      const prev = m.cells[c.o - 1];
+      if (whole && (!S.filter || S.filter === c.st) && (!prev || prev.st !== c.st)) { let to = c.o; while (to < 255 && m.cells[to + 1].st === c.st) to++; rows.push({ type: c.st === "free" ? "gap" : "pool", o: c.o, to }); }
+    } else if (!S.filter || S.filter === c.st) rows.push(devRow(c));
+  }
+  if (q) rows = rows.filter((r) => r.type === "dev" && [m.pre + "." + r.o, r.name, r.sub, r.kind, r.model, r.mac, r.loc, SHORT[r.st]].join(" ").toLowerCase().includes(q));
+  const key = (r) => (S.sort === "seen" ? r.ts : S.sort === "st" ? ORDER.indexOf(r.st) : r[S.sort] ?? "");
+  rows.sort((a, b) => { if (S.sort === "ip") return (a.o - b.o) * S.dir; const x = key(a), y = key(b); return ((typeof x === "number" ? x - y : String(x).localeCompare(String(y), "th")) || a.o - b.o) * S.dir; });
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)); S.page = Math.min(S.page, pages);
+  const from = (S.page - 1) * PAGE, part = rows.slice(from, from + PAGE);
+  $("list-n").textContent = whole && !S.filter ? `${m.pre}.0 – .255 · ใช้ ${m.used} · ช่วงว่าง ${m.ranges.length} ช่วง` : `${rows.length} รายการ`;
+  $("rows").innerHTML = part.map((r) => {
+    if (r.type === "gap" || r.type === "pool") { const n = r.to - r.o + 1, ip = `${m.pre}.${r.o}`; return `<tr class="gap"><td class="c-ip">${ip}${n > 1 ? ` – .${r.to}` : ""}</td><td class="c-st">${tag(r.type === "gap" ? "free" : "pool", (r.type === "gap" ? "ว่าง " : "DHCP ") + n + " IP")}</td><td class="c-dev">${r.type === "gap" ? `<button type="button" class="nx-chip" data-add="${r.o}">+ กรอก ${ip}</button>` : `<span style="font-size:13.5px">เครื่องได้ IP อัตโนมัติจากช่วงนี้</span>`}</td><td class="c-fill" colspan="4"></td></tr>`; }
+    if (r.type === "sys") return `<tr class="sys"><td class="c-ip">${m.pre}.${r.o}</td><td class="c-st">${tag("sys", "สงวน")}</td><td class="c-meta">${r.o === nw.gw ? "Gateway" : r.o === 0 ? "Network address" : "Broadcast"}</td><td class="c-fill" colspan="5">${r.o === nw.gw ? "Gateway" : r.o === 0 ? "Network address" : "Broadcast"}</td></tr>`;
+    return `<tr class="dev${S.sel === r.o ? " hl" : ""}" data-o="${r.o}"><td class="c-ip">${m.pre}.${r.o}${r.port ? `<small>:${r.port}</small>` : ""}</td><td class="c-st">${tag(r.st, SHORT[r.st])}</td><td class="c-dev"><a href="#"><span>${esc(r.name)}</span><small>${esc(r.sub)}</small></a></td><td class="c-kind">${esc([r.kind, r.model].filter(Boolean).join(" · "))}</td><td class="c-mac">${r.mac || "—"}</td><td class="c-loc">${esc(r.loc) || "—"}</td><td class="c-seen">${r.seen || "—"}</td><td class="c-meta">${esc([r.kind, r.model, r.loc, r.seen].filter(Boolean).join(" · "))}</td></tr>`;
+  }).join("");
+  $("none").hidden = rows.length > 0;
+  $("pg-txt").textContent = rows.length ? `แถว ${from + 1}–${from + part.length} จาก ${rows.length} · หน้า ${S.page} / ${pages}` : "";
+  $("pg-prev").disabled = S.page <= 1; $("pg-next").disabled = S.page >= pages;
+  document.querySelectorAll(".nxip-tbl th[data-k]").forEach((th) => { if (th.dataset.k === S.sort) th.setAttribute("aria-sort", S.dir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
+  $("sort-sel").value = ["ip", "name", "kind", "loc", "seen"].includes(S.sort) ? S.sort : "ip";
+
+  const gaps = GAPS[nw.site] || [], total = gaps.reduce((n, x) => n + x[1], 0);
+  $("gaps").hidden = total === 0;
+  $("gaps").innerHTML = `<p><b>ยังไม่ได้กรอก IP ${total} เครื่อง</b> ในทะเบียนของสาขานี้</p><div>${gaps.map(([k, n]) => `<a class="nx-chip" href="#">${k} <b>${n}</b></a>`).join("")}</div>`;
+  const out = OUT[nw.site] || [];
+  $("out").hidden = out.length === 0;
+  $("out").innerHTML = `<p><b>Agent เห็นเครื่องของสาขานี้นอกวงที่ตั้งไว้ ${out.length} เครื่อง</b> — มักเป็นโน้ตบุ๊กที่เอาไปใช้นอกสถานที่ ไม่นับเข้าวงใด</p><ul>${out.map((x) => `<li><code>${x.ip}</code><span>${esc(x.name)} · ${x.id}</span><span>${esc(x.loc)}</span><span>เห็นล่าสุด ${x.seen}</span></li>`).join("")}</ul>`;
+}
+
+function renderSel(nw, m) {
+  const el = $("sel");
+  if (S.sel === null) { el.innerHTML = `<span class="hint">กดช่องเพื่อดูว่า address นั้นใครใช้อยู่ · กดช่องว่างเพื่อกรอกว่า IP นี้ใช้ทำอะไร</span>`; return; }
+  const c = m.cells[S.sel], ip = m.pre + "." + c.o;
+  let who = "", act = "";
+  const seenTxt = c.ag ? `Agent เห็น ${c.ag.name} เมื่อ ${c.ag.seen}` : c.sc ? `สแกนเห็น ${c.sc.name || "(ไม่มีชื่อ)"}${c.sc.ven ? " · " + c.sc.ven : ""} · MAC ${c.sc.mac} · ${c.sc.seen}` : "";
+  if (c.st === "free" || c.st === "pool") {
+    who = c.st === "free" ? `<b>ยังไม่มีเครื่องใช้</b><span>ไม่อยู่ในทะเบียน ไม่มีที่กรอกไว้ และไม่เห็นจากการสแกน 7 วัน</span>` : `<b>อยู่ในช่วง DHCP</b><span>เครื่องได้ IP นี้อัตโนมัติ ไม่ควรตั้งเป็น IP คงที่</span>`;
+    act = `<button type="button" class="nx-chip" data-add="${c.o}">กรอกว่าใช้ทำอะไร</button><button type="button" class="nx-chip" data-copy="${ip}">คัดลอก</button>`;
+  } else if (c.st === "sys") who = `<b>${c.o === nw.gw ? "Gateway" : c.o === 0 ? "Network address" : "Broadcast"}</b><span>${c.o === nw.gw ? "ตั้งที่ข้อมูลของวง" : "แจกให้เครื่องไม่ได้"}</span>`;
+  else if (c.st === "res") { const x = c.res; who = `<b>${esc(x.use)}</b><span>${[x.loc, x.mac ? "MAC " + x.mac : "", x.note, `กรอกเองโดย ${x.by} ${x.at}`, seenTxt || "ยังไม่เห็นเครื่องนี้จากการสแกน"].filter(Boolean).map(esc).join(" · ")}</span>`; act = `<button type="button" class="nx-chip" data-edit="${c.o}">แก้ไข</button><button type="button" class="nx-chip" data-del="${c.o}">ลบ</button>`; }
+  else if (c.st === "scan") { who = `<b>${esc(c.sc.name || "(ไม่มีชื่อ)")}</b><span>${[c.sc.ven || "ไม่ทราบผู้ผลิต", "MAC " + c.sc.mac, c.sc.ports ? "พอร์ต " + c.sc.ports : "", "เห็นล่าสุด " + c.sc.seen].map(esc).join(" · ")} — มีเครื่องอยู่จริง แต่ยังไม่มีใครบอกว่าเป็นอะไร</span>`; act = `<button type="button" class="nx-chip" data-add="${c.o}">กรอกว่าใช้ทำอะไร</button><a class="nx-chip" href="#">เปิดในหน้าสแกน IP</a>`; }
+  else if (c.st === "check") {
+    const why = c.reg && c.res ? `ทะเบียนให้ ${c.reg.name} (${c.reg.id}) แต่กรอกเองไว้ว่า "${c.res.use}"` : c.reg ? `ทะเบียน: ${c.reg.name} (${c.reg.id}) แต่ Agent เห็น ${c.ag.name}` : c.ag ? `กรอกเองไว้ว่า "${c.res.use}" แต่ Agent เห็น ${c.ag.name}` : `กรอกเองไว้ว่า "${c.res.use}" MAC ${c.res.mac} แต่สแกนเห็น MAC ${c.sc.mac}`;
+    who = `<b>ต้องตรวจ</b><span>${esc(why)}</span>`; act = c.res ? `<button type="button" class="nx-chip" data-edit="${c.o}">แก้รายการที่กรอก</button>` : `<a class="nx-chip" href="#">เปิดหน้าอุปกรณ์</a>`;
+  } else { const r = devRow(c); who = `<b>${esc(r.name)}</b><span>${[r.sub, r.kind, r.model, r.loc, r.mac ? "MAC " + r.mac : "", r.seen ? "เห็นล่าสุด " + r.seen : ""].filter(Boolean).map(esc).join(" · ")}</span>`; act = `<a class="nx-chip" href="#">${c.st === "agent" ? "เปิดหน้าเครื่อง" : "เปิดหน้าอุปกรณ์"}</a>`; }
+  el.innerHTML = `<span class="ip">${ip}</span>${tag(c.st)}<span class="who">${who}</span>${act}`;
+}
+
+/* ── หน้าต่าง ── */
+const netOpts = (sel) => NETS.map((n, i) => `<option value="${i}"${i === sel ? " selected" : ""}>${esc(siteName(n.site))} · ${n.pre}.0/24${n.name ? " " + esc(n.name) : ""}</option>`).join("");
+function open(id, focus) { $("menu").hidden = true; $(id).hidden = false; setTimeout(() => $(focus)?.focus(), 0); }
+function closeAll() { ["ov-ip", "ov-bulk", "ov-net"].forEach((x) => { $(x).hidden = true; }); }
+let editing = null;
+function ipDialog(o, edit) {
+  editing = edit ? o : null;
+  $("dlg-ip-h").textContent = edit ? "แก้รายการที่กรอกเอง" : "เพิ่ม IP เอง";
+  $("ip-net").innerHTML = netOpts(S.net);
+  const x = edit ? NETS[S.net].res.find((r) => r.o === o) : null;
+  $("ip-oct").value = o ?? ""; $("ip-use").value = x?.use ?? ""; $("ip-mac").value = x?.mac ?? (o != null ? NETS[S.net].scan.find((s) => s.o === o)?.mac ?? "" : ""); $("ip-loc").value = x?.loc ?? ""; $("ip-note").value = x?.note ?? "";
+  ["ip-oct-e", "ip-use-e"].forEach((e) => { $(e).hidden = true; });
+  ipLive(); open("ov-ip", o == null ? "ip-oct" : "ip-use");
+}
+function ipLive() {
+  const nw = NETS[+$("ip-net").value], m = model(nw); $("ip-pre").textContent = nw.pre + ".";
+  const o = $("ip-oct").value.trim(), n = Number(o), el = $("ip-live");
+  if (!o || !/^\d{1,3}$/.test(o) || n < 1 || n > 254) { el.innerHTML = "ใส่เลขท้าย 1–254"; return; }
+  const c = m.cells[n];
+  el.innerHTML = c.st === "free" ? `<b>${nw.pre}.${n}</b> ว่าง` : c.st === "pool" ? `<b>${nw.pre}.${n}</b> อยู่ในช่วง DHCP — บันทึกได้ แต่เครื่องอื่นอาจได้ IP นี้อัตโนมัติ` : c.st === "scan" ? `<b>${nw.pre}.${n}</b> สแกนเห็น ${esc(c.sc.name || "(ไม่มีชื่อ)")} · ${c.sc.mac} — กรอกเพื่อบอกว่าเครื่องนี้คืออะไร` : c.st === "sys" ? `<b>${nw.pre}.${n}</b> เป็น Gateway ของวง` : editing === n ? `<b>${nw.pre}.${n}</b> รายการเดิม` : `<b>${nw.pre}.${n}</b> มีเจ้าของแล้ว: ${esc(devRow(c).name)} — บันทึกแล้วจะขึ้น "ต้องตรวจ"`;
+}
+$("ip-net").addEventListener("change", ipLive); $("ip-oct").addEventListener("input", ipLive);
+$("dlg-ip").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const o = $("ip-oct").value.trim(), n = Number(o), use = $("ip-use").value.trim();
+  const eo = !/^\d{1,3}$/.test(o) || n < 1 || n > 254 ? "ใส่เลขท้าย 1–254" : "", eu = use ? "" : "กรอกว่า IP นี้ใช้ทำอะไร";
+  $("ip-oct-e").textContent = eo; $("ip-oct-e").hidden = !eo; $("ip-use-e").textContent = eu; $("ip-use-e").hidden = !eu;
+  if (eo || eu) return;
+  const i = +$("ip-net").value, nw = NETS[i];
+  nw.res = nw.res.filter((r) => r.o !== n && r.o !== editing);
+  nw.res.push(res(n, use, { mac: $("ip-mac").value.trim().toUpperCase(), loc: $("ip-loc").value.trim(), note: $("ip-note").value.trim() }));
+  closeAll(); S.net = i; S.sel = n; render(); toast(`บันทึก ${nw.pre}.${n} แล้ว (mockup)`);
+});
+$("ip-bulk").addEventListener("click", () => { closeAll(); bulkDialog(); });
+
+function parseBulk() {
+  const nw = NETS[+$("bulk-net").value], m = model(nw), seen = new Set();
+  return $("bulk-txt").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
+    const mm = /^(\d{1,3}(?:\.\d{1,3}){3}|\d{1,3})\s+(.+)$/.exec(line);
+    if (!mm) return { line, bad: "ไม่มี IP นำหน้า" };
+    let ip = mm[1], rest = mm[2].trim(), mac = "";
+    const mc = /\s*,?\s*([0-9a-f]{2}([:-][0-9a-f]{2}){5})$/i.exec(rest); if (mc) { mac = mc[1].toUpperCase().replaceAll("-", ":"); rest = rest.slice(0, mc.index).trim(); }
+    if (!ip.includes(".")) ip = nw.pre + "." + ip;
+    if (!ip.startsWith(nw.pre + ".")) return { line, ip, bad: "ไม่อยู่ในวงนี้" };
+    const o = Number(ip.split(".")[3]);
+    if (o < 1 || o > 254) return { line, ip, bad: "เลขท้ายต้อง 1–254" };
+    if (seen.has(o)) return { line, ip, bad: "ซ้ำในรายการที่วาง" }; seen.add(o);
+    const c = m.cells[o];
+    const warn = ["reg", "res", "agent", "check"].includes(c.st) ? "มีเจ้าของแล้ว → ต้องตรวจ" : c.st === "sys" ? "เป็น Gateway" : "";
+    return { line, ip, o, use: rest, mac, warn };
+  });
+}
+function bulkDialog() {
+  $("bulk-net").innerHTML = netOpts(S.net);
+  $("bulk-txt").value = NETS[S.net].example ? "60 PC ห้องตรวจ 3\n61 แท็บเล็ตคิว\n192.168.5.70 เครื่องสแกนนิ้ว, 00:17:61:AB:CD:01\n20 เครื่องพิมพ์ซ้ำ\nเราเตอร์สำรอง" : "";
+  bulkPrev(); open("ov-bulk", "bulk-txt");
+}
+function bulkPrev() {
+  const list = parseBulk(), ok = list.filter((x) => !x.bad);
+  $("bulk-prev").innerHTML = list.map((x) => `<li><code>${esc(x.ip || "—")}</code><span>${esc(x.use || x.line)}${x.mac ? " · " + x.mac : ""}</span>${x.bad ? `<span class="bad">${x.bad}</span>` : x.warn ? `<span class="bad">${x.warn}</span>` : `<span class="ok">พร้อม</span>`}</li>`).join("");
+  $("bulk-sum").textContent = list.length ? `บันทึกได้ ${ok.length} จาก ${list.length} บรรทัด · บรรทัดที่ผิดจะไม่ถูกบันทึก` : "ตัวอย่าง: 192.168.5.20 เครื่องพิมพ์หน้าเคาน์เตอร์ หรือใส่แค่เลขท้าย 20 ก็ได้";
+  $("bulk-go").textContent = ok.length ? `บันทึก ${ok.length} รายการ` : "บันทึก";
+}
+$("bulk-txt").addEventListener("input", bulkPrev); $("bulk-net").addEventListener("change", bulkPrev);
+$("dlg-bulk").addEventListener("submit", (e) => {
+  e.preventDefault(); const i = +$("bulk-net").value, ok = parseBulk().filter((x) => !x.bad);
+  if (!ok.length) return;
+  for (const x of ok) { NETS[i].res = NETS[i].res.filter((r) => r.o !== x.o); NETS[i].res.push(res(x.o, x.use, { mac: x.mac })); }
+  closeAll(); S.net = i; render(); toast(`บันทึก ${ok.length} รายการแล้ว (mockup)`);
+});
+
+function netDialog(edit, siteId) {
+  const nw = edit ? NETS[S.net] : null;
+  $("dlg-net-h").textContent = edit ? "แก้ข้อมูลวง" : "ตั้งวง";
+  $("net-site").innerHTML = SITES.map((s) => `<option value="${s.id}"${s.id === (nw?.site ?? siteId ?? NETS[S.net].site) ? " selected" : ""}>${esc(s.name)}</option>`).join("");
+  $("net-pre").value = nw?.pre ?? ""; $("net-name").value = nw?.name ?? ""; $("net-vlan").value = nw?.vlan ?? ""; $("net-gw").value = nw?.gw ?? 1;
+  $("net-d1").value = nw?.dhcp?.[0] ?? ""; $("net-d2").value = nw?.dhcp?.[1] ?? ""; $("net-note").value = nw?.note ?? ""; $("net-pre-e").hidden = true;
+  editing = edit ? S.net : null; open("ov-net", edit ? "net-name" : "net-pre");
+}
+$("dlg-net").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const pre = $("net-pre").value.trim().replace(/\.0(\/24)?$/, ""), site = +$("net-site").value;
+  const bad = !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(pre) ? "ใส่ 3 ชุดแรก เช่น 192.168.5" : NETS.some((n, i) => n.site === site && n.pre === pre && i !== editing) ? "สาขานี้มีวงนี้แล้ว" : "";
+  $("net-pre-e").textContent = bad; $("net-pre-e").hidden = !bad; if (bad) return;
+  const d1 = +$("net-d1").value, d2 = +$("net-d2").value;
+  const v = { site, pre, name: $("net-name").value.trim(), vlan: +$("net-vlan").value || null, gw: +$("net-gw").value || 1, dhcp: d1 && d2 ? [d1, d2] : null, note: $("net-note").value.trim(), conf: true };
+  if (editing !== null) Object.assign(NETS[editing], v); else { NETS.push({ ...v, reg: [], agent: [], scan: [], res: [] }); S.net = NETS.length - 1; }
+  closeAll(); S.sel = null; render(); toast("บันทึกวงแล้ว (mockup)");
+});
+
+/* ── เหตุการณ์ ── */
+$("sites").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.site) { netDialog(false, +b.dataset.site); return; } Object.assign(S, { net: +b.dataset.i, sel: null, filter: null, page: 1 }); render(); });
+$("strip").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.filter = S.filter === b.dataset.k ? null : b.dataset.k; S.page = 1; render(); });
+$("grid").addEventListener("click", (e) => { const b = e.target.closest(".nxip-cell"); if (!b) return; const o = +b.dataset.o; S.sel = S.sel === o ? null : o; render(); $("grid").querySelector(`[data-o="${o}"]`)?.focus(); });
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  const cp = t.closest("[data-copy]"); if (cp) { copy(cp.dataset.copy); return; }
+  const ad = t.closest("[data-add]"); if (ad) { ipDialog(+ad.dataset.add, false); return; }
+  const ed = t.closest("[data-edit]"); if (ed) { ipDialog(+ed.dataset.edit, true); return; }
+  const dl = t.closest("[data-del]"); if (dl) { const o = +dl.dataset.del, nw = NETS[S.net]; nw.res = nw.res.filter((r) => r.o !== o); render(); toast(`ลบ ${nw.pre}.${o} แล้ว (ของจริงถามยืนยันก่อน)`); return; }
+  const ac = t.closest("[data-act]");
+  if (ac) {
+    const a = ac.dataset.act; $("menu").hidden = true;
+    if (a === "net-add") netDialog(false); else if (a === "net-edit" || a === "net-confirm") netDialog(true); else if (a === "bulk") bulkDialog();
+    else if (a === "net-del") toast("ของจริงถามยืนยันก่อน · รายการที่กรอกเองในวงนี้ถูกลบด้วย · ทะเบียนไม่เปลี่ยน");
+    else toast("หน้าต่างสาขาเดิม (ไม่เปลี่ยน)");
+    return;
+  }
+  if (t.closest("[data-close]") || t.classList.contains("nxip-ov")) { closeAll(); return; }
+  const a = t.closest('a[href="#"]'); if (a) e.preventDefault();
+  if (!t.closest(".nxip-menu")) { $("menu").hidden = true; $("menu-btn").setAttribute("aria-expanded", "false"); }
+});
+$("menu-btn").addEventListener("click", () => { const o = $("menu").hidden; $("menu").hidden = !o; $("menu-btn").setAttribute("aria-expanded", String(o)); });
+$("add-ip").addEventListener("click", () => ipDialog(S.sel !== null && ["free", "scan", "pool"].includes(model(NETS[S.net]).cells[S.sel].st) ? S.sel : null, false));
+$("tg-agent").addEventListener("click", () => { S.agent = !S.agent; $("tg-agent").setAttribute("aria-pressed", String(S.agent)); render(); });
+$("tg-scan").addEventListener("click", () => { S.scan = !S.scan; $("tg-scan").setAttribute("aria-pressed", String(S.scan)); render(); });
+$("q").addEventListener("input", (e) => { S.q = e.target.value; S.page = 1; render(); });
+$("sort-sel").addEventListener("change", (e) => { S.sort = e.target.value; S.dir = 1; S.page = 1; render(); });
+document.querySelector(".nxip-tbl thead").addEventListener("click", (e) => { const th = e.target.closest("th[data-k]"); if (!th) return; if (S.sort === th.dataset.k) S.dir *= -1; else { S.sort = th.dataset.k; S.dir = 1; } S.page = 1; render(); });
+$("rows").addEventListener("click", (e) => { if (e.target.closest("[data-add],[data-copy]")) return; const tr = e.target.closest("tr.dev"); if (tr) { e.preventDefault(); S.sel = +tr.dataset.o; render(); } });
+$("pg-prev").addEventListener("click", () => { S.page -= 1; render(); });
+$("pg-next").addEventListener("click", () => { S.page += 1; render(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeAll(); $("menu").hidden = true; } });
+
+function pair(a, b, fn) { $(a).addEventListener("click", () => { $(a).setAttribute("aria-pressed", "true"); $(b).setAttribute("aria-pressed", "false"); fn(true); }); $(b).addEventListener("click", () => { $(b).setAttribute("aria-pressed", "true"); $(a).setAttribute("aria-pressed", "false"); fn(false); }); }
+function mode(d) { R.setAttribute("data-theme", d ? "dark" : "light"); R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", String(d)); $("m-light").setAttribute("aria-pressed", String(!d)); }
+$("m-dark").addEventListener("click", () => mode(true)); $("m-light").addEventListener("click", () => mode(false));
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+pair("w-full", "w-app", (full) => $("frame").classList.toggle("inapp", !full));
+render();
+</script>

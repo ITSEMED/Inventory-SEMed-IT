@@ -213,6 +213,9 @@ export const BACKUP_TABLES = [
   { key: "agentHeartbeatBuckets", model: "AgentHeartbeatBucket" },
   // หน้าสแกน IP — เก็บเพราะมีชื่อ "รู้จักแล้ว" ที่คนตั้งเอง (สถานะสแกนรายวงอยู่ใน BACKUP_EXCLUDED)
   { key: "ipScanHosts", model: "IpScanHost" },
+  // IPAM — วงที่ตั้งเองของสาขา (แม่ = Site) → IP ที่กรอกเอง
+  { key: "ipamNetworks", model: "IpamNetwork" },
+  { key: "ipamReservations", model: "IpamReservation" },
   // จอประชาสัมพันธ์ — ลำดับ: สาขา/ทรัพย์สิน (อยู่ข้างบนแล้ว) → ตั้งค่าสาขา/จอ/ชุดเปลี่ยนเนื้อหา/สื่อ → ตารางลูก
   { key: "signageSiteConfigs", model: "SignageSiteConfig" },
   { key: "signageScreens", model: "SignageScreen" },

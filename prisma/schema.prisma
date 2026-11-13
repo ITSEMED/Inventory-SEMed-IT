@@ -285,6 +285,7 @@ model Site {
   signageScreens        SignageScreen[]
   signageConfig         SignageSiteConfig?
   signageTargets        SignageMediaTarget[]
+  ipamNetworks          IpamNetwork[]
 
   @@map("sites")
 }
@@ -310,6 +311,46 @@ model WifiNetwork {
 
   @@unique([siteId, ssid])
   @@map("wifi_networks")
+}
+
+/// วงเครือข่าย /24 ที่ตั้งเองของแต่ละสาขา (/network/ipam) — กำหนดว่าสาขามีวงไหนบ้าง ข้อมูลจาก Agent/สแกนเข้าได้เฉพาะวงที่ตั้งไว้
+/// (หรือวงที่มี IP ในทะเบียน) · prefix = 3 ชุดแรก เช่น "192.168.1" · ลบจริง ไม่ soft delete (รายการที่กรอกเองลบตาม)
+model IpamNetwork {
+  id           Int               @id @default(autoincrement())
+  siteId       Int               @map("site_id")
+  prefix       String            @db.VarChar(11)
+  name         String?           @db.VarChar(100)
+  vlan         Int?
+  gatewayOctet Int               @default(1) @map("gateway_octet")
+  dhcpFrom     Int?              @map("dhcp_from")
+  dhcpTo       Int?              @map("dhcp_to")
+  note         String?           @db.VarChar(255)
+  createdBy    String?           @map("created_by") @db.VarChar(255)
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  site         Site              @relation(fields: [siteId], references: [id])
+  reservations IpamReservation[]
+
+  @@unique([siteId, prefix])
+  @@map("ipam_networks")
+}
+
+/// IP ที่กรอกเองว่าใช้ทำอะไร — ไม่ต้องมีเครื่องในทะเบียน (เช่น อุปกรณ์ของคลินิกที่ยังไม่ลงทะเบียน, IP ที่กันไว้)
+model IpamReservation {
+  id        Int         @id @default(autoincrement())
+  networkId Int         @map("network_id")
+  octet     Int
+  purpose   String      @db.VarChar(200)
+  mac       String?     @db.VarChar(17)
+  location  String?     @db.VarChar(150)
+  note      String?     @db.VarChar(255)
+  createdBy String?     @map("created_by") @db.VarChar(255)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  network   IpamNetwork @relation(fields: [networkId], references: [id], onDelete: Cascade)
+
+  @@unique([networkId, octet])
+  @@map("ipam_reservations")
 }
 
 /// รายการ "สถานที่" แบบปิดต่อสาขา (kind=branch เท่านั้น) — ดู docs/adr/0005-branch-location-closed-list.md

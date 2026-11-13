@@ -191,3 +191,52 @@
 .nxip-empty div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 
+
+/* ── รอบ 2569-11-13 (docs/mockups/ipam-networks.src.html): สถานะ "กรอกเอง" (res) · "สแกนเห็น" (scan) · "ช่วง DHCP" (pool) ── */
+.nxip-bar .res { background: var(--nx-ok); }
+.nxip-bar .scan { background: rgb(var(--nx-w) / .38); }
+.nxip-sw.res { background: color-mix(in srgb, var(--nx-ok) 30%, transparent); border-color: var(--nx-ok); }
+.nxip-sw.scan { background: rgb(var(--nx-w) / .14); border-style: dotted; border-color: var(--nx-text); }
+.nxip-sw.pool { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--nx-info) 30%, transparent) 0 2px, transparent 2px 4px); border-color: color-mix(in srgb, var(--nx-info) 55%, transparent); }
+.nxip .nxip-cell.res { background: color-mix(in srgb, var(--nx-ok) 22%, transparent); border-color: var(--nx-ok); color: var(--nx-text); font-weight: 500; }
+.nxip .nxip-cell.scan { background: transparent; border: 1.5px dotted var(--nx-text); color: var(--nx-text); }
+.nxip .nxip-cell.pool { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--nx-info) 14%, transparent) 0 2px, transparent 2px 5px); border-color: color-mix(in srgb, var(--nx-info) 45%, transparent); color: var(--nx-soft); }
+.nxip-pic i.res { background: color-mix(in srgb, var(--nx-ok) 40%, transparent); border-color: var(--nx-ok); }
+.nxip-pic i.scan { background: rgb(var(--nx-w) / .22); border-style: dotted; border-color: var(--nx-text); }
+.nxip-pic i.pool { background: color-mix(in srgb, var(--nx-info) 14%, transparent); border-color: color-mix(in srgb, var(--nx-info) 45%, transparent); }
+.nxip-tag.res { color: var(--nx-ok); }
+
+/* รางวงจัดกลุ่มตามสาขา · สาขาที่ยังไม่มีวง = การ์ดเส้นประ "ตั้งวง" · รางยาวขึ้นจึงไม่ sticky */
+.nxip-sites { display: grid; gap: 16px; }
+.nxip-site { display: grid; gap: 8px; min-width: 0; }
+.nasx .nxip-site h3 { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--nx-soft); letter-spacing: 0; padding-inline: 4px; }
+.nxip-site h3 span { font-weight: 400; color: var(--nx-muted); white-space: nowrap; }
+.nxip-net .v { font-size: 13px; color: var(--nx-muted); }
+.nxip-net .c em { font-style: normal; font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-size: 13px; color: var(--nx-warn); margin-left: 8px; letter-spacing: 0; }
+.nxip .nxip-net.unset { grid-template-columns: minmax(0, 1fr); border-style: dashed; background: transparent; box-shadow: none; color: var(--nx-soft); min-height: 64px; align-content: center; }
+.nxip .nxip-net.unset b { font-weight: 500; color: var(--nx-text); font-size: 14px; }
+.nxip-net.unset small { font-size: 13px; color: var(--nx-muted); }
+@container (min-width: 1380px) { .nxip .nxip-rail { position: static; } }
+
+/* หัวผัง: สวิตช์ชั้นข้อมูล + ปุ่มหลักของหน้า */
+.nxip-layers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxip .nxip-btn:disabled { opacity: .5; }
+.nxip-kv dd.note { font-family: inherit; letter-spacing: 0; font-size: 13.5px; color: var(--nx-soft); text-align: right; }
+.nxip-unconf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-warn) 55%, transparent); font-size: 13.5px; color: var(--nx-soft); }
+.nxip-unconf p { flex: 1 1 260px; }
+.nxip-unconf b { color: var(--nx-warn); font-weight: 500; }
+
+/* ตาราง: แถวที่กรอกเอง (ไม่มีหน้าอุปกรณ์) กดแล้วเลือกช่อง · แถวช่วง DHCP */
+.nxip .nxip-tbl .nxip-devbtn { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 44px; text-align: left; color: var(--nx-text); font-weight: 500; font-size: 14px; }
+.nxip-tbl .nxip-devbtn small { font-weight: 400; font-size: 13px; color: var(--nx-muted); }
+.nxip-pooltxt { font-size: 13.5px; color: var(--nx-soft); }
+@container (max-width: 760px) { .nxip .nxip-tbl .nxip-devbtn { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 10px; } }
+
+/* Agent เห็นนอกวงที่ตั้งไว้ */
+.nxip-out { display: grid; gap: 10px; padding: 16px 20px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); }
+.nxip-out p { font-size: 14px; color: var(--nx-soft); }
+.nxip-out p b { font-weight: 500; color: var(--nx-text); }
+.nxip-out ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.nxip-out li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13.5px; color: var(--nx-soft); min-height: 32px; }
+.nxip-out li code { font-family: var(--nx-mono); color: var(--nx-text); letter-spacing: -0.02em; }
+.nxip-out li a { color: var(--nx-text); }
