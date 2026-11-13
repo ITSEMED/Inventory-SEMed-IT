@@ -30,13 +30,14 @@ const BarcodeCaptureField = dynamic(() => import("./barcode-capture-field").then
 
 export type EditableStock = {
   id: number; name: string; brand: string | null; model: string | null; variantLabel: string | null;
-  sku: string | null; barcode: string | null; categoryId: number | null;
+  sku: string | null; barcode: string | null; categoryId: number | null; groupId: number | null;
   unit: string; reorderLevel: number; location: string | null; unitPrice: number | null; canConvertToAsset: boolean;
   /** signed URL ของรูปปัจจุบัน — แสดงในกล่องรูปของฟอร์ม (ไม่ส่ง = กล่องว่าง ยังใส่รูปใหม่ได้) */
   imageSrc?: string | null;
 };
 
 type Category = { id: number; code: string; nameTh: string };
+type StockGroupOpt = { id: number; name: string };
 
 const NUMERIC_ONLY = /^\d+$/;
 
@@ -46,12 +47,12 @@ const NUMERIC_ONLY = /^\d+$/;
  */
 export type EditStockItemData = {
   item: EditableStock;
-  categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
+  categories?: Category[]; groups?: StockGroupOpt[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
   /** ชื่อรายการ/รุ่นที่มีอยู่แล้ว — ตัวเลือกของช่องชื่อและรุ่น */
   names?: string[]; models?: string[];
 };
 
-export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenChange, focusId, categories = [], brands = [], units = [], locations = [], variantLabels = [], names = [], models = [] }: {
+export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenChange, focusId, categories = [], groups = [], brands = [], units = [], locations = [], variantLabels = [], names = [], models = [] }: {
   item: EditableStock; label?: string;
   /** ส่งคู่กับ onOpenChange = ควบคุมจากข้างนอกและไม่วาดปุ่มเปิดเอง — ใช้เมื่อปุ่มเปิดอยู่ในเมนูของ <StockRowActions variant="nx">
    *  (หน้าต่างต้องอยู่นอกเมนู: ถ้าวางไว้ใต้ DropdownMenuContent มันจะถูกถอดออกพร้อมเมนูตอนเมนูปิด เปิดไม่ขึ้นหรือขึ้นแล้วหาย — เจอบน production 2569-10-08) */
@@ -64,7 +65,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
    *  ในตาราง /stock ทำให้แถวปุ่มยาวและแยกไอคอนยากขึ้นไปอีก) ไดอะล็อกแก้ไขยังเปิด/ปิดด้วย state ภายใน
    *  คอมโพเนนต์นี้เหมือนเดิม แค่เปลี่ยนหน้าตา trigger */
   asMenuItem?: boolean;
-  categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
+  categories?: Category[]; groups?: StockGroupOpt[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
   names?: string[]; models?: string[];
 }) {
   const router = useRouter();
@@ -76,6 +77,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
   const initialF = {
     name: item.name, brand: item.brand ?? "", model: item.model ?? "", variantLabel: item.variantLabel ?? "",
     sku: item.sku ?? "", barcode: item.barcode ?? "", categoryId: item.categoryId != null ? String(item.categoryId) : "",
+    groupId: item.groupId != null ? String(item.groupId) : "",
     unit: item.unit, reorderLevel: String(item.reorderLevel), location: item.location ?? "",
     unitPrice: item.unitPrice != null ? String(item.unitPrice) : "", canConvertToAsset: item.canConvertToAsset,
   };
@@ -100,7 +102,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
     const errs: Record<string, string> = {};
     if (!f.name.trim()) errs.name = "กรุณาระบุชื่อรายการ";
     if (unitIsNumeric) errs.unit = "หน่วยนับต้องไม่ใช่ตัวเลขล้วน";
-    if (missingCategoryForAsset) errs.categoryId = 'จำเป็นต้องระบุ เพราะเปิด "แปลงเป็น Asset" ไว้';
+    if (missingCategoryForAsset) errs.categoryId = 'จำเป็นต้องระบุ เพราะเปิด "ออกเลขครุภัณฑ์" ไว้';
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
@@ -109,6 +111,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
         data: {
           name: f.name.trim(), brand: f.brand || null, model: f.model || null, variantLabel: f.variantLabel || null,
           sku: f.sku || null, barcode: f.barcode || null, categoryId: f.categoryId ? Number(f.categoryId) : null,
+          groupId: f.groupId ? Number(f.groupId) : null,
           unit: f.unit || "ชิ้น", reorderLevel: f.reorderLevel ? Number(f.reorderLevel) : 0,
           location: f.location || null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
           canConvertToAsset: f.canConvertToAsset,
@@ -165,7 +168,7 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
                 value={{ brand: f.brand, name: f.name, model: f.model, variantLabel: f.variantLabel }}
                 onChange={(k, v) => { set(k, v); if (k === "name" && errors.name) setErrors((p) => ({ ...p, name: "" })); }}
                 nameError={errors.name} brands={brands} names={names} models={models} variantLabels={variantLabels}
-                categoryName={categories.find((c) => String(c.id) === f.categoryId)?.nameTh ?? null}
+                categoryName={groups.find((g) => String(g.id) === f.groupId)?.name ?? null}
               />
               <StockImagePicker file={image} onChange={setImage} currentSrc={item.imageSrc ?? null} pendingNote="จะอัปโหลดเมื่อกดบันทึก" />
             </section>
@@ -182,16 +185,10 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
                 <Field label="ที่จัดเก็บ" id="f-location">
                   <Combobox value={f.location} onChange={(v) => set("location", v)} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ" />
                 </Field>
-                <Field
-                  label="หมวดหมู่"
-                  required={f.canConvertToAsset}
-                  error={errors.categoryId}
-                  id="f-categoryId"
-                  hint={f.canConvertToAsset ? "ใช้กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง" : "ไม่บังคับ — ใช้จัดกลุ่มและรายงาน"}
-                >
-                  <Select value={f.categoryId} onChange={(e) => { set("categoryId", e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
+                <Field label="กลุ่มในคลัง" id="f-groupId" hint="ใช้จัดของในหน้าคลังและรอบนับสต็อก · เพิ่มกลุ่มใหม่ได้ที่ ตั้งค่า › กลุ่มคลังสต็อก">
+                  <Select value={f.groupId} onChange={(e) => set("groupId", e.target.value)}>
                     <option value="">— ไม่ระบุ —</option>
-                    {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+                    {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                   </Select>
                 </Field>
               </div>
@@ -207,11 +204,26 @@ export function EditStockItem({ item, label, asMenuItem, open: openProp, onOpenC
                 </Field>
               </div>
             </section>
-            <label className="nxqd-check">
+            <label className="nxqd-check att">
               <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} />
               <b>ออกเลขครุภัณฑ์เมื่อเบิกใช้ในองค์กร</b>
               <small>เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดรฟ์ เมาส์ — พนักงานเบิกไปใช้ ระบบสร้างอุปกรณ์ในทะเบียนและผูกกับผู้เบิกให้ · ของสิ้นเปลืองทั่วไป (สายไฟ หมึก) ไม่ต้องติ๊ก</small>
             </label>
+            {/* หมวดในทะเบียนอุปกรณ์ (17 หมวด แก้ไม่ได้) — ผูกกับเลขครุภัณฑ์และรายการอะไหล่ของใบซ่อม (หมวด 16) จึงอยู่ใต้ตัวเลือกนี้ */}
+            <div className="nxqd-checkx">
+              <Field
+                label="หมวดในทะเบียนอุปกรณ์"
+                required={f.canConvertToAsset}
+                error={errors.categoryId}
+                id="f-categoryId"
+                hint={f.canConvertToAsset ? "กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง" : "ไม่บังคับ — เลือก 16 · อะไหล่ ถ้าต้องการให้โผล่ในรายการอะไหล่ของใบซ่อม"}
+              >
+                <Select value={f.categoryId} onChange={(e) => { set("categoryId", e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
+                  <option value="">— ไม่ระบุ —</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+                </Select>
+              </Field>
+            </div>
             <div className="nxpw-foot">
               <div className="nxpw-out">
                 <span>ยอดคงเหลือไม่เปลี่ยน</span>

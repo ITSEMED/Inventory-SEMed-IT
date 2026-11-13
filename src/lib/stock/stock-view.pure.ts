@@ -11,8 +11,12 @@ export type StockRow = {
   brand: string | null;
   model: string | null;
   variantLabel: string | null;
+  /** หมวดในทะเบียนอุปกรณ์ — ใช้ออกเลขครุภัณฑ์และเลือกไอคอนรูปย่อ ไม่ใช่ตัวจัดกลุ่มของหน้าคลัง */
   categoryId: number | null;
   categoryName: string | null;
+  /** กลุ่มในคลัง (ตั้งค่า › กลุ่มคลังสต็อก) — ตัวกรอง ป้ายบนการ์ด และรอบนับสต็อก */
+  groupId: number | null;
+  groupName: string | null;
   unit: string;
   onHand: number;
   reorderLevel: number;

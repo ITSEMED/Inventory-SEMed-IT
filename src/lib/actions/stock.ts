@@ -64,6 +64,7 @@ export async function createStockItem(input: {
   barcode?: string | null;
   sku?: string | null;
   categoryId?: number | null;
+  groupId?: number | null;
   unit?: string;
   reorderLevel?: number;
   location?: string | null;
@@ -74,7 +75,7 @@ export async function createStockItem(input: {
   try {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
     if (input.unit != null && /^\d+$/.test(input.unit.trim())) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
-    if (input.canConvertToAsset && !input.categoryId) return { ok: false, error: "ต้องระบุหมวดหมู่ เพราะเปิด \"แปลงเป็น Asset\" ไว้" };
+    if (input.canConvertToAsset && !input.categoryId) return { ok: false, error: "ต้องระบุหมวดในทะเบียนอุปกรณ์ เพราะเปิด \"ออกเลขครุภัณฑ์\" ไว้" };
     const { email } = await requireCap("stock:create");
 
     // กันสร้างรายการซ้ำ (ชื่อ+ยี่ห้อ+รุ่น+ตัวเลือกตรงกันหมด) — เดิมไม่เช็คเลย ของชิ้นเดียวกันแยกเป็น 2 แถวได้
@@ -94,6 +95,13 @@ export async function createStockItem(input: {
       return { ok: false, error: `มีรายการ "${dup.name}"${dup.brand ? ` (${dup.brand}${dup.model ? ` ${dup.model}` : ""}${variant})` : variant} อยู่แล้ว — เพิ่มจำนวนที่รายการเดิมแทน` };
     }
 
+    // ผู้เรียกที่ไม่ได้เลือกกลุ่มเอง (คำขอเบิก/จัดซื้อสร้างรายการใหม่) → เข้ากลุ่มที่ชื่อตรงกับหมวดทรัพย์สิน ถ้ามี
+    let groupId = input.groupId ?? null;
+    if (input.groupId === undefined && input.categoryId) {
+      const cat = await prisma.assetCategory.findUnique({ where: { id: input.categoryId }, select: { nameTh: true } });
+      if (cat) groupId = (await prisma.stockGroup.findFirst({ where: { name: cat.nameTh }, select: { id: true } }))?.id ?? null;
+    }
+
     const item = await prisma.$transaction(async (tx) => {
       const created = await tx.stockItem.create({
         data: {
@@ -104,6 +112,7 @@ export async function createStockItem(input: {
           barcode: input.barcode || null,
           sku: input.sku || null,
           categoryId: input.categoryId ?? null,
+          groupId,
           unit: input.unit || "ชิ้น",
           reorderLevel: input.reorderLevel ?? 0,
           location: input.location || null,
@@ -142,13 +151,13 @@ export async function createStockItem(input: {
 
 export async function updateStockItem(input: {
   id: number;
-  data: { name?: string; brand?: string | null; model?: string | null; variantLabel?: string | null; barcode?: string | null; sku?: string | null; categoryId?: number | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
+  data: { name?: string; brand?: string | null; model?: string | null; variantLabel?: string | null; barcode?: string | null; sku?: string | null; categoryId?: number | null; groupId?: number | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("stock:update");
     if (input.data.name !== undefined && !input.data.name.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
     if (input.data.unit != null && /^\d+$/.test(input.data.unit.trim())) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
-    if (input.data.canConvertToAsset && !input.data.categoryId) return { ok: false, error: "ต้องระบุหมวดหมู่ เพราะเปิด \"แปลงเป็น Asset\" ไว้" };
+    if (input.data.canConvertToAsset && !input.data.categoryId) return { ok: false, error: "ต้องระบุหมวดในทะเบียนอุปกรณ์ เพราะเปิด \"ออกเลขครุภัณฑ์\" ไว้" };
     const updated = await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
     await logAudit({ entity: "stock_item", entityId: input.id, entityRef: updated.name, action: "update", byEmail: email, summary: `แก้ไขรายการคลัง ${updated.name}` });
     revalidateStock(input.id);
@@ -401,7 +410,9 @@ export async function purchasePartForRepair(input: {
     const vendorId = await findOrCreateVendorId(prisma, input.vendorName);
     // หมวด "อะไหล่" (16) — ของที่ซื้อมาเปลี่ยนชิ้นส่วนอยู่หมวดนี้เสมอ จะได้โผล่ในตัวเลือกอะไหล่ของใบซ่อม
     // ใบอื่นด้วยถ้าเหลือของ (ดู SPARE_PARTS_CATEGORY_CODE ใน actions/lookups.ts)
-    const spareCategory = await prisma.assetCategory.findFirst({ where: { code: "16" }, select: { id: true } });
+    const spareCategory = await prisma.assetCategory.findFirst({ where: { code: "16" }, select: { id: true, nameTh: true } });
+    // รายการใหม่เข้ากลุ่มคลังที่ชื่อตรงกับหมวดอะไหล่ (กลุ่มเริ่มต้นตั้งจากชื่อหมวด) — ถ้าแอดมินเปลี่ยนชื่อ/ลบไปแล้ว ปล่อยว่างให้จัดกลุ่มเอง
+    const spareGroup = spareCategory ? await prisma.stockGroup.findFirst({ where: { name: spareCategory.nameTh }, select: { id: true } }) : null;
 
     // ใช้กติกากันของซ้ำชุดเดียวกับ createStockItem (ชื่อ+ยี่ห้อ+รุ่น ไม่สนตัวพิมพ์) — ซื้อของรุ่นเดิมซ้ำ
     // ครั้งที่สองต้องไปต่อที่รายการเดิม ไม่ใช่สร้างแถวใหม่ทุกครั้งจนคลังบวม
@@ -420,7 +431,7 @@ export async function purchasePartForRepair(input: {
         : await tx.stockItem.create({
             data: {
               name, brand: input.brand?.trim() || null, model: input.model?.trim() || null,
-              categoryId: spareCategory?.id ?? null, unit, onHand: 0, reorderLevel: 0,
+              categoryId: spareCategory?.id ?? null, groupId: spareGroup?.id ?? null, unit, onHand: 0, reorderLevel: 0,
               unitPrice: input.unitPrice,
             },
           });

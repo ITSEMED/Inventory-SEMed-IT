@@ -65,7 +65,7 @@ export function CountEntryScreen({ sessionId, sessionOpen, categoryName, items }
       }
       const found = items.find((i) => i.stockItemId === stockItemId);
       if (!found) {
-        toast.error("รายการนี้อยู่หมวดอื่น ไม่ใช่หมวดที่กำลังนับ");
+        toast.error("รายการนี้อยู่กลุ่มอื่น ไม่ใช่กลุ่มที่กำลังนับ");
         return;
       }
       pick(found);
@@ -191,7 +191,7 @@ export function CountEntryScreen({ sessionId, sessionOpen, categoryName, items }
   }
 
   const q = listQuery.trim().toLowerCase();
-  // ทุกรายการของหมวด ยังไม่นับอยู่บน (เดิมตัดที่ 8 รายการแรก ทำให้หาของที่เหลือไม่เจอถ้าไม่พิมพ์ค้น)
+  // ทุกรายการของกลุ่ม ยังไม่นับอยู่บน (เดิมตัดที่ 8 รายการแรก ทำให้หาของที่เหลือไม่เจอถ้าไม่พิมพ์ค้น)
   const listMatches = items
     .filter((i) => !q || i.name.toLowerCase().includes(q))
     .sort((a, b) => Number(countedOf.has(a.stockItemId)) - Number(countedOf.has(b.stockItemId)) || a.name.localeCompare(b.name, "th"));

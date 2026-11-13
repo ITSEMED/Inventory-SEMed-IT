@@ -15,7 +15,7 @@ import { NX_DLG } from "@/styles/nx-fonts";
 
 export function OpenCountSessionDialog({ categories, presetCategoryId, triggerClassName, triggerLabel = "เปิดรอบนับใหม่", hideIcon }: {
   categories: { id: number; nameTh: string }[];
-  /** เลือกหมวดนี้ไว้ให้ตอนเปิดหน้าต่าง (ปุ่ม "เปิดรอบ" ของการ์ดหมวด) */
+  /** เลือกกลุ่มนี้ไว้ให้ตอนเปิดหน้าต่าง (ปุ่ม "เปิดรอบ" ของการ์ดกลุ่ม) — categories = กลุ่มคลังสต็อก (ชื่อ prop เดิม) */
   presetCategoryId?: number;
   /** ส่งมาเมื่อปุ่มอยู่ในหน้าธีม nx — วาดเป็น <button> ธรรมดาด้วยคลาสนี้ (reset ของ .nasx ล้างสไตล์ของ <Button> กลาง) */
   triggerClassName?: string;
@@ -35,12 +35,12 @@ export function OpenCountSessionDialog({ categories, presetCategoryId, triggerCl
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!categoryId) {
-      setCategoryError("กรุณาเลือกหมวดสินค้าก่อน");
+      setCategoryError("กรุณาเลือกกลุ่มก่อน");
       return;
     }
     setCategoryError("");
     setSubmitting(true);
-    const res = await openCountSession({ categoryId: Number(categoryId) });
+    const res = await openCountSession({ groupId: Number(categoryId) });
     setSubmitting(false);
     if (!res.ok || !res.sessionId) {
       toast.error(res.error ?? "เปิดรอบไม่สำเร็จ");
@@ -64,12 +64,12 @@ export function OpenCountSessionDialog({ categories, presetCategoryId, triggerCl
         <DialogContent className={`${NX_DLG} max-w-sm`}>
           <DialogHeader>
             <DialogTitle>เปิดรอบนับสต็อกใหม่</DialogTitle>
-            <DialogDescription>เลือกหมวดสินค้าที่จะนับ — นับได้ทีละหมวดต่อรอบ</DialogDescription>
+            <DialogDescription>เลือกกลุ่มที่จะนับ — นับได้ทีละกลุ่มต่อรอบ</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="contents">
-            <Field label="หมวดสินค้า" required error={categoryError}>
+            <Field label="กลุ่ม" required error={categoryError}>
               <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (categoryError) setCategoryError(""); }}>
-                <option value="">— เลือกหมวด —</option>
+                <option value="">— เลือกกลุ่ม —</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.nameTh}</option>
                 ))}

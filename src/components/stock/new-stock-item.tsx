@@ -29,10 +29,11 @@ import "@/components/procurement/nx-procurement-dialogs.css";
 const BarcodeCaptureField = dynamic(() => import("./barcode-capture-field").then((m) => m.BarcodeCaptureField), { ssr: false });
 
 type Category = { id: number; code: string; nameTh: string };
+type StockGroupOpt = { id: number; name: string };
 
 const NUMERIC_ONLY = /^\d+$/;
 
-export function NewStockItem({ categories, brands = [], names = [], models = [], units = [], locations = [], variantLabels = [], triggerClassName }: { /** หน้าในธีม nx ส่งคลาสปุ่มของธีมมาแทน (ปุ่มกลางถูก reset ของ .nasx ล้างกรอบ) */ triggerClassName?: string; categories: Category[]; brands?: string[]; /** ชื่อรายการที่มีอยู่แล้ว — เลือกชื่อเดิมเพื่อให้รวมกลุ่มเดียวกัน */ names?: string[]; models?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
+export function NewStockItem({ categories, groups = [], brands = [], names = [], models = [], units = [], locations = [], variantLabels = [], triggerClassName }: { /** หน้าในธีม nx ส่งคลาสปุ่มของธีมมาแทน (ปุ่มกลางถูก reset ของ .nasx ล้างกรอบ) */ triggerClassName?: string; categories: Category[]; /** กลุ่มคลังสต็อก (ตั้งค่า › กลุ่มคลังสต็อก) */ groups?: StockGroupOpt[]; brands?: string[]; /** ชื่อรายการที่มีอยู่แล้ว — เลือกชื่อเดิมเพื่อให้รวมกลุ่มเดียวกัน */ names?: string[]; models?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState("");
@@ -42,6 +43,7 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [groupId, setGroupId] = useState("");
   const [unit, setUnit] = useState("ชิ้น");
   const [reorderLevel, setReorderLevel] = useState("");
   const [location, setLocation] = useState("");
@@ -58,7 +60,7 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
 
   const isDirty = open && (
     name !== "" || brand !== "" || model !== "" || variantLabel !== "" || sku !== "" ||
-    barcode !== "" || categoryId !== "" || unit !== "ชิ้น" || reorderLevel !== "" ||
+    barcode !== "" || categoryId !== "" || groupId !== "" || unit !== "ชิ้น" || reorderLevel !== "" ||
     location !== "" || unitPrice !== "" || initialQty !== "" || canConvertToAsset || image !== null
   );
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
@@ -68,7 +70,7 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = "กรุณาระบุชื่อรายการ";
     if (unitIsNumeric) errs.unit = "หน่วยนับต้องไม่ใช่ตัวเลขล้วน";
-    if (missingCategoryForAsset) errs.categoryId = 'จำเป็นต้องระบุ เพราะเปิด "แปลงเป็น Asset" ไว้';
+    if (missingCategoryForAsset) errs.categoryId = 'จำเป็นต้องระบุ เพราะเปิด "ออกเลขครุภัณฑ์" ไว้';
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     startTransition(async () => {
@@ -80,6 +82,7 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
         barcode: barcode || null,
         sku: sku || null,
         categoryId: categoryId ? Number(categoryId) : null,
+        groupId: groupId ? Number(groupId) : null,
         unit: unit || "ชิ้น",
         reorderLevel: reorderLevel ? Number(reorderLevel) : 0,
         location: location || null,
@@ -97,7 +100,7 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
         }
         toast.success("เพิ่มรายการสต๊อกเรียบร้อย");
         setOpen(false);
-        setName(""); setBrand(""); setModel(""); setVariantLabel(""); setSku(""); setBarcode(""); setCategoryId(""); setUnit("ชิ้น"); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false); setImage(null);
+        setName(""); setBrand(""); setModel(""); setVariantLabel(""); setSku(""); setBarcode(""); setCategoryId(""); setGroupId(""); setUnit("ชิ้น"); setReorderLevel(""); setLocation(""); setUnitPrice(""); setInitialQty(""); setCanConvertToAsset(false); setImage(null);
       } else toast.error(res.error ?? "เกิดข้อผิดพลาด");
     });
   }
@@ -128,7 +131,7 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
                   else { setName(v); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }
                 }}
                 nameError={errors.name} brands={brands} names={names} models={models} variantLabels={variantLabels}
-                categoryName={categories.find((c) => String(c.id) === categoryId)?.nameTh ?? null}
+                categoryName={groups.find((g) => String(g.id) === groupId)?.name ?? null}
               />
               <StockImagePicker file={image} onChange={setImage} />
             </section>
@@ -153,16 +156,10 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
                   <Input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} />
                 </Field>
               </div>
-              <Field
-                label="หมวดหมู่"
-                required={canConvertToAsset}
-                error={errors.categoryId}
-                id="f-categoryId"
-                hint={canConvertToAsset ? "ใช้กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง" : "ไม่บังคับ — ใช้จัดกลุ่มและรายงาน"}
-              >
-                <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
+              <Field label="กลุ่มในคลัง" id="f-groupId" hint="ใช้จัดของในหน้าคลังและรอบนับสต็อก · เพิ่มกลุ่มใหม่ได้ที่ ตั้งค่า › กลุ่มคลังสต็อก">
+                <Select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                   <option value="">— ไม่ระบุ —</option>
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+                  {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </Select>
               </Field>
             </section>
@@ -177,11 +174,26 @@ export function NewStockItem({ categories, brands = [], names = [], models = [],
                 </Field>
               </div>
             </section>
-            <label className="nxqd-check">
+            <label className="nxqd-check att">
               <input type="checkbox" checked={canConvertToAsset} onChange={(e) => setCanConvertToAsset(e.target.checked)} />
               <b>ออกเลขครุภัณฑ์เมื่อเบิกใช้ในองค์กร</b>
               <small>เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดรฟ์ เมาส์ — พนักงานเบิกไปใช้ ระบบสร้างอุปกรณ์ในทะเบียนและผูกกับผู้เบิกให้ · ของสิ้นเปลืองทั่วไป (สายไฟ หมึก) ไม่ต้องติ๊ก</small>
             </label>
+            {/* หมวดในทะเบียนอุปกรณ์ (17 หมวด แก้ไม่ได้) — ผูกกับเลขครุภัณฑ์และรายการอะไหล่ของใบซ่อม (หมวด 16) จึงอยู่ใต้ตัวเลือกนี้ */}
+            <div className="nxqd-checkx">
+              <Field
+                label="หมวดในทะเบียนอุปกรณ์"
+                required={canConvertToAsset}
+                error={errors.categoryId}
+                id="f-categoryId"
+                hint={canConvertToAsset ? "กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง" : "ไม่บังคับ — เลือก 16 · อะไหล่ ถ้าต้องการให้โผล่ในรายการอะไหล่ของใบซ่อม"}
+              >
+                <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
+                  <option value="">— ไม่ระบุ —</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
+                </Select>
+              </Field>
+            </div>
             <div className="nxpw-foot">
               <div className="nxpw-out">
                 <span>ยอดเริ่มต้น <b>{(Number(initialQty) || 0).toLocaleString()}{unit ? ` ${unit}` : ""}</b></span>

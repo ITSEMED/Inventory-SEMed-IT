@@ -572,7 +572,6 @@ model AssetCategory {
   procurementItems    ProcurementRequestItem[] @relation("CategoryProcItems")
   customFields        CategoryCustomField[]
   fieldDefs           CategoryFieldDef[]
-  stockCountSessions  StockCountSession[]
 
   @@map("asset_categories")
 }
@@ -3542,6 +3541,8 @@ model StockItem {
   /// บาร์โค้ดผู้ผลิต (UPC/EAN บนกล่อง) — คนละอันกับ sku ที่เป็นรหัสภายในระบบเรา ใช้สแกนตอนรับของเข้าคลัง
   barcode           String?  @unique @db.VarChar(64)
   categoryId        Int?     @map("category_id")
+  /// กลุ่มในคลัง (ตั้งเองที่ ตั้งค่า › กลุ่มคลังสต็อก) — ใช้จัดของ/กรอง/รอบนับ · categoryId ใช้แค่ออกเลขครุภัณฑ์และรายการอะไหล่ของใบซ่อม
+  groupId           Int?     @map("group_id")
   unit              String   @default("ชิ้น") @db.VarChar(20)
   onHand            Int      @default(0) @map("on_hand")
   reorderLevel      Int      @default(0) @map("reorder_level")
@@ -3559,6 +3560,7 @@ model StockItem {
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   category            AssetCategory?           @relation(fields: [categoryId], references: [id])
+  group               StockGroup?              @relation(fields: [groupId], references: [id])
   site                Site?                    @relation(fields: [siteId], references: [id])
   transactions        StockTransaction[]
   alerts              AlertNotification[]
@@ -3567,8 +3569,22 @@ model StockItem {
   stockCountLines     StockCountLine[]
 
   @@index([categoryId])
+  @@index([groupId])
   @@index([siteId])
   @@map("stock_items")
+}
+
+/// กลุ่มของคลังสต็อก — แยกจากหมวดทรัพย์สิน (AssetCategory) แอดมินเพิ่ม/แก้/ลบเองได้ · ลบไม่ได้ถ้ายังมีรายการหรือรอบนับผูกอยู่
+model StockGroup {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  items         StockItem[]
+  countSessions StockCountSession[]
+
+  @@map("stock_groups")
 }
 
 model StockTransaction {
@@ -3644,7 +3660,7 @@ enum StockCountStatus {
 
 model StockCountSession {
   id            Int              @id @default(autoincrement())
-  categoryId    Int              @map("category_id")
+  groupId       Int              @map("group_id")
   status        StockCountStatus @default(open)
   openedByEmail String?          @map("opened_by_email")
   openedAt      DateTime         @default(now()) @map("opened_at")
@@ -3652,10 +3668,10 @@ model StockCountSession {
   closedAt      DateTime?        @map("closed_at")
   notes         String?
 
-  category AssetCategory   @relation(fields: [categoryId], references: [id])
-  lines    StockCountLine[]
+  group StockGroup       @relation(fields: [groupId], references: [id])
+  lines StockCountLine[]
 
-  @@index([categoryId])
+  @@index([groupId])
   @@index([status])
   @@map("stock_count_sessions")
 }

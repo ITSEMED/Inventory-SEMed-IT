@@ -1,0 +1,149 @@
+<title>กลุ่มของคลังสต็อก แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A — "กลุ่มของคลัง" แยกจากหมวดทรัพย์สิน 17 หมวด
+   1) แท็บใหม่ในหน้าตั้งค่า (ชิ้นส่วน nxset- ชุดเดียวกับแท็บหมวดคลังความรู้)
+   2) หน้าต่างเพิ่ม/แก้ไขรายการ: ช่อง "กลุ่มในคลัง" + ย้ายหมวดทรัพย์สินไปอยู่กับตัวเลือก "ออกเลขครุภัณฑ์"
+   3) ตัวกรองหน้าคลัง เปลี่ยนจาก "ทุกหมวด" เป็น "ทุกกลุ่ม" */
+/*__NX_THEME__*/
+/*__CSS:src/components/service-desk/nx-requests.css__*/
+/*__CSS:src/components/settings/nx-settings.css__*/
+/*__CSS:src/components/stock/nx-stock.css__*/
+/*__CSS:src/components/pm/nx-pm-dialogs.css__*/
+/*__CSS:src/components/procurement/nx-procurement-dialogs.css__*/
+
+/* ── ของ mockup เท่านั้น ── */
+:root { --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; --mk-bg: #eef1f5; --destructive: 2 62% 40%; --btn-inv: #151a22; --btn-inv-fg: #ffffff; --btn-w: 15 20 30; --ov: rgb(15 20 30 / .38); color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --ov: rgb(0 0 0 / .6); }
+body { background: var(--mk-bg); margin: 0; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+.mk-root.nasx { padding: 0; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 86ch; line-height: 1.6; flex: 1 1 300px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 18px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-stage { background: var(--ov); padding: 24px 16px 64px; min-height: 82dvh; }
+.dialog-content { position: relative; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.5; }
+.dialog-content * { box-sizing: border-box; }
+.dialog-content :where(h2, h3, p) { margin: 0; padding: 0; }
+.dialog-content :where(button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.mk-hd { display: grid; gap: 4px; padding-right: 44px; }
+.mk-hd p { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.mk-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.mk-f > .lb { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.mk-f > .lb b { color: hsl(var(--destructive)); font-weight: 500; }
+.mk-f > small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.mk-f > small a { color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 3px; }
+.mk-in, .mk-sel { width: 100%; min-width: 0; min-height: 44px; border-radius: 14px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); color: hsl(var(--foreground)); font: inherit; font-size: 14px; padding: 0 14px; }
+@media (max-width: 639px) { .mk-in, .mk-sel { font-size: 16px; } }
+.dialog-content .mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; border: 1px solid rgb(var(--btn-w) / 0.24); background: rgb(var(--btn-w) / 0.04); color: hsl(var(--foreground)); }
+.dialog-content .mk-btn.pri { background: var(--btn-inv); color: var(--btn-inv-fg); border-color: transparent; font-weight: 600; }
+.mk-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9; max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 12px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; box-shadow: var(--nx-sh-pop); }
+.mk-page { padding: 8px 20px 64px; }
+.mk-new { outline: 2px dashed var(--nx-warn); outline-offset: 4px; border-radius: 16px; }
+.mk-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; color: var(--nx-warn); border: 1px solid currentColor; vertical-align: 2px; }
+
+/*__NEW_START__ ของใหม่ — ต่อท้าย nx-procurement-dialogs.css ตอนลงโค้ด */
+/* หมวดทรัพย์สิน พับอยู่ใต้ตัวเลือก "ออกเลขครุภัณฑ์" — โผล่เมื่อติ๊กเท่านั้น */
+.nxqd-checkx { display: grid; gap: 10px; padding: 0 14px 14px 44px; margin-top: -8px; border: 1px solid hsl(var(--border)); border-top: 0; border-radius: 0 0 16px 16px; background: hsl(var(--foreground) / 0.02); }
+.nxqd-check.on { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+@media (max-width: 560px) { .nxqd-checkx { padding-left: 14px; } }
+/*__NEW_END__*/
+</style>
+
+<div class="nxs">
+ <div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn)">แบบ A</b> · <b>กลุ่มของคลังสต็อก</b> — แยกจากหมวดทรัพย์สิน 17 หมวด เพิ่ม/แก้/ลบเองได้ที่หน้าตั้งค่า · กลุ่มเริ่มต้น 4 กลุ่มและจำนวนรายการมาจากข้อมูลจริง (13 รายการในคลังตอนนี้) · กรอบประสีส้ม = ส่วนที่เปลี่ยน</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="จอ" id="vsel">
+        <button type="button" data-v="settings" aria-pressed="true">ตั้งค่า › กลุ่มคลัง</button><button type="button" data-v="form" aria-pressed="false">เพิ่มรายการ</button><button type="button" data-v="stock" aria-pressed="false">หน้าคลัง</button>
+      </div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div id="view"></div>
+  <div class="mk-toast" id="toast" role="status" hidden></div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const svg=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const PLUS=svg('<path d="M12 5v14M5 12h14"/>'),PEN=svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),BIN=svg('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'),SRCH=svg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>');
+const f=(label,inner,req,hint)=>'<div class="mk-f"><span class="lb">'+label+(req?' <b>*</b>':'')+'</span>'+inner+(hint?'<small>'+hint+'</small>':'')+'</div>';
+const sel=(opts,cur,lbl)=>'<select class="mk-sel" aria-label="'+(lbl||"")+'">'+opts.map(o=>'<option'+(o===cur?" selected":"")+'>'+o+'</option>').join("")+'</select>';
+// ข้อมูลจริง: กลุ่มเริ่มต้นสร้างจากหมวดที่รายการในคลังใช้อยู่ตอนนี้ (13 รายการ)
+let groups=[{n:"คีย์บอร์ด / เมาส์",c:3},{n:"อุปกรณ์เสริม",c:5},{n:"อะไหล่",c:1},{n:"วัสดุสิ้นเปลือง",c:4}];
+let view="settings",conv=false,editing=null;
+const ASSETCATS=["— เลือกหมวด —","03 · คีย์บอร์ด / เมาส์","04 · อุปกรณ์เสริม","16 · อะไหล่","17 · วัสดุสิ้นเปลือง"];
+function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600);}
+const sorted=()=>[...groups].sort((a,b)=>a.n.localeCompare(b.n,"th"));
+
+function settings(){
+ const tabs=[["ผู้ใช้งาน",14],["พนักงาน",138],["แผนก",23,1],["ตำแหน่งงาน",41],["หมวดคลังความรู้",9],["กลุ่มคลังสต็อก",groups.length,0,1],["ช่องเพิ่มเติม"],["ตั้งค่าระบบ",31,1]];
+ return '<div class="nxr nxrp nxset mk-page"><div class="nxr-wrap">'
+  +'<div class="nxset-top"><div><h1>ตั้งค่า</h1><p>ผู้ใช้งาน พนักงาน ข้อมูลหลัก และการตั้งค่าของระบบ</p></div><label class="nxset-find">'+SRCH+'<input type="search" placeholder="ค้นหาคน แผนก หรือการตั้งค่า" aria-label="ค้นหาคน แผนก หรือการตั้งค่า"></label></div>'
+  +'<div class="nxset-tabs" role="tablist" aria-label="หมวดของหน้าตั้งค่า">'+tabs.map(t=>(t[2]?'<span class="nxset-sep" aria-hidden="true"></span>':'')+'<button type="button" role="tab" class="nxset-tb'+(t[3]?' mk-new':'')+'" aria-selected="'+!!t[3]+'">'+t[0]+(t[1]!=null?'<span>'+t[1]+'</span>':'')+'</button>').join("")+'</div>'
+  +'<div class="nxset-main">'
+   +'<div class="nxset-head"><div class="nxset-sum"><span class="nxset-chip"><b>'+groups.length+'</b>กลุ่มทั้งหมด</span><span class="nxset-chip"><b>'+groups.filter(g=>!g.c).length+'</b>ยังไม่มีรายการ</span></div>'
+   +'<div class="nxset-acts"><button type="button" class="nxr-btn pri" data-x="add">'+PLUS+'เพิ่มกลุ่ม</button></div></div>'
+   +'<div class="nxset-tools"><label class="nxr-search">'+SRCH+'<input type="search" placeholder="ค้นหาชื่อกลุ่ม" aria-label="ค้นหาชื่อกลุ่ม"></label></div>'
+   +'<p class="nxset-note">กลุ่มที่ใช้จัดของในหน้าคลัง ตัวกรอง และรอบนับสต็อก · แยกจากหมวดทรัพย์สิน 17 หมวดของทะเบียนอุปกรณ์ · ลบไม่ได้ถ้ายังมีรายการผูกอยู่</p>'
+   +'<section class="nx-card nx-still nxset-list">'+sorted().map(g=>'<div class="nxset-irow"><div class="nxset-who"><b>'+g.n+'</b><small>'+(g.c?'ผูกอยู่ '+g.c+' รายการ':'ยังไม่มีรายการ')+'</small></div><div class="nxset-ra"><button type="button" class="nxset-ic" data-edit="'+g.n+'" aria-label="แก้ไข '+g.n+'" title="แก้ไข">'+PEN+'</button><button type="button" class="nxset-ic dng" data-del="'+g.n+'" aria-label="ลบ '+g.n+'" title="ลบ">'+BIN+'</button></div></div>').join("")+'</section>'
+  +'</div></div></div>'
+  +(editing!=null?'<div class="mk-stage" style="min-height:0"><div class="dialog-content nx-dlg nxpw nxqd" role="dialog" aria-labelledby="dt" style="max-width:480px"><div class="mk-hd"><h2 id="dt" style="font-size:18px;font-weight:500">'+(editing?'แก้ไข “'+editing+'”':'เพิ่มกลุ่มคลังสต็อก')+'</h2><p>ชื่อนี้จะโผล่ในตัวกรองหน้าคลังและหน้าต่างเพิ่มรายการ</p></div>'
+   +'<section class="nxpw-sec">'+f("ชื่อกลุ่ม",'<input class="mk-in" id="gname" value="'+(editing||"")+'" placeholder="เช่น หมึกพิมพ์และโทนเนอร์">',true)+'</section>'
+   +'<div class="nxpw-foot"><div class="nxpw-out"><span>'+(editing?'เปลี่ยนชื่อแล้วรายการที่ผูกอยู่ตามไปด้วย':'กลุ่มใหม่ยังไม่มีรายการ')+'</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-x="cancel">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="save">'+(editing?'บันทึก':'เพิ่มกลุ่ม')+'</button></div></div></div></div>':'');
+}
+
+function form(){
+ return '<div class="mk-stage"><div class="dialog-content nx-dlg nxpw nxqd" role="dialog" aria-labelledby="dt" style="max-width:760px">'
+  +'<div class="mk-hd"><h2 id="dt" style="font-size:18px;font-weight:500">เพิ่มรายการในคลัง</h2><p>ส่วนบน (ของชิ้นนี้คืออะไร · รูป) เหมือนเดิม — แสดงเฉพาะส่วนที่เปลี่ยน</p></div>'
+  +'<section class="nxpw-sec"><div class="nxpw-sh"><h3>นับและเก็บ</h3></div>'
+   +'<div class="nxqd-g3">'+f("หน่วย",'<input class="mk-in" value="ชิ้น">',true)+f("จุดสั่งซื้อ",'<input class="mk-in" inputmode="numeric">',false,"เหลือเท่านี้ระบบเตือนให้สั่ง")+f("ราคาต่อหน่วย",'<input class="mk-in" inputmode="numeric">')+'</div>'
+   +'<div class="nxpw-g2">'+f("ที่จัดเก็บ",'<input class="mk-in" placeholder="เลือก/พิมพ์ที่จัดเก็บ เช่น ห้องไอที">')+f("ยอดยกมา",'<input class="mk-in" inputmode="numeric">',false,"ของเดิมที่มีอยู่ก่อนเข้าระบบ")+'</div>'
+   +'<div class="mk-new">'+f('กลุ่มในคลัง <span class="mk-tag">ใหม่</span>',sel(["— ไม่ระบุ —"].concat(sorted().map(g=>g.n)),"วัสดุสิ้นเปลือง","กลุ่มในคลัง"),false,'ใช้จัดของในหน้าคลังและรอบนับสต็อก · ไม่มีกลุ่มที่ต้องการ? <a href="#" data-x="goset">เพิ่มกลุ่มที่ตั้งค่า</a>')+'</div>'
+  +'</section>'
+  +'<div class="mk-new" style="display:grid">'
+   +'<label class="nxqd-check'+(conv?' on':'')+'"><input type="checkbox" id="conv"'+(conv?' checked':'')+'><b>ออกเลขครุภัณฑ์เมื่อเบิกใช้ในองค์กร</b><small>เหมาะกับของที่ใช้ซ้ำได้ เช่น แฟลชไดรฟ์ เมาส์ — พนักงานเบิกไปใช้ ระบบสร้างอุปกรณ์ในทะเบียนและผูกกับผู้เบิกให้ · ของสิ้นเปลืองทั่วไป (สายไฟ หมึก) ไม่ต้องติ๊ก</small></label>'
+   +(conv?'<div class="nxqd-checkx">'+f("หมวดในทะเบียนอุปกรณ์",sel(ASSETCATS,"04 · อุปกรณ์เสริม","หมวดในทะเบียนอุปกรณ์"),true,"กำหนดรูปแบบเลขครุภัณฑ์ที่จะสร้าง (17 หมวดของทะเบียน — แก้ที่นี่ไม่ได้)")+'</div>':'')
+  +'</div>'
+  +'<div class="nxpw-foot"><div class="nxpw-out"><span>ยอดเริ่มต้น <b>0 ชิ้น</b></span><span>'+(conv?'ออกเลขครุภัณฑ์ได้':'ของสิ้นเปลือง')+'</span></div><div class="nxpw-acts"><button type="button" class="mk-btn" data-x="t:ปิดหน้าต่าง">ยกเลิก</button><button type="button" class="mk-btn pri" data-x="t:บันทึกรายการพร้อมกลุ่ม">เพิ่มรายการ</button></div></div>'
+ +'</div></div>';
+}
+
+function stock(){
+ const all=groups.reduce((s,g)=>s+g.c,0);
+ return '<div class="nxsk mk-page"><div class="nxsk-page"><header class="nxsk-head"><div><h1>คลังอุปกรณ์สิ้นเปลือง</h1></div></header>'
+  +'<div class="nxsk-find">'+SRCH+'<input class="nxsk-in" type="search" placeholder="ค้นหาชื่อ ยี่ห้อ รุ่น SKU หรือบาร์โค้ด" aria-label="ค้นหาในคลัง"></div>'
+  +'<div class="nxsk-bar"><div class="nx-seg" role="group" aria-label="มุมมอง"><button type="button" aria-pressed="true">ชั้นวาง</button><button type="button" aria-pressed="false">รับ-จ่ายล่าสุด</button></div>'
+   +'<div class="nxsk-filters"><button type="button" class="nxsk-pick" aria-pressed="true">มีของ<i>7</i></button><button type="button" class="nxsk-pick" aria-pressed="false">ทั้งหมด<i>'+all+'</i></button>'
+   +'<span class="mk-new" style="display:inline-flex">'+sel(["ทุกกลุ่ม"].concat(sorted().map(g=>g.n+" ("+g.c+")")),"ทุกกลุ่ม","กลุ่ม").replace('class="mk-sel"','class="nxsk-in"')+'</span>'
+   +sel(["เรียง: ชื่อ"],"เรียง: ชื่อ","เรียงตาม").replace('class="mk-sel"','class="nxsk-in"')+'</div></div>'
+  +'<div class="nxsk-empty"><b>ชั้นวางเหมือนเดิม</b>ป้ายเล็กบนการ์ดแต่ละใบเปลี่ยนจากชื่อหมวดเป็นชื่อกลุ่ม · ตัวเลือกแสดงทุกกลุ่มที่ตั้งไว้ พร้อมจำนวนรายการ</div>'
+ +'</div></div>';
+}
+
+function render(){
+ $("view").innerHTML=view==="settings"?settings():view==="form"?form():stock();
+ document.querySelectorAll("#vsel button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===view));
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button,a,input#conv");if(!b)return;
+ if(b.id==="conv"){conv=b.checked;render();return;}
+ if(b.dataset.v){view=b.dataset.v;editing=null;render();return;}
+ if(b.id==="m-light"||b.id==="m-dark"){R.dataset.theme=b.id==="m-dark"?"dark":"light";R.classList.toggle("dark",b.id==="m-dark");$("m-light").setAttribute("aria-pressed",b.id==="m-light");$("m-dark").setAttribute("aria-pressed",b.id==="m-dark");return;}
+ if(b.dataset.edit){editing=b.dataset.edit;render();return;}
+ if(b.dataset.del){const g=groups.find(x=>x.n===b.dataset.del);if(g.c){toast("ลบไม่ได้ — “"+g.n+"” ยังมี "+g.c+" รายการผูกอยู่ ย้ายรายการไปกลุ่มอื่นก่อน");}else{groups=groups.filter(x=>x!==g);render();toast("ลบกลุ่ม “"+g.n+"” แล้ว");}return;}
+ const x=b.dataset.x;if(!x)return;e.preventDefault();
+ if(x==="add"){editing="";render();$("gname").focus();}
+ else if(x==="cancel"){editing=null;render();}
+ else if(x==="save"){const v=$("gname").value.trim();if(!v){toast("กรอกชื่อกลุ่มก่อน");return;}if(groups.some(g=>g.n===v&&g.n!==editing)){toast("มีกลุ่มชื่อนี้อยู่แล้ว");return;}if(editing){groups.find(g=>g.n===editing).n=v;}else groups.push({n:v,c:0});editing=null;render();toast("บันทึกแล้ว");}
+ else if(x==="goset"){view="settings";render();}
+ else if(x.startsWith("t:"))toast("หน้าจริง: "+x.slice(2));
+});
+R.dataset.theme="dark";R.classList.add("dark");render();
+</script>

@@ -19,7 +19,7 @@ export default async function SettingsPage() {
   if (!op.isActive || !(op.isSystemAdmin || caps.has("users:manage") || caps.has("masterdata:manage"))) {
     return <RequireView cap="masterdata:manage">{null}</RequireView>;
   }
-  const [users, employees, departments, categories, kbCategories, positions, accessRequestRows, protectedUsers, signupKeysWaiting] = await Promise.all([
+  const [users, employees, departments, categories, kbCategories, positions, accessRequestRows, protectedUsers, signupKeysWaiting, stockGroups] = await Promise.all([
     op.isSystemAdmin
       ? prisma.appUser.findMany({ orderBy: [{ email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } })
       : Promise.resolve([]),
@@ -54,6 +54,8 @@ export default async function SettingsPage() {
     prisma.appUser.findMany({ where: { isProtected: true }, select: { id: true, email: true, employeeId: true } }),
     // ตัวเลขบนปุ่ม "Key สมัคร" (เฉพาะแอดมิน) = key ที่ยังรอใช้
     op.isSystemAdmin ? prisma.signupKey.count({ where: { usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } }) : Promise.resolve(0),
+    // กลุ่มคลังสต็อก (แท็บเฉพาะแอดมิน) — ต่อท้ายเสมอ (destructuring ของ Promise.all เป็นตามลำดับ)
+    op.isSystemAdmin ? prisma.stockGroup.findMany({ include: { _count: { select: { items: true, countSessions: true } } }, orderBy: { name: "asc" } }) : Promise.resolve([]),
   ]);
 
   // ป้าย/ล็อกของ Super admin (แบบ B, docs/mockups/settings-super-admin-badge.html) — ด่านจริงอยู่ฝั่ง server
@@ -163,6 +165,7 @@ export default async function SettingsPage() {
           categories={categories}
           signupKeysWaiting={signupKeysWaiting}
           kbCategories={kbCategories.map((c) => ({ id: c.id, name: c.name, code: c.code, articleCount: c._count.articles }))}
+          stockGroups={stockGroups.map((g) => ({ id: g.id, name: g.name, itemCount: g._count.items, sessionCount: g._count.countSessions }))}
         />
       </div>
     </PageShell>

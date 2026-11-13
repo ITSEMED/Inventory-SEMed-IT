@@ -30,11 +30,12 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();
 
-  const [item, departments, categories, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels, vendorList, stockNamesModels] = await Promise.all([
+  const [item, departments, categories, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels, vendorList, stockNamesModels, groups] = await Promise.all([
     prisma.stockItem.findUnique({
       where: { id: itemId },
       include: {
         category: { select: { nameTh: true } },
+        group: { select: { name: true } },
         transactions: {
           include: {
             employee: { select: { fullName: true } },
@@ -60,6 +61,8 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     // ช่อง "ร้านที่ซื้อ" ในหน้าต่างรับเข้า/เบิกเป็นอุปกรณ์ — เดิมไม่ได้ส่งลงไป dropdown ว่าง
     getVendors(),
     getStockNamesAndModels(),
+    // กลุ่มคลังสต็อก — ต่อท้ายเสมอ (destructuring ของ Promise.all เป็นตามลำดับ)
+    prisma.stockGroup.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
 
@@ -165,12 +168,12 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       edit={{
           item: {
             id: item.id, name: item.name, brand: item.brand, model: item.model, variantLabel: item.variantLabel,
-            sku: item.sku, barcode: item.barcode, categoryId: item.categoryId,
+            sku: item.sku, barcode: item.barcode, categoryId: item.categoryId, groupId: item.groupId,
             unit: item.unit, reorderLevel: item.reorderLevel, location: item.location,
             unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
             canConvertToAsset: item.canConvertToAsset, imageSrc: imageUrl,
           },
-          categories, brands: stockBrands, units: unitOptions, locations: stockLocations, variantLabels: stockVariantLabels,
+          categories, groups, brands: stockBrands, units: unitOptions, locations: stockLocations, variantLabels: stockVariantLabels,
           names: stockNamesModels.names, models: stockNamesModels.models,
       }}
     />
@@ -192,7 +195,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   if (item.warrantyEnd) facts.push({ label: "วันหมดประกัน (ล่าสุด)", value: formatDate(item.warrantyEnd) });
 
   return (
-    <PageShell title={item.name} subtitle={item.sku ?? item.category?.nameTh ?? undefined}>
+    <PageShell title={item.name} subtitle={item.sku ?? item.group?.name ?? undefined}>
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
@@ -205,7 +208,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
                   <div className="nxsk-legacy nxsk-hero-img"><StockItemImage id={item.id} name={item.name} imageUrl={imageUrl} /></div>
                   <div className="nxsk-hero-txt">
                     <h1>{item.name}</h1>
-                    <p>{[item.brand, item.model, item.variantLabel].filter(Boolean).join(" · ") || "ไม่ระบุยี่ห้อ/รุ่น"} · {item.category?.nameTh ?? "ไม่ระบุหมวด"}</p>
+                    <p>{[item.brand, item.model, item.variantLabel].filter(Boolean).join(" · ") || "ไม่ระบุยี่ห้อ/รุ่น"} · {item.group?.name ?? "ไม่ระบุกลุ่ม"}</p>
                   </div>
                 </div>
                 {headActions}

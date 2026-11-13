@@ -17,20 +17,20 @@ function revalidateCount(sessionId?: number) {
 }
 
 export async function openCountSession(input: {
-  categoryId: number;
+  groupId: number;
   notes?: string | null;
 }): Promise<ActionResult & { sessionId?: number }> {
   try {
     const { email } = await requireCap("stock:create");
-    if (!input.categoryId || Number.isNaN(input.categoryId)) return { ok: false, error: "กรุณาเลือกหมวดสินค้าก่อน" };
-    const category = await prisma.assetCategory.findUnique({ where: { id: input.categoryId } });
-    if (!category) return { ok: false, error: "ไม่พบหมวดสินค้านี้" };
+    if (!input.groupId || Number.isNaN(input.groupId)) return { ok: false, error: "กรุณาเลือกกลุ่มก่อน" };
+    const group = await prisma.stockGroup.findUnique({ where: { id: input.groupId } });
+    if (!group) return { ok: false, error: "ไม่พบกลุ่มนี้" };
     const session = await prisma.stockCountSession.create({
-      data: { categoryId: input.categoryId, notes: input.notes || null, openedByEmail: email },
+      data: { groupId: input.groupId, notes: input.notes || null, openedByEmail: email },
     });
     await logAudit({
       entity: "stock_count_session", entityId: session.id, action: "create", byEmail: email,
-      summary: `เปิดรอบนับสต็อกหมวด ${category.nameTh}`,
+      summary: `เปิดรอบนับสต็อกกลุ่ม ${group.name}`,
     });
     revalidateCount();
     return { ok: true, sessionId: session.id };
@@ -40,23 +40,23 @@ export async function openCountSession(input: {
 }
 
 export type StockCountSessionRow = Prisma.StockCountSessionGetPayload<{
-  include: { category: { select: { nameTh: true } } };
+  include: { group: { select: { name: true } } };
 }>;
 
-/** รอบนับ + ความคืบหน้า: total = รายการที่ใช้งานอยู่ของหมวด ณ ตอนนี้ (รอบที่ปิดแล้วใช้ค่าไม่ต่ำกว่าที่นับไป) */
+/** รอบนับ + ความคืบหน้า: total = รายการที่ใช้งานอยู่ของกลุ่ม ณ ตอนนี้ (รอบที่ปิดแล้วใช้ค่าไม่ต่ำกว่าที่นับไป) */
 export type CountSessionListRow = StockCountSessionRow & { total: number; counted: number; variance: number };
 
 export async function listCountSessions(): Promise<CountSessionListRow[]> {
   await requireCap("stock:update");
   const [sessions, lines, itemCounts] = await Promise.all([
     prisma.stockCountSession.findMany({
-      include: { category: { select: { nameTh: true } } },
+      include: { group: { select: { name: true } } },
       orderBy: { openedAt: "desc" },
     }),
     prisma.stockCountLine.findMany({ select: { sessionId: true, stockItemId: true, countedQty: true, systemOnHand: true }, orderBy: { countedAt: "asc" } }),
-    prisma.stockItem.groupBy({ by: ["categoryId"], where: { isActive: true }, _count: true }),
+    prisma.stockItem.groupBy({ by: ["groupId"], where: { isActive: true }, _count: true }),
   ]);
-  const totalOf = new Map(itemCounts.map((c) => [c.categoryId, c._count]));
+  const totalOf = new Map(itemCounts.map((c) => [c.groupId, c._count]));
   const linesOf = new Map<number, typeof lines>();
   for (const l of lines) {
     const arr = linesOf.get(l.sessionId);
@@ -64,15 +64,15 @@ export async function listCountSessions(): Promise<CountSessionListRow[]> {
   }
   return sessions.map((s) => {
     const p = sessionProgress(linesOf.get(s.id) ?? []);
-    return { ...s, ...p, total: Math.max(totalOf.get(s.categoryId) ?? 0, p.counted) };
+    return { ...s, ...p, total: Math.max(totalOf.get(s.groupId) ?? 0, p.counted) };
   });
 }
 
-/** จำนวนรายการที่ใช้งานอยู่ของแต่ละหมวด — หน้ารอบนับใช้แสดงหมวดที่มีของให้นับ */
-export async function countStockItemsByCategory(): Promise<{ categoryId: number; count: number }[]> {
+/** จำนวนรายการที่ใช้งานอยู่ของแต่ละกลุ่ม — หน้ารอบนับใช้แสดงกลุ่มที่มีของให้นับ */
+export async function countStockItemsByGroup(): Promise<{ groupId: number; count: number }[]> {
   await requireCap("stock:update");
-  const rows = await prisma.stockItem.groupBy({ by: ["categoryId"], where: { isActive: true, categoryId: { not: null } }, _count: true });
-  return rows.map((r) => ({ categoryId: r.categoryId as number, count: r._count }));
+  const rows = await prisma.stockItem.groupBy({ by: ["groupId"], where: { isActive: true, groupId: { not: null } }, _count: true });
+  return rows.map((r) => ({ groupId: r.groupId as number, count: r._count }));
 }
 
 export type CountSessionItemRow = {
@@ -92,14 +92,14 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
   await requireCap("stock:update");
   const session = await prisma.stockCountSession.findUnique({
     where: { id: sessionId },
-    include: { category: { select: { nameTh: true } } },
+    include: { group: { select: { name: true } } },
   });
   if (!session) return { session: null, items: [] };
 
-  // ดึงรายการสด ๆ ทุกครั้ง ไม่ผูกกับ snapshot ตอนเปิดรอบ — สินค้าใหม่ที่เพิ่มเข้าหมวดหลังเปิดรอบ
+  // ดึงรายการสด ๆ ทุกครั้ง ไม่ผูกกับ snapshot ตอนเปิดรอบ — สินค้าใหม่ที่เพิ่มเข้ากลุ่มหลังเปิดรอบ
   // ต้องโผล่มาให้นับด้วยอัตโนมัติ (ตามที่ยืนยันกับผู้ใช้แล้วใน design spec)
   const [stockItems, lines] = await Promise.all([
-    prisma.stockItem.findMany({ where: { isActive: true, categoryId: session.categoryId }, orderBy: { name: "asc" } }),
+    prisma.stockItem.findMany({ where: { isActive: true, groupId: session.groupId }, orderBy: { name: "asc" } }),
     prisma.stockCountLine.findMany({ where: { sessionId }, orderBy: { countedAt: "asc" } }),
   ]);
 
@@ -151,8 +151,8 @@ export async function recordCount(input: {
 
     const item = await prisma.stockItem.findUnique({ where: { id: input.stockItemId } });
     if (!item) return { ok: false, error: "ไม่พบรายการนี้ในระบบ" };
-    if (categoryMismatch(item.categoryId, session.categoryId)) {
-      return { ok: false, error: "รายการนี้อยู่คนละหมวดกับที่กำลังนับ" };
+    if (categoryMismatch(item.groupId, session.groupId)) {
+      return { ok: false, error: "รายการนี้อยู่คนละกลุ่มกับที่กำลังนับ" };
     }
 
     await prisma.stockCountLine.create({

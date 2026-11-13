@@ -34,6 +34,8 @@ import "./nx-stock.css";
 
 type Dept = { id: number; name: string };
 type Category = { id: number; code: string; nameTh: string };
+type StockGroupOpt = { id: number; name: string };
+const NO_GROUP = "ไม่ระบุกลุ่ม";
 type Emp = { id: number; fullName: string; department: string | null };
 type SiteOpt = { id: number; code: string; name: string };
 
@@ -80,7 +82,7 @@ export function StockBullet({ onHand, reorderLevel, unit }: { onHand: number; re
 
 export function StockNxView({
   rows, reorder, moves, pendingReady, pendingWaiting, initialView,
-  departments, categories, employees, sites, vendorNames, brands, units, locations, variantLabels,
+  departments, categories, stockGroups, employees, sites, vendorNames, brands, units, locations, variantLabels,
 }: {
   rows: StockRow[];
   reorder: { rows: ReorderRow[]; unlinked: UnlinkedWaiting[] };
@@ -91,6 +93,7 @@ export function StockNxView({
   initialView: View;
   departments: Dept[];
   categories: Category[];
+  stockGroups: StockGroupOpt[];
   employees: Emp[];
   sites: SiteOpt[];
   vendorNames: string[];
@@ -134,7 +137,12 @@ export function StockNxView({
   const counts = useMemo(() => countLevels(rows), [rows]);
   const incompleteCount = useMemo(() => rows.filter((r) => stockMissing(r).length > 0).length, [rows]);
   const totalValue = useMemo(() => rows.reduce((s, r) => s + inventoryValue(r), 0), [rows]);
-  const categoryOptions = useMemo(() => [...new Set(rows.map((r) => r.categoryName ?? "ไม่ระบุหมวด"))].sort((a, b) => a.localeCompare(b, "th")), [rows]);
+  // ตัวกรองกลุ่ม: แสดงเฉพาะกลุ่มที่มีรายการ พร้อมจำนวน (กลุ่มว่างจากหน้าตั้งค่าไม่ต้องให้เลือกมาเจอหน้าว่าง)
+  const categoryOptions = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const r of rows) { const k = r.groupName ?? NO_GROUP; n.set(k, (n.get(k) ?? 0) + 1); }
+    return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0], "th"));
+  }, [rows]);
   const reorderById = useMemo(() => new Map(reorder.rows.map((r) => [r.stockItemId, r])), [reorder.rows]);
 
   const q = query.trim().toLowerCase();
@@ -142,8 +150,8 @@ export function StockNxView({
   const activeFilter: StockFilter = q && filter === "instock" ? "all" : filter;
   const shown = useMemo(() => rows
     .filter((r) => matchesStockFilter(r, activeFilter)
-      && (!category || (r.categoryName ?? "ไม่ระบุหมวด") === category)
-      && (!q || [r.name, r.sku, r.barcode, r.brand, r.model, r.variantLabel, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ").toLowerCase().includes(q)))
+      && (!category || (r.groupName ?? NO_GROUP) === category)
+      && (!q || [r.name, r.sku, r.barcode, r.brand, r.model, r.variantLabel, r.groupName, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ").toLowerCase().includes(q)))
     .sort(compareStock(sort)), [rows, activeFilter, category, q, sort]);
   // ของชื่อเดียวกันรวมเป็นกล่องเดียว (ยี่ห้อ/รุ่นต่างกัน) — ลำดับกล่องตามแถวแรกของกลุ่มในลำดับที่เรียงแล้ว
   // แบ่งหน้าตามกล่อง ไม่ตัดกล่องข้ามหน้า (docs/mockups/stock-naming-d.html)
@@ -167,7 +175,8 @@ export function StockNxView({
       รายการ: r.name,
       ยี่ห้อ: r.brand ?? "",
       รุ่น: r.model ?? "",
-      หมวดหมู่: r.categoryName ?? "",
+      กลุ่ม: r.groupName ?? "",
+      หมวดทรัพย์สิน: r.categoryName ?? "",
       คงเหลือ: r.onHand,
       หน่วย: r.unit,
       จุดสั่งซื้อ: r.reorderLevel,
@@ -245,7 +254,7 @@ export function StockNxView({
           {(r.model || !hideCategory) && (
             <div className="nxsk-meta">
               {r.model && <span className="md">{r.model}</span>}
-              {!hideCategory && <span className="ct">{r.categoryName ?? "ไม่ระบุหมวด"}</span>}
+              {!hideCategory && <span className="ct">{r.groupName ?? NO_GROUP}</span>}
             </div>
           )}
           {activeFilter === "incomplete" && miss.length > 0 && (
@@ -268,7 +277,7 @@ export function StockNxView({
         <StockRowActions
           variant="nx" stockItemId={r.id} unit={r.unit} onHand={r.onHand} itemName={r.name} warrantyEnd={r.warrantyEnd}
           departments={departments} canConvertToAsset={r.canConvertToAsset} employees={employees} sites={sites} vendorNames={vendorNames}
-          edit={{ item: r, categories, brands, units, locations, variantLabels, names: nameOptions, models: modelOptions }}
+          edit={{ item: r, categories, groups: stockGroups, brands, units, locations, variantLabels, names: nameOptions, models: modelOptions }}
           editRequest={editReq?.id === r.id ? editReq : null}
           extraMenuItems={<DropdownMenuItem onSelect={() => setImageFor(r)}><ImagePlus className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> {r.imageSrc ? "เปลี่ยนรูป" : "ใส่รูป"}</DropdownMenuItem>}
         />
@@ -296,7 +305,7 @@ export function StockNxView({
             <p>{rows.length.toLocaleString()} รายการในคลัง IT</p>
           </div>
           <div className="nxsk-acts">
-            <NewStockItem triggerClassName="nxsk-btn solid" categories={categories} brands={brands} names={nameOptions} models={modelOptions} units={units} locations={locations} variantLabels={variantLabels} />
+            <NewStockItem triggerClassName="nxsk-btn solid" categories={categories} groups={stockGroups} brands={brands} names={nameOptions} models={modelOptions} units={units} locations={locations} variantLabels={variantLabels} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="nxsk-btn ic" aria-label="เพิ่มเติม"><MoreHorizontal aria-hidden="true" /></button>
@@ -349,9 +358,9 @@ export function StockNxView({
               {filter !== "instock" && filter !== "all" && (
                 <button type="button" className="nxsk-clear" onClick={() => { setFilter("instock"); setPage(1); }}>กำลังดู: {filterName[filter]} · ล้าง</button>
               )}
-              <Select className="nxsk-in" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="หมวด">
-                <option value="">ทุกหมวด</option>
-                {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+              <Select className="nxsk-in" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="กลุ่ม">
+                <option value="">ทุกกลุ่ม</option>
+                {categoryOptions.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
               </Select>
               <Select className="nxsk-in" value={sort} onChange={(e) => { setSort(e.target.value as StockSort); setPage(1); }} aria-label="เรียงตาม">
                 {(Object.keys(STOCK_SORT_LABEL) as StockSort[]).map((s) => <option key={s} value={s}>เรียง: {STOCK_SORT_LABEL[s]}</option>)}
@@ -370,7 +379,7 @@ export function StockNxView({
             <div className="nxsk-shelf grouped">
               {pageGroups.map((g) => {
                 if (g.rows.length === 1) return <div key={g.key} className="nxsk-unit">{shelfCard(g.rows[0], false)}</div>;
-                const sum = stockGroupSummary(g.rows);
+                const sum = stockGroupSummary(g.rows.map((r) => ({ ...r, categoryName: r.groupName })));
                 return (
                   <section key={g.key} className="nxsk-unit nxsk-grp" aria-label={g.rows[0].name}>
                     <div className="nxsk-gh">

@@ -25,10 +25,10 @@ const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ
 // กันตัวเลขคงคลังค้างนานเกินไปหลังมีคนเบิก/รับของ
 const getCachedStockData = unstable_cache(
   async () => {
-    const [items, departments, categories, employees, sites, recentTxns, vendors, latestReceives, pendingItems] = await Promise.all([
+    const [items, departments, categories, employees, sites, recentTxns, vendors, latestReceives, pendingItems, groups] = await Promise.all([
       prisma.stockItem.findMany({
         where: { isActive: true },
-        include: { category: { select: { nameTh: true } } },
+        include: { category: { select: { nameTh: true } }, group: { select: { name: true } } },
         orderBy: { name: "asc" },
       }),
       prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -73,6 +73,8 @@ const getCachedStockData = unstable_cache(
         },
         orderBy: { id: "desc" },
       }),
+      // กลุ่มคลังสต็อก (ตั้งค่า › กลุ่มคลังสต็อก) — ต่อท้ายเสมอ (destructuring ของ Promise.all เป็นตามลำดับ)
+      prisma.stockGroup.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     ]);
     // unstable_cache เก็บผลลัพธ์ด้วย JSON.stringify/parse ล้วน ๆ (ดูคอมเมนต์ใน CLAUDE.md
     // "unstable_cache serializes with JSON.stringify/parse — Date becomes string on cache hit")
@@ -96,7 +98,7 @@ const getCachedStockData = unstable_cache(
       date: formatDate(t.txnDate),
       balanceAfter: t.balanceAfter,
     }));
-    return { items: itemsSafe, departments, categories, employees, sites, moves, vendors, latestReceives: latestReceivesSafe, pendingItems };
+    return { items: itemsSafe, departments, categories, employees, sites, moves, vendors, latestReceives: latestReceivesSafe, pendingItems, groups };
   },
   ["stock-page-data"],
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.stock] }
@@ -106,7 +108,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const denied = await viewGate("stock:view");
   if (denied) return denied;
   const { tab } = await searchParams;
-  const [{ items, departments, categories, employees, sites, moves, vendors, latestReceives, pendingItems }, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
+  const [{ items, departments, categories, employees, sites, moves, vendors, latestReceives, pendingItems, groups }, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
     getCachedStockData(),
     getStockBrands(),
     getStockUnits(),
@@ -132,6 +134,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     variantLabel: i.variantLabel,
     categoryId: i.categoryId,
     categoryName: i.category?.nameTh ?? null,
+    groupId: i.groupId,
+    groupName: i.group?.name ?? null,
     unit: i.unit,
     onHand: i.onHand,
     reorderLevel: i.reorderLevel,
@@ -145,7 +149,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
 
   // มุมมอง "ต้องสั่ง" — ยอดสำหรับเขียน PR (สูตรอยู่ lib/stock-reorder.ts ที่เดียว)
   const reorder = buildReorderRows(
-    items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, onHand: i.onHand, reorderLevel: i.reorderLevel, brand: i.brand, model: i.model, categoryName: i.category?.nameTh ?? null })),
+    items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, onHand: i.onHand, reorderLevel: i.reorderLevel, brand: i.brand, model: i.model, categoryName: i.group?.name ?? null })),
     pendingItems.filter((i) => i.status === "awaiting_stock").map((i) => ({
       stockItemId: i.stockItemId ?? i.createdStockItemId ?? null,
       itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty,
@@ -168,7 +172,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             pendingReady={pendingItems.filter((i) => i.status === "pending").length}
             pendingWaiting={pendingItems.filter((i) => i.status === "awaiting_stock").length}
             initialView={tab === "reorder" ? "order" : tab === "moves" ? "moves" : "shelf"}
-            departments={departments} categories={categories}
+            departments={departments} categories={categories} stockGroups={groups}
             employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))} sites={sites}
             vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations} variantLabels={stockVariantLabels}
           />

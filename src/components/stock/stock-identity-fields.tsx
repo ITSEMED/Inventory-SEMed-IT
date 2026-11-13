@@ -77,7 +77,7 @@ export function StockIdentityFields({
         </div>
         <div className="nxsi-meta">
           {value.model.trim() && <span className="md">{value.model.trim()}</span>}
-          <span className="ct">{categoryName || "ไม่ระบุหมวด"}</span>
+          <span className="ct">{categoryName || "ไม่ระบุกลุ่ม"}</span>
         </div>
       </div>
     </>

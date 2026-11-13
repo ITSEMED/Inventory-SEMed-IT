@@ -22,12 +22,12 @@ export default async function StockCountSessionPage({ params }: { params: Promis
   const open = session.status === "open";
 
   return (
-    <PageShell title={session.category.nameTh} subtitle={`นับสต็อก รอบที่ ${session.id} · ${open ? "กำลังนับ" : "ปิดรอบแล้ว"}`}>
+    <PageShell title={session.group.name} subtitle={`นับสต็อก รอบที่ ${session.id} · ${open ? "กำลังนับ" : "ปิดรอบแล้ว"}`}>
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
           <StockCountSheetNx
-            sessionId={id} categoryName={session.category.nameTh} open={open}
+            sessionId={id} categoryName={session.group.name} open={open}
             openedLabel={formatDate(session.openedAt)} closedLabel={session.closedAt ? formatDate(session.closedAt) : null} openedBy={session.openedByEmail}
             items={items}
           />

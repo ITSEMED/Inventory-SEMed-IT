@@ -21,7 +21,7 @@ export default async function StockCountEntryPage({ params }: { params: Promise<
 
   return (
     <PageShell
-      title={session.category.nameTh}
+      title={session.group.name}
       subtitle={session.status === "open" ? "เดินนับ — สแกนหรือเลือกจากรายการ" : "รอบนี้ปิดแล้ว ดูได้อย่างเดียว"}
       className="space-y-3 p-3 md:p-6"
     >
@@ -31,7 +31,7 @@ export default async function StockCountEntryPage({ params }: { params: Promise<
           <CountEntryScreen
             sessionId={id}
             sessionOpen={session.status === "open"}
-            categoryName={session.category.nameTh}
+            categoryName={session.group.name}
             items={items.map((i) => ({ stockItemId: i.stockItemId, name: i.name, unit: i.unit, location: i.location, systemOnHand: i.systemOnHand, countedQty: i.latestLine?.countedQty ?? null }))}
           />
         </div>

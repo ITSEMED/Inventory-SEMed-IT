@@ -92,6 +92,10 @@
 .nxqd-check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: hsl(var(--foreground)); }
 .nxqd-check b { font-weight: 500; }
 .nxqd-check small { grid-column: 2; font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* ช่องที่ต่อใต้ตัวเลือกแบบติ๊ก (หมวดในทะเบียนอุปกรณ์ใต้ "ออกเลขครุภัณฑ์" ของหน้าต่างรายการคลัง) */
+.nxqd-check.att { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.nxqd-checkx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 4px 14px 14px 44px; margin-top: -12px; border: 1px solid hsl(var(--border)); border-top: 0; border-radius: 0 0 16px 16px; background: hsl(var(--foreground) / 0.02); }
+@media (max-width: 560px) { .nxqd-checkx { padding-left: 14px; } }
 .nxqd-scan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 @media (max-width: 760px) {
   .nxqd-pcs.set .nxqd-pc { grid-template-columns: minmax(0, 1fr) 44px; } .nxqd-pcs.set .nxqd-pc > :nth-child(1) { grid-column: 1; } .nxqd-pcs.set .nxqd-pc > :nth-child(2), .nxqd-pcs.set .nxqd-pc > :nth-child(3) { grid-column: 1; } .nxqd-pcs.set .nxqd-pc > .nxpw-rm { grid-column: 2; grid-row: 1; }

@@ -19,6 +19,7 @@ import { cn, employeeDisplayName } from "@/lib/utils";
 import { PeopleDirectory, personMatches, type Person, type Protection } from "./people-directory";
 import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
+import { StockGroupTab, type StockGroupRow } from "./stock-group-tab";
 import { PositionTab, type PositionMember, type PositionRow } from "./position-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
 import { SignupKeysButton } from "./signup-keys-dialog";
@@ -489,13 +490,13 @@ function SystemTab({ search }: { search?: string }) {
 }
 
 // "vendor" ไม่อยู่ในลิสต์แล้ว — ผู้จำหน่ายย้ายไปหน้า /vendors ทั้งหมด (มี redirect จาก ?tab=vendor ใน next.config)
-const VALID_TABS = ["users", "emp", "dept", "position", "kbcat", "customfields", "system"];
+const VALID_TABS = ["users", "emp", "dept", "position", "kbcat", "stockgroup", "customfields", "system"];
 
 /**
  * หน้าตั้งค่า (ธีม nx) — แบบที่อนุมัติ: docs/mockups/settings-nx-minimal-b.html ("เคาน์เตอร์ถามก่อน")
  * บนสุด = ช่องค้นหาเดียวค้นข้ามทุกหมวด (ผู้ใช้งาน พนักงาน แผนก หน้าตั้งค่า) · ใต้ลงมา = แถบหมวดมีจำนวนกำกับ
  */
-export function SettingsClient({ isAdmin, roleOptions, users, employees, departments, categories, kbCategories, positions, signupKeysWaiting = 0 }: {
+export function SettingsClient({ isAdmin, roleOptions, users, employees, departments, categories, kbCategories, stockGroups = [], positions, signupKeysWaiting = 0 }: {
   signupKeysWaiting?: number;
   roleOptions: RoleOption[];
   isAdmin: boolean;
@@ -504,6 +505,8 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
   departments: NamedItem[];
   categories: { code: string; nameTh: string }[];
   kbCategories: KbCategoryRow[];
+  /** กลุ่มคลังสต็อก — แท็บเฉพาะแอดมิน (หน้า server ส่ง [] ให้คนอื่น) */
+  stockGroups?: StockGroupRow[];
   positions: PositionRow[];
 }) {
   const params = useSearchParams();
@@ -550,6 +553,7 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
     { k: "position", l: "ตำแหน่งงาน", n: positions.length },
     ...(isAdmin ? [
       { k: "kbcat", l: "หมวดคลังความรู้", n: kbCategories.length },
+      { k: "stockgroup", l: "กลุ่มคลังสต็อก", n: stockGroups.length },
       { k: "customfields", l: "ช่องเพิ่มเติม" },
       { k: "system", l: "ตั้งค่าระบบ", n: SYSTEM_LINKS.length, sep: true },
     ] : []),
@@ -615,6 +619,7 @@ export function SettingsClient({ isAdmin, roleOptions, users, employees, departm
                 {tab === "dept" && <DepartmentsTab items={departments} employees={employees} onOpenEmployees={openEmployeesOf} />}
                 {tab === "position" && <PositionTab positions={positions} members={positionMembers} />}
                 {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
+                {tab === "stockgroup" && isAdmin && <StockGroupTab groups={stockGroups} />}
                 {tab === "customfields" && isAdmin && <CustomFieldsTab categories={categories} />}
                 {tab === "system" && isAdmin && <SystemTab />}
               </>

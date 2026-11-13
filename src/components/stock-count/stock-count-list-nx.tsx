@@ -11,7 +11,7 @@ import "./nx-stock-count.css";
 
 /**
  * รอบนับสต็อก /stock/count (ธีม nx) — แบบ A docs/mockups/stock-count-nx-minimal.html
- * การ์ดหมวดของคลัง (นับล่าสุดเมื่อไร + เปิดรอบของหมวดนั้น) และตารางรอบ: กรองสถานะ ค้นหา เรียงจากหัวคอลัมน์ (จอแคบใช้ตัวเลือก)
+ * การ์ดกลุ่มของคลัง (นับล่าสุดเมื่อไร + เปิดรอบของกลุ่มนั้น) และตารางรอบ: กรองสถานะ ค้นหา เรียงจากหัวคอลัมน์ (จอแคบใช้ตัวเลือก)
  * วันที่ server จัดรูปตามเวลาไทยมาแล้ว · ความคืบหน้ามาจาก listCountSessions (sessionProgress)
  */
 export type CountCategoryCard = { id: number; name: string; items: number; openSessionId: number | null; openedLabel: string | null; lastClosedLabel: string | null };
@@ -26,14 +26,14 @@ export type CountSessionView = {
 type SortKey = "cat" | "opened" | "prog" | "var";
 const SORT_OPTIONS: { value: string; label: string }[] = [
   { value: "opened:-1", label: "เปิดล่าสุดก่อน" }, { value: "opened:1", label: "เปิดเก่าสุดก่อน" },
-  { value: "cat:1", label: "หมวด ก→ฮ" }, { value: "prog:1", label: "นับได้น้อยสุดก่อน" }, { value: "var:-1", label: "ส่วนต่างมากสุดก่อน" },
+  { value: "cat:1", label: "กลุ่ม ก→ฮ" }, { value: "prog:1", label: "นับได้น้อยสุดก่อน" }, { value: "var:-1", label: "ส่วนต่างมากสุดก่อน" },
 ];
 const ratio = (s: CountSessionView) => (s.total ? s.counted / s.total : 0);
 
 export function StockCountListNx({ categories, allCategories, sessions }: {
-  /** หมวดที่มีของให้นับ */
+  /** กลุ่มที่มีของให้นับ */
   categories: CountCategoryCard[];
-  /** ตัวเลือกของหน้าต่างเปิดรอบ (ทุกหมวด เหมือนเดิม) */
+  /** ตัวเลือกของหน้าต่างเปิดรอบ (ทุกกลุ่ม เหมือนเดิม) */
   allCategories: { id: number; nameTh: string }[];
   sessions: CountSessionView[];
 }) {
@@ -62,13 +62,13 @@ export function StockCountListNx({ categories, allCategories, sessions }: {
     <div className="nxsk nxct">
       <div className="nxsk-page nx-enter">
         <header className="nxsk-head">
-          <div><h1>นับสต็อกเป็นรอบ</h1><p>เปิดรอบตามหมวด เดินนับ แล้วยืนยันปรับยอดทีละรายการที่ไม่ตรง</p></div>
+          <div><h1>นับสต็อกเป็นรอบ</h1><p>เปิดรอบตามกลุ่ม เดินนับ แล้วยืนยันปรับยอดทีละรายการที่ไม่ตรง</p></div>
           <div className="nxsk-acts"><OpenCountSessionDialog categories={allCategories} triggerClassName="nxsk-btn solid" /></div>
         </header>
 
         {categories.length > 0 && (
           <>
-            <div className="nxct-sec"><h2>หมวดของคลัง</h2><span>{categories.length} หมวด · นับได้ทีละหมวดต่อรอบ</span></div>
+            <div className="nxct-sec"><h2>กลุ่มของคลัง</h2><span>{categories.length} กลุ่ม · นับได้ทีละกลุ่มต่อรอบ</span></div>
             <div className="nxct-cats">
               {categories.map((c) => (
                 <div key={c.id} className={c.openSessionId ? "nxct-cat live" : "nxct-cat"}>
@@ -92,7 +92,7 @@ export function StockCountListNx({ categories, allCategories, sessions }: {
                 <button type="button" aria-pressed={status === "open"} onClick={() => setStatus("open")}>กำลังนับ {openCount}</button>
                 <button type="button" aria-pressed={status === "closed"} onClick={() => setStatus("closed")}>ปิดแล้ว {sessions.length - openCount}</button>
               </div>
-              <input type="search" className="nxsk-in" placeholder="ค้นหาหมวด ผู้เปิดรอบ" aria-label="ค้นหารอบนับ" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input type="search" className="nxsk-in" placeholder="ค้นหากลุ่ม ผู้เปิดรอบ" aria-label="ค้นหารอบนับ" value={query} onChange={(e) => setQuery(e.target.value)} />
               <Select className="nxct-sortsel" aria-label="เรียงตาม" value={`${sortKey}:${dir}`} onChange={(e) => { const [k, d] = e.target.value.split(":"); setSortKey(k as SortKey); setDir(d === "1" ? 1 : -1); }}>
                 {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
@@ -102,12 +102,12 @@ export function StockCountListNx({ categories, allCategories, sessions }: {
             <div style={{ padding: "0 18px 18px" }}>
               <div className="nxsk-empty">
                 <b>{sessions.length ? "ไม่มีรอบที่ตรงกับตัวกรอง" : "ยังไม่เคยเปิดรอบนับสต็อก"}</b>
-                {sessions.length ? "ลองล้างคำค้นหรือเลือกทั้งหมด" : "เลือกหมวดด้านบนแล้วกด “เปิดรอบ” เพื่อเริ่มนับรอบแรก"}
+                {sessions.length ? "ลองล้างคำค้นหรือเลือกทั้งหมด" : "เลือกกลุ่มด้านบนแล้วกด “เปิดรอบ” เพื่อเริ่มนับรอบแรก"}
               </div>
             </div>
           ) : (
             <table className="nxct-tbl">
-              <thead><tr>{th("cat", "หมวด")}{th("opened", "เปิดเมื่อ")}{th("prog", "ความคืบหน้า")}{th("var", "มีส่วนต่าง", "num")}<th>สถานะ</th><th><span className="nx-sr">เปิดรอบ</span></th></tr></thead>
+              <thead><tr>{th("cat", "กลุ่ม")}{th("opened", "เปิดเมื่อ")}{th("prog", "ความคืบหน้า")}{th("var", "มีส่วนต่าง", "num")}<th>สถานะ</th><th><span className="nx-sr">เปิดรอบ</span></th></tr></thead>
               <tbody>
                 {rows.map((s) => (
                   <tr key={s.id} className="row-link" onClick={() => router.push(`/stock/count/${s.id}`)}>

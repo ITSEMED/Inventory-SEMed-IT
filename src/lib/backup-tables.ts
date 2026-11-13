@@ -115,6 +115,7 @@ export const BACKUP_TABLES = [
   { key: "pmFormTemplates", model: "PmFormTemplate" },
   { key: "pmFormFieldPlacements", model: "PmFormFieldPlacement" },
   { key: "pmPrintArchives", model: "PmPrintArchive" },
+  { key: "stockGroups", model: "StockGroup" },
   { key: "stockItems", model: "StockItem" },
   { key: "stockTransactions", model: "StockTransaction" },
   { key: "stockCountSessions", model: "StockCountSession" },

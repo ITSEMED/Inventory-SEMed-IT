@@ -131,7 +131,7 @@ export function StockCountSheetNx({ sessionId, categoryName, open, openedLabel, 
         {!open && <div className="nxct-closed">รอบนี้ปิดแล้ว ดูผลได้อย่างเดียว นับเพิ่มหรือยืนยันปรับยอดไม่ได้</div>}
 
         <div className="nx-card nxct-strip nx-still" role="group" aria-label="กรองใบนับตามสถานะ">
-          {cell("all", "ทั้งหมดในหมวด", "var(--nx-soft)", all.length, `นับแล้ว ${counted} · เหลือ ${count("none")}`)}
+          {cell("all", "ทั้งหมดในกลุ่ม", "var(--nx-soft)", all.length, `นับแล้ว ${counted} · เหลือ ${count("none")}`)}
           {cell("none", "ยังไม่นับ", "var(--nx-muted)", count("none"), count("none") ? "ต้องเดินนับ" : "นับครบแล้ว")}
           {cell("match", "ตรง รอยืนยัน", "var(--nx-ok)", count("match"), "ยอดนับเท่ายอดระบบ")}
           {cell("diff", "มีส่วนต่าง รอยืนยัน", "var(--nx-warn)", count("diff"), "ยืนยันแล้วจะปรับยอดคลัง")}
@@ -151,8 +151,8 @@ export function StockCountSheetNx({ sessionId, categoryName, open, openedLabel, 
           {rows.length === 0 ? (
             <div style={{ padding: "0 18px 18px" }}>
               <div className="nxsk-empty">
-                <b>{all.length === 0 ? "หมวดนี้ยังไม่มีรายการในคลัง" : query.trim() ? "ไม่พบรายการที่ตรงกับคำค้น" : "ไม่มีรายการในสถานะนี้"}</b>
-                {all.length === 0 ? "เพิ่มรายการเข้าหมวดนี้ที่หน้าคลัง แล้วรายการจะขึ้นในใบนับเอง" : query.trim() ? "ลองพิมพ์คำอื่น" : "กดช่อง “ทั้งหมดในหมวด” เพื่อดูทุกรายการ"}
+                <b>{all.length === 0 ? "กลุ่มนี้ยังไม่มีรายการในคลัง" : query.trim() ? "ไม่พบรายการที่ตรงกับคำค้น" : "ไม่มีรายการในสถานะนี้"}</b>
+                {all.length === 0 ? "เพิ่มรายการเข้ากลุ่มนี้ที่หน้าคลัง แล้วรายการจะขึ้นในใบนับเอง" : query.trim() ? "ลองพิมพ์คำอื่น" : "กดช่อง “ทั้งหมดในกลุ่ม” เพื่อดูทุกรายการ"}
               </div>
             </div>
           ) : (
@@ -211,7 +211,7 @@ export function StockCountSheetNx({ sessionId, categoryName, open, openedLabel, 
             </table>
           )}
         </div>
-        <p className="nxct-note">ยอดระบบของรายการที่นับแล้วคือยอด ณ ตอนนับ · ตอนกดยืนยัน ระบบเทียบกับยอดคลังล่าสุดอีกครั้งก่อนปรับ · สินค้าที่เพิ่มเข้าหมวดระหว่างรอบจะขึ้นในใบนับเอง</p>
+        <p className="nxct-note">ยอดระบบของรายการที่นับแล้วคือยอด ณ ตอนนับ · ตอนกดยืนยัน ระบบเทียบกับยอดคลังล่าสุดอีกครั้งก่อนปรับ · สินค้าที่เพิ่มเข้ากลุ่มระหว่างรอบจะขึ้นในใบนับเอง</p>
       </div>
     </div>
   );
