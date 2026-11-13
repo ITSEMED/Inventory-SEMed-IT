@@ -97,6 +97,8 @@ const TONE: Record<LicenseVerdictKind, string> = {
   ok: "var(--nx-ok)", expiring: "var(--nx-warn)", over: "var(--nx-crit)", expired: "var(--nx-crit)", cancelled: "var(--nx-muted)",
 };
 /** คลาสของช่อง/จุด/แถบ ตามลำดับแผนของใบ (แผนที่ 3 เป็นต้นไปใช้ชุดเดียวกัน) — สีจริงอยู่ที่ .nxsw-hue ใน nx-software.css */
+/** คีย์ในคลังเกินนี้ = การ์ดคีย์โชว์แบบสรุป (ตัวเลข + เฉพาะคีย์ที่ยังว่าง) */
+const KEY_LIST_MAX = 8;
 const PLAN_CLASS = ["", "b", "c"];
 const planClass = (i: number) => PLAN_CLASS[Math.min(i, PLAN_CLASS.length - 1)];
 
@@ -247,6 +249,8 @@ export function SoftwareDetailNxView({ detail: d, departments, computers, licens
   const manualCount = d.ledger.manual?.total ?? 0;
   const allKeys = d.plans.flatMap((p) => p.keys.map((k) => ({ ...k, plan: p.name })));
   const keyFree = allKeys.filter((k) => k.status === "available").length;
+  const keyCompact = allKeys.length > KEY_LIST_MAX;
+  const shownKeys = keyCompact ? allKeys.filter((k) => k.status === "available") : allKeys;
   const notes = d.plans.filter((p) => p.note);
   const costShown = d.yearly ?? d.oneTime;
   // แผนที่มีแพ็กเสริมเพิ่มที่นั่ง เช่น "หลัก 10 + เสริม 10"
@@ -545,8 +549,21 @@ export function SoftwareDetailNxView({ detail: d, departments, computers, licens
 
             <section className="nx-card">
               <div className="nxsw-ch"><h2>คีย์ลิขสิทธิ์</h2><span><b>{allKeys.length}</b> คีย์ในคลัง{allKeys.length > 0 && ` · ว่าง ${keyFree}`}</span></div>
+              {/* คีย์เยอะ (เช่น Windows 10 Pro 57 คีย์) ไล่ครบทุกอันจะยืดการ์ดยาวหลายพัน px — คีย์ที่ผูกเครื่องแล้วเห็นใน
+                  บัญชีที่นั่งทางซ้ายอยู่แล้ว การ์ดนี้จึงโชว์แค่ตัวเลข + คีย์ที่ยังว่าง ส่วนรายการเต็มอยู่ในหน้าต่าง "จัดการคีย์" */}
+              {keyCompact && (
+                <div className="nxsw-kc">
+                  <dl className="nxsw-ksum">
+                    <div><dt>ทั้งหมด</dt><dd>{allKeys.length}</dd></div>
+                    <div><dt>ผูกเครื่องแล้ว</dt><dd>{allKeys.length - keyFree}</dd></div>
+                    <div><dt>ยังว่าง</dt><dd>{keyFree}</dd></div>
+                  </dl>
+                  <Meter used={allKeys.length - keyFree} total={allKeys.length} />
+                  <p className="nxsw-kh">{keyFree > 0 ? "คีย์ที่ยังว่าง" : "คีย์ผูกเครื่องครบทุกอันแล้ว"}</p>
+                </div>
+              )}
               <ul className="nxsw-keys">
-                {allKeys.map((k) => (
+                {shownKeys.map((k) => (
                   <li key={k.id}>
                     <code>•••••-{k.masked}</code>
                     <small>
@@ -560,6 +577,7 @@ export function SoftwareDetailNxView({ detail: d, departments, computers, licens
                 ))}
                 {allKeys.length === 0 && !d.plans.some((p) => p.hasLegacyKey) && <li><small>ยังไม่มีคีย์ในคลัง</small></li>}
               </ul>
+              {keyCompact && <p className="nxsw-kn">เครื่องที่ถือคีย์ดูได้ในบัญชีที่นั่งทางซ้าย · ดูหรือถอดคีย์ทีละอันกด “จัดการคีย์”</p>}
               <div className="nxsw-cfoot nxsw-acts">
                 {d.plans.map((p) => (
                   <button key={p.id} type="button" className="nxr-btn" onClick={() => setKeysFor(p)}><KeyRound aria-hidden="true" />{multi ? `จัดการคีย์ ${p.name}` : "จัดการคีย์"}</button>

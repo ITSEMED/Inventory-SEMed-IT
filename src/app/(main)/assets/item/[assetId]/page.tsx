@@ -269,7 +269,7 @@ export default async function AssetDetailPage({ params, searchParams }: { params
 
   // ทุกอย่างที่เหลือพึ่งแค่ผลของ query หลักด้านบน ไม่ขึ้นต่อกันเอง → ยิงพร้อมกันรอบเดียว
   // (เดิมแยกเป็น 5 รอบเรียงกัน: สถานที่/พอร์ต/สัญญา → ผังอาคาร → รูป/ประวัติ/audit → UPS เดิม → ใบเบิกต่อรอบ PM)
-  const [assetLocations, portConnection, relatedContracts, placedOnMapRow, allSigned, repairHistoryRows, nameMap, agentDevice, auditLog, legacyUpsAsset, expenseContexts] = await Promise.all([
+  const [assetLocations, portConnection, relatedContracts, placedOnMapRow, allSigned, repairHistoryRows, nameMap, agentDevice, auditLog, legacyUpsAsset, expenseContexts, licenseKeyRows] = await Promise.all([
     // ที่ตั้ง (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริงในสาขาเดียวกับเครื่องนี้ — ใช้ทำ Combobox ในไดอะล็อก
     // เบิก/คืน/แก้ไขที่คีย์ผิด กันพิมพ์ "คลัง IT"/"ห้อง Server" ซ้ำมือทุกครั้ง
     listAssetLocations(asset.id),
@@ -316,6 +316,12 @@ export default async function AssetDetailPage({ params, searchParams }: { params
     // ปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้" ต้องรู้ทั้งหมวดงบ/ผู้ขาย/โครงการ + ใบเบิกเดิม (ถ้ามี) ของทุกรอบ PM
     // — ดึงรวมครั้งเดียว (เดิมเรียกทีละ visit: 20 รอบ = 80 query พร้อมกัน)
     getExpenseCreateContexts(asset.maintenanceVisits.map((v) => ({ id: v.id, referenceDateIso: (v.completedDate ?? v.visitDate).toISOString() }))),
+    // ลิขสิทธิ์ที่ผูกคีย์กับเครื่องนี้ (คลังคีย์ /software) — ลิงก์กลับไปหน้าใบสิทธิ์ในการ์ด "ระบบและลิขสิทธิ์"
+    prisma.licenseKey.findMany({
+      where: { assetDbId: asset.id, status: "assigned", license: { deletedAt: null } },
+      select: { id: true, keyMasked: true, license: { select: { id: true, softwareName: true, cancelledAt: true, parent: { select: { softwareName: true } } } } },
+      orderBy: { id: "asc" },
+    }),
   ]);
   const placedOnMap = !!placedOnMapRow;
 
@@ -922,6 +928,13 @@ export default async function AssetDetailPage({ params, searchParams }: { params
                                   )}
                                   {spec?.osLicenseType && <Kv label="OS License (ทะเบียน)">{spec.osLicenseType}</Kv>}
                                   {spec?.osProductKey && <Kv label="Windows Key"><RevealField assetId={asset.id} field="osProductKey" hasValue /></Kv>}
+                                  {licenseKeyRows.map((k) => (
+                                    <Kv key={`lk${k.id}`} label="ใช้สิทธิ์" note={[`คีย์ ${k.keyMasked}`, k.license.cancelledAt ? "ใบสิทธิ์ยกเลิกแล้ว" : null].filter(Boolean).join(" · ")}>
+                                      <Link href={`/software/${k.license.id}`} className="underline underline-offset-4">
+                                        {[k.license.parent?.softwareName, k.license.softwareName].filter(Boolean).join(" · ") || "ลิขสิทธิ์ซอฟต์แวร์"}
+                                      </Link>
+                                    </Kv>
+                                  ))}
                                   {agentDevice?.officeName && (
                                     <Kv label="Office" note={[agentDevice.officeGenuine === false ? "ไม่ผ่านการตรวจลิขสิทธิ์" : null, agentDevice.officeChannel].filter(Boolean).join(" · ")}>
                                       {agentDevice.officeName}
