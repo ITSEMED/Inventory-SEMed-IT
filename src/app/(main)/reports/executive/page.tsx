@@ -11,6 +11,7 @@ import { DepreciationSummary } from "@/components/reports/depreciation-summary";
 import { AssetDepreciationTable, DepreciationFilterProvider, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
 import { formatCurrency, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
+import { loadUsefulLifeConfig } from "@/lib/lifecycle/candidates";
 import { resolveRange, PERIOD_LABEL, thaiParts } from "@/lib/report-range";
 import { previousRange, compareDelta } from "@/lib/report-compare";
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
@@ -211,12 +212,13 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
   let warnCount = 0;
 
   const nbvByCategory = new Map<string, { count: number; nbv: number }>();
+  const usefulLifeCfg = await loadUsefulLifeConfig();
 
   for (const a of depAssets) {
     const price = Number(a.purchasePrice!);
     const date = a.dateAdded!;
     const catCode = catCodeOf.get(a.categoryId) ?? "";
-    const usefulLife = getUsefulLife(catCode, a.itemType);
+    const usefulLife = getUsefulLife(catCode, usefulLifeCfg);
     const result = calcNBV(price, date, usefulLife);
 
     totalNBV += result.nbv;
@@ -245,7 +247,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
   let nbvPrev = 0, eolPrev = 0;
   for (const a of depAssets) {
     if (a.dateAdded!.getTime() > prevT) continue;
-    const r = calcNBV(Number(a.purchasePrice!), a.dateAdded!, getUsefulLife(catCodeOf.get(a.categoryId) ?? "", a.itemType), prevT);
+    const r = calcNBV(Number(a.purchasePrice!), a.dateAdded!, getUsefulLife(catCodeOf.get(a.categoryId) ?? "", usefulLifeCfg), prevT);
     nbvPrev += r.nbv;
     if (r.status !== "ok") eolPrev++;
   }
@@ -271,9 +273,8 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     purchasePrice: Number(a.purchasePrice!),
     dateAdded: a.dateAdded!,
     categoryCode: catCodeOf.get(a.categoryId) ?? "",
-    itemType: a.itemType,
   }));
-  const forecast = forecastBudget(forecastInput, 3);
+  const forecast = forecastBudget(forecastInput, usefulLifeCfg, 3);
   const forecastChartData = forecast.map((f) => ({ year: f.year, cost: f.totalRefreshCost }));
 
   // สถานะเป็นคำไทย — เดิมพิมพ์ค่าดิบ ok/warn/refresh ลง PDF/Excel (ตรวจ 2569-10-18)

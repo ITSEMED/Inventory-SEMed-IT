@@ -55,6 +55,7 @@ import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, em
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
+import { loadUsefulLifeConfig } from "@/lib/lifecycle/candidates";
 import { RcaEntry } from "@/components/rca/rca-entry";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
@@ -383,8 +384,9 @@ export default async function AssetDetailPage({ params, searchParams }: { params
   // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (repairAgg คำนวณขนานด้านบนแล้ว) ──
   const repairCostTotal = repairAgg.totalCost; // ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุ (หมึก/แบต)
   const tco = Number(asset.purchasePrice ?? 0) + repairCostTotal; // TCO = ทุน + ทุกต้นทุนดำเนินงาน (ไม่ใช่ค่าเสื่อม)
+  const usefulLifeCfg = asset.purchasePrice != null && asset.dateAdded ? await loadUsefulLifeConfig() : {};
   const dep = asset.purchasePrice != null && asset.dateAdded
-    ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, asset.itemType))
+    ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, usefulLifeCfg))
     : null;
   const ageLabel = formatAge(asset.dateAdded); // "2 ปี 3 เดือน 15 วัน" — อ่านง่ายกว่าทศนิยม
 

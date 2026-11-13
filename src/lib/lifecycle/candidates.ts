@@ -42,6 +42,12 @@ function estimateRow(a: AgeInputRow, cfg: ReplacementConfig) {
   });
 }
 
+/** อายุใช้งานต่อหมวดที่แอดมินตั้งไว้ (/settings/lifecycle) — ส่งเข้า getUsefulLife()/forecastBudget() ของค่าเสื่อม */
+export async function loadUsefulLifeConfig(): Promise<Record<string, number>> {
+  const s = await getAppSettings([USEFUL_LIFE_KEY]);
+  return parseUsefulLifeConfig(s[USEFUL_LIFE_KEY]);
+}
+
 async function loadSettings() {
   const s = await getAppSettings([USEFUL_LIFE_KEY, REPLACEMENT_CONFIG_KEY]);
   return { usefulLife: parseUsefulLifeConfig(s[USEFUL_LIFE_KEY]), config: parseReplacementConfig(s[REPLACEMENT_CONFIG_KEY]) };

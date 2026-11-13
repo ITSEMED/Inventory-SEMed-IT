@@ -1,4 +1,5 @@
 // Depreciation & Budget Forecasting utilities
+import { usefulLifeYears } from "@/lib/lifecycle/config";
 // Straight-line depreciation: NBV = cost - (cost / usefulLife * ageYears)
 
 export type DepreciationStatus = 'ok' | 'warn' | 'refresh';
@@ -12,30 +13,12 @@ export interface NBVResult {
 }
 
 /**
- * Returns useful life in years by category code.
- * Pass optional itemType to distinguish Notebook (3 yr) from PC (5 yr) within category 01.
+ * อายุใช้งาน (ปี) ของหมวด — อ่านจากค่าที่ตั้งในหน้า /settings/lifecycle (ส่ง config มาจาก loadUsefulLifeConfig)
+ * เดิมมีตารางของตัวเองในไฟล์นี้ (จอ 5 ปี, Notebook 3 ปี ฯลฯ) ซึ่งไม่ตรงกับหน้าตั้งค่า ทำให้มูลค่าคงเหลือ
+ * และรายงานผู้บริหารไม่ตามที่แอดมินตั้ง — ตอนนี้ใช้ usefulLifeYears() ตัวเดียวกับ /budget/replacement
  */
-export function getUsefulLife(categoryCode: string, itemType?: string | null): number {
-  switch (categoryCode) {
-    case '01': // Computer — PC=5, Notebook/AIO Mini PC=3
-      if (itemType === 'Notebook') return 3;
-      return 5;
-    case '02': return 5; // Monitor
-    case '03': return 5; // Keyboard / Mouse
-    case '04': return 5; // Accessories
-    case '05': return 5; // UPS
-    case '06': return 5; // Phone
-    case '07': return 3; // Tablet
-    case '08': return 5; // TV
-    case '09': return 3; // Mobile Phone
-    case '10': return 5; // Access Control
-    case '11': return 5; // Access Point
-    case '12': return 5; // CCTV
-    case '13': return 5; // Network Item
-    case '14': return 5; // Printer
-    case '15': return 5; // Software
-    default:   return 5;
-  }
+export function getUsefulLife(categoryCode: string, config: Record<string, number>): number {
+  return usefulLifeYears(config, categoryCode);
 }
 
 /** Straight-line NBV calculation. */
@@ -64,7 +47,6 @@ export interface AssetForForecast {
   purchasePrice: number;
   dateAdded: Date;
   categoryCode: string;
-  itemType?: string | null;
 }
 
 export interface ForecastYear {
@@ -79,6 +61,7 @@ export interface ForecastYear {
  */
 export function forecastBudget(
   assets: AssetForForecast[],
+  usefulLife: Record<string, number>,
   yearsAhead: number = 3,
 ): ForecastYear[] {
   const MS_PER_YEAR = 1000 * 60 * 60 * 24 * 365.25;
@@ -88,15 +71,16 @@ export function forecastBudget(
   return Array.from({ length: yearsAhead }, (_, i) => {
     const targetYear = currentYear + i + 1;
     const targetTs = new Date(targetYear, 0, 1).getTime();
+    // ต้นช่วงของปีนี้ = เป้าของปีก่อน (ปีแรกเริ่มที่ตอนนี้) — เดิมเทียบกับ "ตอนนี้" ทุกปี เครื่องเดียวเลยถูกนับซ้ำทุกปีหลังครบอายุ
+    const fromTs = i === 0 ? now : new Date(targetYear - 1, 0, 1).getTime();
 
     let totalRefreshCost = 0;
     for (const a of assets) {
-      const life = getUsefulLife(a.categoryCode, a.itemType);
-      const ageNow = (now - a.dateAdded.getTime()) / MS_PER_YEAR;
+      const life = getUsefulLife(a.categoryCode, usefulLife);
+      const ageFrom = (fromTs - a.dateAdded.getTime()) / MS_PER_YEAR;
       const ageTarget = (targetTs - a.dateAdded.getTime()) / MS_PER_YEAR;
-      // Count assets that cross the 1.0 threshold within this coming year
-      // (not already past it right now)
-      if (ageNow / life < 1.0 && ageTarget / life >= 1.0) {
+      // นับเฉพาะเครื่องที่ข้ามเส้นครบอายุภายในช่วงของปีนี้ (ครั้งเดียวต่อเครื่อง)
+      if (ageFrom / life < 1.0 && ageTarget / life >= 1.0) {
         totalRefreshCost += a.purchasePrice;
       }
     }

@@ -7,6 +7,7 @@ import {
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { CHART_TONE } from "@/lib/chart-colors";
 import { getUsefulLife } from "@/lib/utils/depreciation";
+import { loadUsefulLifeConfig } from "@/lib/lifecycle/candidates";
 import {
   calcRiskScore,
   forecastMaintenanceCost,
@@ -157,9 +158,10 @@ export default async function MaintenanceReportPage({ searchParams }: { searchPa
   // ── Compute risk scores ──
   const now = Date.now();
   const riskRows: RiskRow[] = [];
+  const usefulLifeCfg = await loadUsefulLifeConfig();
 
   for (const agg of byAsset.values()) {
-    const usefulLife = getUsefulLife(agg.categoryCode, agg.itemType);
+    const usefulLife = getUsefulLife(agg.categoryCode, usefulLifeCfg);
     const ageYears = agg.dateAdded
       ? (now - agg.dateAdded.getTime()) / MS_PER_YEAR
       : 0;
