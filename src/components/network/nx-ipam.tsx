@@ -204,7 +204,7 @@ export function NxIpam({ data }: { data: IpamPageData }) {
       {/* หน้าต่างอยู่นอกเมนูเสมอ — วางใต้ DropdownMenuContent แล้วเปิดไม่ขึ้น (CLAUDE.md กติกาถาวร) */}
       {dialog?.t === "ip" && current && <IpDialog nets={data.subnets} initialKey={current.net.key} octet={dialog.octet} edit={dialog.edit} onClose={() => setDialog(null)} onSaved={(key, o) => { setNetKey(key); setPicked(o); }} />}
       {dialog?.t === "bulk" && current?.net.networkId != null && <BulkDialog net={current.net} onClose={() => setDialog(null)} />}
-      {dialog?.t === "net" && <NetDialog sites={data.sites} net={dialog.edit ? current?.net ?? null : null} siteId={dialog.siteId} prefix={dialog.prefix} onClose={() => setDialog(null)} />}
+      {dialog?.t === "net" && <NetDialog sites={data.sites} net={dialog.edit ? current?.net ?? null : null} siteId={dialog.siteId} prefix={dialog.prefix} onClose={() => setDialog(null)} onSaved={(key) => { setNetKey(key); setFilter(null); reset(); }} />}
       {dialog?.t === "site-rename" && current?.net.siteId != null && <SiteDialog key="rename" mode="rename" siteId={current.net.siteId} initialName={current.net.siteName} onClose={() => setDialog(null)} />}
       {dialog?.t === "site-add" && <SiteDialog key="add" mode="add" siteId={null} initialName="" onClose={() => setDialog(null)} />}
       {confirmDialog}
@@ -541,7 +541,7 @@ function IpDialog({ nets, initialKey, octet, edit, onClose, onSaved }: {
   const dirty = (Object.keys(init) as Array<keyof typeof init>).some((k) => v[k] !== init[k]);
   const guardClose = useUnsavedChangesGuard(dirty, confirm);
   const close = () => { if (!pending) void guardClose(false, onClose); };
-  const set = (k: keyof typeof init) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+  const set = (k: keyof typeof init) => (e: { target: { value: string } }) => { setV({ ...v, [k]: e.target.value }); if (k in errors || errors.form) setErrors({ ...errors, [k]: undefined, form: undefined }); };
 
   const live = useMemo(() => {
     if (!net) return "";
@@ -586,7 +586,7 @@ function IpDialog({ nets, initialKey, octet, edit, onClose, onSaved }: {
                 {choices.map((n) => <option key={n.key} value={n.key}>{`${n.siteName} · ${n.subnet}.0/24${netTitle(n) ? ` ${netTitle(n)}` : ""}`}</option>)}
               </Select>
             </Field>
-            <Field label={`IP (${net?.subnet ?? ""}.x)`} required error={errors.octet} hint={live}>
+            <Field label={`IP (${net?.subnet ?? ""}.x)`} required error={errors.octet} hint={errors.octet ? undefined : live}>
               <Input value={v.octet} onChange={set("octet")} inputMode="numeric" maxLength={3} placeholder="เลขท้าย เช่น 20" autoFocus={octet === null} />
             </Field>
             <Field label="ใช้สำหรับ" required error={errors.purpose}>
@@ -676,7 +676,7 @@ function BulkDialog({ net, onClose }: { net: IpamSubnet; onClose: () => void }) 
 }
 
 /** ตั้งวง / แก้ข้อมูลวง — net = วงที่แก้ (null = ตั้งใหม่ โดยเติมสาขา/วงให้จาก siteId/prefix) */
-function NetDialog({ sites, net, siteId, prefix, onClose }: { sites: IpamSiteRef[]; net: IpamSubnet | null; siteId: number | null; prefix: string; onClose: () => void }) {
+function NetDialog({ sites, net, siteId, prefix, onClose, onSaved }: { sites: IpamSiteRef[]; net: IpamSubnet | null; siteId: number | null; prefix: string; onClose: () => void; onSaved: (key: string) => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const init = {
@@ -689,7 +689,11 @@ function NetDialog({ sites, net, siteId, prefix, onClose }: { sites: IpamSiteRef
   const dirty = (Object.keys(init) as Array<keyof typeof init>).some((k) => v[k] !== init[k]);
   const guardClose = useUnsavedChangesGuard(dirty, confirm);
   const close = () => { if (!pending) void guardClose(false, onClose); };
-  const set = (k: keyof typeof init) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+  const set = (k: keyof typeof init) => (e: { target: { value: string } }) => {
+    setV({ ...v, [k]: e.target.value });
+    const ek = k === "dhcpFrom" || k === "dhcpTo" ? "dhcp" : k;
+    if (ek in errors || errors.form) setErrors({ ...errors, [ek]: undefined, form: undefined });
+  };
   const editing = net?.networkId != null;
 
   const submit = (e: { preventDefault(): void }) => {
@@ -702,6 +706,7 @@ function NetDialog({ sites, net, siteId, prefix, onClose }: { sites: IpamSiteRef
       const res = await saveIpamNetwork(editing ? net!.networkId : null, input);
       if (!res.success) { setErrors({ ...(res.errors ?? {}), form: res.error }); return; }
       toast.success(editing ? "บันทึกข้อมูลวงแล้ว" : `ตั้งวง ${r.value.prefix}.0/24 แล้ว`);
+      onSaved(`${r.value.siteId}|${r.value.prefix}`);
       onClose();
       router.refresh();
     });
