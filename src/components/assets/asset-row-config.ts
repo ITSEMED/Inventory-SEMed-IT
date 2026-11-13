@@ -1,5 +1,6 @@
 import type { AssetRow } from "./asset-list-table";
 import { TH_TIME_ZONE } from "@/lib/utils";
+import { AGENT_SILENT_DAYS } from "@/lib/agent-computers/thresholds.pure";
 
 export type ChipTone = "neutral" | "good" | "bad";
 export type Chip = { label: string; tone: ChipTone };
@@ -76,7 +77,7 @@ const dueWithin = (d: string | Date | null | undefined, days: number, nowMs: num
 };
 
 /** Agent เงียบเกินกี่วันถึงนับว่า "ไม่รายงานตัว" */
-export const AGENT_STALE_DAYS = 14;
+export const AGENT_STALE_DAYS = AGENT_SILENT_DAYS;
 /**
  * เครื่องที่ควรมี Agent แต่ยังไม่ได้ผูก (ผู้ใช้ขอ 2569-10-26) — ไม่นับ Server, เครื่อง Linux
  * และเครื่องที่ยกเลิก/สูญหาย/โอนออกแล้ว · หมวดที่ไม่มี Agent (hasAgent undefined) ไม่เข้าเงื่อนไขเลย
@@ -92,7 +93,7 @@ export const CARE: Record<"warrantyExpired" | "unassigned" | "inRepair" | "noEdr
   unassigned:      { key: "unassigned",      label: "ยังไม่ผูกผู้ใช้", tone: "slate",  match: (r) => !r.assignedEmployee },
   inRepair:        { key: "inRepair",        label: "กำลังซ่อม",     tone: "amber",  // เกณฑ์เดียวกับชิป "ซ่อม" ในแถว (ใบซ่อมที่เปิดอยู่) — ไม่ใช่ status="repair" ซึ่งหลุดจากกันได้
     match: (r) => r.openRepair != null },
-  // ผูก Agent ไว้แล้วแต่เงียบเกิน 14 วัน (เครื่องปิดยาว/ถอด Agent/ย้ายออก) — ไม่นับเครื่องที่ไม่เคยผูก Agent
+  // ผูก Agent ไว้แล้วแต่เงียบเกิน AGENT_SILENT_DAYS วัน (เครื่องปิดยาว/ถอด Agent/ย้ายออก) — ไม่นับเครื่องที่ไม่เคยผูก Agent
   agentStale:      { key: "agentStale",      label: "Agent ไม่รายงานตัว", tone: "orange", match: (r, now) => r.agentLastSeen != null && now - new Date(r.agentLastSeen).getTime() > AGENT_STALE_DAYS * 86_400_000 },
   noAgent:         { key: "noAgent",         label: "ยังไม่มี Agent", tone: "orange", match: (r) => agentMissing(r) },
   batteryDue:      { key: "batteryDue",      label: "แบตครบกำหนด",   tone: "orange", match: (r, now) => dueWithin(r.upsNextBattery, 30, now) },

@@ -1,9 +1,9 @@
 import type { PmDeviceType } from "@prisma/client";
+import { CPU_TEMP_WARN_C } from "@/lib/agent-computers/thresholds.pure";
 
-// เดียวกับ STALE_OFFLINE_DAYS ใน src/lib/agent-computers-query.ts (คัดลอกค่ามาแทนการ import
-// เพราะไฟล์นั้น import prisma ตรงๆ — ไฟล์นี้ต้อง client-safe เพราะใช้ label/logic ร่วมกับหน้า
-// ตั้งค่าที่เป็น client component ด้วย) ถ้าแก้ค่าใน agent-computers-query.ts ต้องแก้ที่นี่ให้ตรงกัน
-const STALE_OFFLINE_DAYS = 3;
+// ข้อมูลสแกนเต็มต้องไม่เก่ากว่านี้ถึงจะติ๊ก PM ให้อัตโนมัติ — "ความสดของข้อมูล" คนละเรื่องกับ
+// "Agent เงียบ" (AGENT_SILENT_DAYS = 30 วัน ใน agent-computers/thresholds.pure.ts) จึงไม่ผูกกัน (แยก 2569-11-13)
+const PM_SCAN_FRESH_DAYS = 3;
 
 /**
  * เกณฑ์ auto-check ของ PM checklist จาก Agent telemetry — ดู
@@ -63,11 +63,11 @@ export type AgentHealthSnapshot = {
   software: { isBlacklisted: boolean }[];
 };
 
-/** ข้อมูลเก่าเกิน STALE_OFFLINE_DAYS (เดียวกับเกณฑ์ offline ของ agent-computers) ถือว่าใช้ไม่ได้แล้ว
+/** ข้อมูลเก่าเกิน PM_SCAN_FRESH_DAYS ถือว่าใช้ไม่ได้แล้ว
  *  ไม่มีทางรู้ว่าตอนนี้เครื่องเป็นยังไงจริงๆ — ปล่อยให้ checklist กลับเป็น manual แทนที่จะเดา */
 export function isAgentDataFresh(agent: AgentHealthSnapshot | null): boolean {
   if (!agent?.lastFullScanAt) return false;
-  return Date.now() - agent.lastFullScanAt.getTime() <= STALE_OFFLINE_DAYS * 24 * 60 * 60 * 1000;
+  return Date.now() - agent.lastFullScanAt.getTime() <= PM_SCAN_FRESH_DAYS * 24 * 60 * 60 * 1000;
 }
 
 /** deviceType นี้มี Agent ผูกอยู่จริงไหม — ใช้กรองก่อนเสียเวลา query AgentDevice ของ schedule ที่ไม่มีทางมีเลย */
@@ -103,7 +103,7 @@ export function evaluateRule(ruleKey: PmRuleKey, config: PmAutoCheckConfig, devi
     case "hardware_health": {
       if (a.disks.length === 0 && a.cpuTempC == null) return null;
       const diskOk = a.disks.every((d) => d.healthStatus !== "Unhealthy" && (d.wearLevelPercent ?? 0) < 90);
-      const cpuOk = a.cpuTempC == null || a.cpuTempC < 90;
+      const cpuOk = a.cpuTempC == null || a.cpuTempC < CPU_TEMP_WARN_C;
       return diskOk && cpuOk;
     }
     case "edr_installed":

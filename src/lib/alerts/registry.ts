@@ -197,7 +197,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
 
   // ── Agent Computers — offline/EDR หาย เป็นกองงานสะสม (ผันผวนได้ ปิดเครื่องพักก็ขึ้น) ไม่เข้าเลขแดง
   // ส่วนการเปลี่ยนแปลงระดับ critical (เช่น EDR ถูกถอน/เพิ่ม local admin) ต้องรู้วันนั้นเลยจึงเข้าเลขแดงเหมือนงานวันนี้ ──
-  { key: "agentOffline", title: "เครื่อง Agent เงียบหายนาน", digestLabel: "🖥️ Agent เงียบหายเกิน 3 วัน", icon: WifiOff, severity: "warning", empty: "ไม่มีเครื่องที่เงียบหายผิดปกติ", href: "/agent-computers/devices", surfaces: ["today", ...QUIET], kind: "state", entity: "agent_device", redRule: "never" },
+  { key: "agentOffline", title: "เครื่อง Agent เงียบหายนาน", digestLabel: "🖥️ Agent เงียบหายเกิน 30 วัน", icon: WifiOff, severity: "warning", empty: "ไม่มีเครื่องที่เงียบหายผิดปกติ", href: "/agent-computers/devices", surfaces: ["today", ...QUIET], kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentEdrMissing", title: "เครื่องไม่มี EDR", digestLabel: "🛡️ เครื่องไม่พบ EDR", icon: ShieldX, severity: "warning", empty: "ทุกเครื่องมี EDR", href: "/agent-computers/devices", surfaces: QUIET, kind: "state", entity: "agent_device", redRule: "never" },
   // สแกน IP (/tools/ip-scanner) — เครื่องไม่รู้จักที่เพิ่งโผล่ในวง VLAN 1 (ไม่นับมือถือสุ่ม MAC/ที่ตั้งชื่อไว้แล้ว)
   // ต้องตรวจว่าเป็นของใคร แต่หลายเครื่องคือโน้ตบุ๊ก/อุปกรณ์ของพนักงาน ไม่ใช่เหตุด่วนทุกเครื่อง จึงไม่บวกเลขแดง · รายการสร้างที่ ip-scanner/alert.ts

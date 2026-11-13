@@ -36,12 +36,13 @@ test("ต้องดู: เครื่องที่ไม่มีอะไ
   assert.match(items[5].title, /ไม่ครบ 2 ช่อง/);
 });
 
-test("ต้องดู: EDR ใช้ค่าจาก Agent ก่อนค่าที่กรอกเอง · ช่อง RAM เต็ม · Agent เงียบเกิน 14 วัน", () => {
+test("ต้องดู: EDR ใช้ค่าจาก Agent ก่อนค่าที่กรอกเอง · ช่อง RAM เต็ม · Agent เงียบเกิน 30 วัน (ผู้ใช้กำหนด 2569-11-13)", () => {
   assert.equal(todoItems({ ...TODO_BASE, edrManual: true, agent: { edrInstalled: false } }).some((x) => x.key === "edr"), true);
   assert.equal(todoItems({ ...TODO_BASE, edrManual: false, agent: { edrInstalled: true } }).some((x) => x.key === "edr"), false);
   assert.equal(todoItems({ ...TODO_BASE, edrManual: false, isComputer: false }).some((x) => x.key === "edr"), false);
   assert.match(todoItems({ ...TODO_BASE, agent: { ramUsedPercent: 95, ramSlotsTotal: 2, ramSlotsUsed: 2 } })[0].note, /เต็มแล้ว/);
-  assert.equal(todoItems({ ...TODO_BASE, agent: { lastHeartbeatAt: new Date(NOW - 20 * DAY) } })[0].key, "agent");
+  assert.equal(todoItems({ ...TODO_BASE, agent: { lastHeartbeatAt: new Date(NOW - 40 * DAY) } })[0].key, "agent");
+  assert.equal(todoItems({ ...TODO_BASE, agent: { lastHeartbeatAt: new Date(NOW - 20 * DAY) } }).some((x) => x.key === "agent"), false);
   assert.equal(todoItems({ ...TODO_BASE, componentWarranties: [{ label: "SSD", daysLeft: 10 }, { label: "RAM", daysLeft: -5 }] }).length, 1);
 });
 

@@ -4,6 +4,7 @@ import { isVirtualPeripheral } from "@/lib/agent-computers/device-view.pure";
 import type { AgentDeviceDetail } from "@/lib/agent-computers-query";
 import "@/styles/nx-theme.css";
 import "./nx-agent.css";
+import { CPU_TEMP_WARN_C } from "@/lib/agent-computers/thresholds.pure";
 
 /** ป้ายสถานะแบต (Win32_Battery.BatteryStatus ที่ decode เป็น key แล้วตั้งแต่ฝั่ง agent) */
 const BATTERY_STATUS_LABEL: Record<string, string> = {
@@ -72,7 +73,7 @@ export function AgentHardwarePanel({ device, canWrite, batteryMinPercent }: { de
           {/* อ่านจาก LibreHardwareMonitorLib ตอน fullscan เท่านั้น - null บ่อยบนเครื่องที่ Secure Boot/HVCI หรือ EDR บล็อก driver ไม่ใช่บั๊ก */}
           <Row k="อุณหภูมิ CPU">
             {device.cpuTempC != null
-              ? <span className={`nxag-tag ${device.cpuTempC >= 85 ? "crit" : ""}`}>{device.cpuTempC}°C{device.cpuTempC >= 85 ? " สูงเกินไป" : ""}</span>
+              ? <span className={`nxag-tag ${device.cpuTempC >= CPU_TEMP_WARN_C ? "crit" : ""}`}>{device.cpuTempC}°C{device.cpuTempC >= CPU_TEMP_WARN_C ? " สูงเกินไป" : ""}</span>
               : <Unknown text="อ่านไม่ได้บนเครื่องนี้" />}
           </Row>
           {device.gpus.length > 0 ? device.gpus.map((g) => (

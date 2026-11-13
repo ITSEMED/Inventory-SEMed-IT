@@ -7,12 +7,13 @@ import { AGENT_HEALTH_THRESHOLDS_KEY, parseAgentHealthThresholds, type AgentHeal
 import { resolveDeviceType } from "@/lib/agent-computers/device-type";
 import type { OverviewDevice } from "@/lib/agent-computers/overview-view.pure";
 import { APPROVED_AGENT } from "@/lib/agent-computers/enrollment";
+import { AGENT_SILENT_DAYS } from "@/lib/agent-computers/thresholds.pure";
 
 /** ~2x heartbeat cadence (20-30 min) — code constant, not a DB column, so it can be tuned freely. */
 export const ONLINE_THRESHOLD_MINUTES = 45;
 
 /** ไม่มี heartbeat นานเกินนี้ถือว่า "หายไปนาน" (ต่างจาก offline ปกติที่ปิดเครื่องพักเดียว) — ใช้กับ alert/digest เท่านั้น */
-export const STALE_OFFLINE_DAYS = 3;
+export const STALE_OFFLINE_DAYS = AGENT_SILENT_DAYS;
 
 export type AgentDeviceRow = {
   id: number;

@@ -66,7 +66,9 @@ test("คอมพิวเตอร์: SERVER แสดงเป็น Server 
 test("สถานะ Agent: บรรทัดในคอลัมน์ระบบ + ช่อง 'ยังไม่มี Agent' ไม่นับ Server/Linux/เครื่องยกเลิก/หมวดอื่น", () => {
   const agentOf = (p: Partial<AssetRow>) => detailLines("computer", row(p), NOW).find((l) => l.text.includes("Agent")) ?? null;
   assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: "2026-10-06T00:00:00Z" }), { text: "Agent", tone: "ok" });
-  assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: "2026-09-17T05:00:00Z" }), { text: "Agent เงียบ 20 วัน", tone: "warn" });
+  // เกณฑ์ "เงียบ" = เกิน 30 วัน (AGENT_SILENT_DAYS) — 20 วันยังนับว่าปกติ
+  assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: "2026-09-17T05:00:00Z" }), { text: "Agent", tone: "ok" });
+  assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: "2026-08-28T05:00:00Z" }), { text: "Agent เงียบ 40 วัน", tone: "warn" });
   assert.deepEqual(agentOf({ hasAgent: true, agentLastSeen: null }), { text: "Agent ยังไม่รายงาน", tone: "warn" });
   assert.deepEqual(agentOf({ hasAgent: false }), { text: "ไม่มี Agent", tone: "warn" });
   assert.equal(agentOf({ hasAgent: false, deviceType: "SERVER" }), null);
