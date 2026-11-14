@@ -9,3 +9,9 @@ export const AGENT_SILENT_DAYS = 30;
 
 /** อุณหภูมิ CPU ตั้งแต่ค่านี้ = สูงเกินไป (แผงฮาร์ดแวร์) และ PM auto-check ไม่ติ๊กสุขภาพฮาร์ดแวร์ให้ */
 export const CPU_TEMP_WARN_C = 90;
+
+/** SSD สึกหรอตั้งแต่ % นี้ = สูง (แผงฮาร์ดแวร์) และ PM auto-check ไม่ติ๊กสุขภาพฮาร์ดแวร์ให้ — ผู้ใช้กำหนด 2569-11-14 (เดิม 80 / 90 ขัดกัน) */
+export const SSD_WEAR_WARN_PCT = 90;
+
+/** ส่ง heartbeat ภายในกี่นาที = ออนไลน์ (~2 เท่าของรอบ heartbeat 20 นาที) — ทั้งหน้า Agent และผังอาคาร (ผังอาคารเดิมใช้ 90 นาที) */
+export const ONLINE_THRESHOLD_MINUTES = 45;

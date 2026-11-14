@@ -4,7 +4,7 @@ import { isVirtualPeripheral } from "@/lib/agent-computers/device-view.pure";
 import type { AgentDeviceDetail } from "@/lib/agent-computers-query";
 import "@/styles/nx-theme.css";
 import "./nx-agent.css";
-import { CPU_TEMP_WARN_C } from "@/lib/agent-computers/thresholds.pure";
+import { CPU_TEMP_WARN_C, SSD_WEAR_WARN_PCT } from "@/lib/agent-computers/thresholds.pure";
 
 /** ป้ายสถานะแบต (Win32_Battery.BatteryStatus ที่ decode เป็น key แล้วตั้งแต่ฝั่ง agent) */
 const BATTERY_STATUS_LABEL: Record<string, string> = {
@@ -140,7 +140,7 @@ export function AgentHardwarePanel({ device, canWrite, batteryMinPercent }: { de
                     d.temperatureC != null ? `${d.temperatureC}°C` : null,
                     d.powerOnHours != null ? `ใช้งาน ${d.powerOnHours.toLocaleString("en-US")} ชม.` : null,
                     // Wear = % อายุการเขียนของ SSD ที่ใช้ไปแล้ว (NVMe บางรุ่นเท่านั้น)
-                    d.wearLevelPercent != null ? `สึกหรอ ${d.wearLevelPercent}%${d.wearLevelPercent >= 80 ? " (สูง)" : ""}` : null,
+                    d.wearLevelPercent != null ? `สึกหรอ ${d.wearLevelPercent}%${d.wearLevelPercent >= SSD_WEAR_WARN_PCT ? " (สูง)" : ""}` : null,
                   ) || "อุณหภูมิและชั่วโมงใช้งานอ่านไม่ได้"}
                 </small>
               </Row>

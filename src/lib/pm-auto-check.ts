@@ -1,5 +1,5 @@
 import type { PmDeviceType } from "@prisma/client";
-import { CPU_TEMP_WARN_C } from "@/lib/agent-computers/thresholds.pure";
+import { CPU_TEMP_WARN_C, SSD_WEAR_WARN_PCT } from "@/lib/agent-computers/thresholds.pure";
 
 // ข้อมูลสแกนเต็มต้องไม่เก่ากว่านี้ถึงจะติ๊ก PM ให้อัตโนมัติ — "ความสดของข้อมูล" คนละเรื่องกับ
 // "Agent เงียบ" (AGENT_SILENT_DAYS = 30 วัน ใน agent-computers/thresholds.pure.ts) จึงไม่ผูกกัน (แยก 2569-11-13)
@@ -102,7 +102,7 @@ export function evaluateRule(ruleKey: PmRuleKey, config: PmAutoCheckConfig, devi
     }
     case "hardware_health": {
       if (a.disks.length === 0 && a.cpuTempC == null) return null;
-      const diskOk = a.disks.every((d) => d.healthStatus !== "Unhealthy" && (d.wearLevelPercent ?? 0) < 90);
+      const diskOk = a.disks.every((d) => d.healthStatus !== "Unhealthy" && (d.wearLevelPercent ?? 0) < SSD_WEAR_WARN_PCT);
       const cpuOk = a.cpuTempC == null || a.cpuTempC < CPU_TEMP_WARN_C;
       return diskOk && cpuOk;
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ONLINE_THRESHOLD_MINUTES } from "@/lib/agent-computers/thresholds.pure";
 import { Select } from "@/components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
@@ -1571,7 +1572,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
             <div className="nxfp-box"><div className="nxfp-det">
               <div className="nxfp-dh"><DeskGlyph /><div><b>{selDesk.employee?.name ?? deskName(selDesk)}</b><span>{deskName(selDesk)}</span></div><button className="nxfp-ic" aria-label="ปิดรายละเอียด" onClick={() => setDesk(null)}><X size={18} /></button></div>
               <dl className="nxfp-kv">
-                {([["พนักงาน", selDesk.employee?.name ?? (selDesk.occupied ? "มีคนนั่ง (เห็นชื่อเฉพาะแผนกไอที)" : "ยังไม่ผูกพนักงาน")], ["แผนก", selDesk.employee?.dept ?? "—"], ["ห้อง", deskRoom(selDesk) || "—"], ["คอมพิวเตอร์ (Agent)", selDesk.pc === "on" ? "ออนไลน์" : selDesk.pc === "off" ? "ไม่ส่งข้อมูลเกิน 90 นาที" : "ไม่มีข้อมูล"],
+                {([["พนักงาน", selDesk.employee?.name ?? (selDesk.occupied ? "มีคนนั่ง (เห็นชื่อเฉพาะแผนกไอที)" : "ยังไม่ผูกพนักงาน")], ["แผนก", selDesk.employee?.dept ?? "—"], ["ห้อง", deskRoom(selDesk) || "—"], ["คอมพิวเตอร์ (Agent)", selDesk.pc === "on" ? "ออนไลน์" : selDesk.pc === "off" ? `ไม่ส่งข้อมูลเกิน ${ONLINE_THRESHOLD_MINUTES} นาที` : "ไม่มีข้อมูล"],
                   ["ที่ตั้ง", `${buildings[selDesk.b].name} · ${shortFloor(buildings[selDesk.b].floors[selDesk.f].name)}`]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
               </dl>
               {selDesk.employee && (
@@ -1661,7 +1662,7 @@ export function NxFloorplan({ buildings: propBuildings, pickable, canEdit, seePe
                   <div className="nxfp-own">
                     <span className="nxfp-ownh">ทะเบียนที่ผูกไว้</span>
                     <dl className="nxfp-kv">
-                      {([["รหัส", linked.assetId], ["ชื่อ / รุ่น", [linked.name, linked.brand, linked.itemType].filter(Boolean).join(" · ") || "—"], ["หมวด", linked.categoryName], ["S/N", linked.serialNo || "—"], ["แผนก", linked.dept || "—"], ["ที่ตั้งตามทะเบียน", linked.location || "—"], ["ประกันถึง", linked.warrantyEnd || "—"], ["Agent", linked.online === null ? "ไม่มี" : linked.online ? "ออนไลน์" : "ไม่ส่งข้อมูลเกิน 90 นาที"], ["สถานะ", STATUS_TH[linked.status] ?? linked.status]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
+                      {([["รหัส", linked.assetId], ["ชื่อ / รุ่น", [linked.name, linked.brand, linked.itemType].filter(Boolean).join(" · ") || "—"], ["หมวด", linked.categoryName], ["S/N", linked.serialNo || "—"], ["แผนก", linked.dept || "—"], ["ที่ตั้งตามทะเบียน", linked.location || "—"], ["ประกันถึง", linked.warrantyEnd || "—"], ["Agent", linked.online === null ? "ไม่มี" : linked.online ? "ออนไลน์" : `ไม่ส่งข้อมูลเกิน ${ONLINE_THRESHOLD_MINUTES} นาที`], ["สถานะ", STATUS_TH[linked.status] ?? linked.status]] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd>{v}</dd></div>)}
                     </dl>
                     <div className="nxfp-row">
                       {editable && <button className="nx-chip" onClick={() => linkProp(selProp, null)}>เลิกผูก</button>}
