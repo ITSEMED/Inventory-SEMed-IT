@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { BookOpen, ChevronRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PublicShell } from "@/components/public/public-shell";

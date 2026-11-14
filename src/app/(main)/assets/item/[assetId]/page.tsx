@@ -3,7 +3,7 @@ import { getExpenseCreateContexts } from "@/lib/queries/expense-context";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound, redirect } from "next/navigation";
 import { currentCodeForPrevious } from "@/lib/assets/previous-code";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { prisma } from "@/lib/prisma";
 import { getDepartments, getVendors, getComponentBrands, getComponentModels, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite, getUpsBatteryBrands } from "@/lib/lookups";
 import { needsRelation, type CategoryRelation } from "@/lib/assets/category-relations";

@@ -250,7 +250,7 @@ export async function getStaleOfflineDevices(): Promise<AgentStaleOfflineRow[]> 
   });
 }
 
-/** เครื่องขาด heartbeat นานแค่ไหน — 5 ระดับ (online คงเดิม 45 นาที เดียวกับ isOnline ทั่วระบบ)
+/** เครื่องขาด heartbeat นานแค่ไหน — 5 ระดับ (online = ONLINE_THRESHOLD_MINUTES เดียวกับ isOnline ทั่วระบบ)
  * ต้นแบบภาพ dashboard ที่อ้างอิงมามีแค่ online/24-48h/48-72h/>72h — เว้นช่องว่าง 45 นาที-24 ชม.
  * ไม่มีที่ลง เพิ่ม "offline_under_24h" เองเพื่อไม่ให้เครื่องที่เพิ่งออฟไลน์ไม่กี่ชั่วโมงหายไปจากทุก bucket */
 export type OfflineTier = "online" | "offline_under_24h" | "offline_24_48h" | "offline_48_72h" | "offline_over_72h";

@@ -3,7 +3,7 @@
 import "@/styles/nx-theme.css";
 import "./nx-pdf-tools.css";
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Combine, Download, EyeOff, FileImage, Images, LayoutGrid, Lock, PenLine, Scissors, Stamp } from "lucide-react";
 import { PDF_TOOLS, PDF_WARN_BYTES, pdfToolHref, type PdfToolKey } from "@/lib/pdf-tools/tools";
 import { loadPdf, renderThumb, pageSize, type LoadedPdf } from "@/lib/pdf-tools/engine";

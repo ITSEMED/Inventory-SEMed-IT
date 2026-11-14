@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { formatDate } from "@/lib/utils";
 import { PRIORITY_META } from "@/app/(main)/repairs/requests/shared";
 import { fmtBusinessMinutes } from "@/lib/service-desk-report";

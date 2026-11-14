@@ -4,7 +4,7 @@ import { ONLINE_THRESHOLD_MINUTES } from "@/lib/agent-computers/thresholds.pure"
 import { Select } from "@/components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast, Toaster } from "sonner";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, Copy, Lock, LockOpen, Maximize, Move, Presentation, RotateCcw, RotateCw, Search, Trash2, X } from "lucide-react";

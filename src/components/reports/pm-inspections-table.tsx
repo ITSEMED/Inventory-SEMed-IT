@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { NxOpsTable, type OpsCol } from "@/components/reports/nx-ops-table";
 import { Tag } from "@/components/settings/nx-data-parts";
 import { formatDate } from "@/lib/utils";

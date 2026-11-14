@@ -7,6 +7,7 @@ import { generateTrackToken } from "@/lib/track-token-server";
 import { parseDateInput } from "@/lib/utils";
 import { revalidateTag } from "next/cache";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 
 export const runtime = "nodejs";
 
@@ -153,6 +154,8 @@ export async function POST(request: NextRequest) {
     // Route Handler ต้องใช้ revalidateTag(..., { expire: 0 }) — updateTag ใช้ได้เฉพาะใน Server Action
     revalidateTag(PAGE_CACHE_TAGS.procurement, { expire: 0 });
     revalidateTag(PAGE_CACHE_TAGS.stock, { expire: 0 });
+    // เตะกระดิ่งของเจ้าหน้าที่ให้ถามจำนวนใหม่ทันที (กระดิ่งถามตามรอบแค่ทุก 3 นาที — alert-pulse-provider.tsx)
+    scheduleRefresh("alerts");
 
     // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
     const deptId = body.departmentId;

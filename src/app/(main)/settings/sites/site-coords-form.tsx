@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { Check, ChevronRight, DoorOpen, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";

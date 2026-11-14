@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Phone, Mail, Monitor, IdCard, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { employeeDisplayName } from "@/lib/utils";

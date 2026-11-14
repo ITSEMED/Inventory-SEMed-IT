@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import "@/styles/nx-theme.css";
 import "@/components/portal/nx-portal.css";
 import { nxFontVars } from "@/styles/nx-fonts";

@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import * as RP from "@radix-ui/react-popover";

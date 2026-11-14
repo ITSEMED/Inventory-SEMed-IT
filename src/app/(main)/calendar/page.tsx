@@ -2,7 +2,7 @@ import { calendarWindowRange } from "@/lib/calendar-window";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { NxCalendar } from "@/components/calendar/nx-calendar";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronLeft } from "lucide-react";
 import { CALENDAR_BACK, CALENDAR_KIND_META as KIND_META } from "@/lib/calendar-kinds";
 import { nxFontVars } from "@/styles/nx-fonts";

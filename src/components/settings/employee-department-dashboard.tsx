@@ -18,7 +18,7 @@
  */
 
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Search, Building2, AlertTriangle, BarChart3, Table2 } from "lucide-react";
 import { DataPage } from "@/components/settings/nx-data-parts";
 import { initials } from "@/lib/user-display";

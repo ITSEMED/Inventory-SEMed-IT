@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { receiveStock } from "@/lib/actions/stock";
 import { sessionErrorToast } from "@/lib/session-error";
 import { notifyWaitingRequests } from "@/components/stock/waiting-requests-toast";

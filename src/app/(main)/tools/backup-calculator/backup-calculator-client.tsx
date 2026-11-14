@@ -4,7 +4,7 @@ import "@/styles/nx-theme.css";
 import "@/components/storage/nx-raid-calculator.css";
 import "@/components/storage/nx-backup-calculator.css";
 import { Fragment, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { FS_OVERHEAD, tbToTib, type RaidLevel } from "@/lib/storage-calc/raid";
 import { BACKUP_PRESETS, DEFAULT_BACKUP_INPUT, backupUsageAt, calcBackup, recommendDrives, type BackupInput, type BackupStrategy, type BackupUsage } from "@/lib/storage-calc/backup";
 import { buildRaidShareQuery } from "@/lib/storage-calc/raid-share";

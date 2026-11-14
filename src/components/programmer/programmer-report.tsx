@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { ProgrammerStreamCode } from "@/lib/programmer-workflow";
 import { prisma } from "@/lib/prisma";
 import { ReportPage } from "@/components/reports/nx-report-page";

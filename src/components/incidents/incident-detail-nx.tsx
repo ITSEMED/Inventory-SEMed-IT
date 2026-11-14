@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Pencil } from "lucide-react";
 import { CATEGORY_TH, fmtMinutes } from "@/lib/incident-report";

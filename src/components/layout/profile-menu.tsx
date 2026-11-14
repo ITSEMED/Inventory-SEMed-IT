@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { LogOut, UserCircle, ChevronsUpDown } from "lucide-react";
 import { initials, roleLabel } from "@/lib/user-display";
 import { SignOutForm } from "@/components/layout/signout-form";

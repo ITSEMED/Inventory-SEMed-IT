@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { NxFx } from "@/components/nx/nx-fx";
 import { nxFontVars } from "@/styles/nx-fonts";

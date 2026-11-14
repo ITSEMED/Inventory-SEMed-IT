@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import { cn, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";

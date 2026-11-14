@@ -4,7 +4,7 @@ import { Select } from "@/components/ui/select";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { NxFinanceTable, type FinCol } from "@/components/reports/nx-finance-table";
 import { formatCurrency, formatDate, TH_TIME_ZONE } from "@/lib/utils";

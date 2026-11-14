@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { formatDate, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";

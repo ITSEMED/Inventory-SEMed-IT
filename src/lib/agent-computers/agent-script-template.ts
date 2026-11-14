@@ -3,6 +3,7 @@
 import { AGENT_ICON_BASE64 } from "./agent-icon.generated";
 import { AGENT_LHM_DLL_BASE64 } from "./agent-lhm-dll.generated";
 import { SCAN_PORTS, SCAN_SCHEDULE, SCAN_VLANS } from "@/lib/ip-scanner/vlans";
+import { AGENT_HEARTBEAT_MINUTES } from "./thresholds.pure";
 export type AgentScriptConfig = {
   serverUrl: string; // base URL, e.g. https://inventory.semed.internal
   sharedSecret: string;
@@ -11,7 +12,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.10.1";
+export const AGENT_CURRENT_VERSION = "1.11.0";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -118,6 +119,8 @@ $LhmDllBase64 = "${AGENT_LHM_DLL_BASE64}"
 # IP scanner (only used on the machine the website marks as the network scanner - see Invoke-IpScan)
 $FortiCfgFile  = Join-Path $DataDir "fortigate.json"
 $ScannerFlag   = Join-Path $DataDir "scanner.flag"
+# Heartbeat interval (minutes) last applied to the AgentComputers-Heartbeat task - see Sync-HeartbeatInterval
+$HeartbeatIntervalFile = Join-Path $DataDir "heartbeat-interval.txt"
 # Networks this scanner covers, sent by the website in every heartbeat reply (scanNets) and saved here
 # for the scheduled scan task (a separate process that never sees the heartbeat reply). The hospital
 # scanner covers VLAN 1/20/100; a branch scanner covers its own branch LAN only. $ScanVlansJson below is
@@ -355,6 +358,7 @@ function Send-Heartbeat {
   }
 
   try { Sync-ScannerTasks ([bool]$response.scanner) } catch { Write-AgentLog "Sync-ScannerTasks failed: $($_.Exception.Message)" }
+  try { Sync-HeartbeatInterval $response.heartbeatMinutes } catch { Write-AgentLog "Sync-HeartbeatInterval failed: $($_.Exception.Message)" }
   if ($response.scanner -and $response.scanNets) {
     try { Save-ScanNets $response.scanNets } catch { Write-AgentLog "Save-ScanNets failed: $($_.Exception.Message)" }
   }
@@ -669,6 +673,26 @@ function Invoke-IpScan([string]$Trigger) {
     $mutex.ReleaseMutex()
     $mutex.Dispose()
   }
+}
+
+# Applies the heartbeat interval the website sends (heartbeat reply "heartbeatMinutes") to the
+# AgentComputers-Heartbeat task. Install-Agent sets it once, and self-update only replaces the .ps1, so an
+# installed PC would keep the old interval forever without this. A small file remembers the applied value,
+# so a normal heartbeat costs one file read - Task Scheduler is only touched when the value changes.
+function Sync-HeartbeatInterval($Minutes) {
+  if (-not $Minutes) { return }
+  $want = [int]$Minutes
+  if ($want -lt 5 -or $want -gt 240) { return }
+  if ((Test-Path $HeartbeatIntervalFile) -and ((Get-Content -Path $HeartbeatIntervalFile -Raw).Trim() -eq "$want")) { return }
+  $task = Get-ScheduledTask -TaskName "AgentComputers-Heartbeat" -ErrorAction SilentlyContinue
+  if (-not $task) { return }
+  $iso = "PT$($want)M"
+  if ($task.Triggers[0].Repetition.Interval -ne $iso) {
+    $task.Triggers[0].Repetition.Interval = $iso
+    Set-ScheduledTask -InputObject $task | Out-Null
+    Write-AgentLog "heartbeat interval changed to $want minutes"
+  }
+  Set-Content -Path $HeartbeatIntervalFile -Value "$want" -Encoding ASCII
 }
 
 # Registers/removes the scanner-only tasks according to the website (heartbeat reply "scanner").
@@ -1636,8 +1660,9 @@ function Install-Agent {
   # Do NOT pass -RepetitionDuration ([TimeSpan]::MaxValue): it serializes to P99999999DT23H59M59S,
   # which Task Scheduler rejects ("task XML contains a value which is incorrectly formatted or out of range").
   # Omitting it emits no <Duration> element, which the schema defines as "repeat indefinitely".
-  $triggerHeartbeat = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 20)
+  $triggerHeartbeat = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes ${AGENT_HEARTBEAT_MINUTES})
   Register-ScheduledTask -TaskName "AgentComputers-Heartbeat" -Action $actionHeartbeat -Trigger $triggerHeartbeat -Settings $taskSettings -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+  Set-Content -Path $HeartbeatIntervalFile -Value "${AGENT_HEARTBEAT_MINUTES}" -Encoding ASCII
 
   $fullScanArgs = "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode fullscan"
   $actionFullScan = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $fullScanArgs

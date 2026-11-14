@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { FileDrop, PDF_TOOL_ICONS } from "@/components/pdf-tools/pdf-parts";
 import { PDF_TOOLS, PDF_TOOL_GROUPS, pdfToolHref, type PdfToolKey } from "@/lib/pdf-tools/tools";

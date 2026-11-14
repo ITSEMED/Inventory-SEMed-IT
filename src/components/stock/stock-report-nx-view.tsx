@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { signed, type FlowKey } from "@/lib/stock/stock-report.pure";
 import { STOCK_LEVEL_LABEL, type StockLevel } from "@/lib/stock/stock-view.pure";
 import { TableTools, Th, useTableTools, type SortCol } from "./stock-report-table-tools";

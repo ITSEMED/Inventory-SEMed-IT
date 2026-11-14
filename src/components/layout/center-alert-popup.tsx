@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { X, ArrowRight } from "lucide-react";
 import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
 import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";

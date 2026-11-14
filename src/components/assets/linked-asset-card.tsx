@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { MapPin, User2, ShieldCheck, Shield, ShieldOff } from "lucide-react";
 import { cn, formatDate, employeeDisplayName } from "@/lib/utils";

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { mediaForScreen, type ScreenStatus } from "@/lib/signage/signage.pure";

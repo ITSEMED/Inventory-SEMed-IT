@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import {
   addDays, agendaEvents, barKind, busyDays, coversDay, mondayOf, monthDays, rangeDays, shortDate, shortRange, spanBar, TH_MONTHS_FULL,

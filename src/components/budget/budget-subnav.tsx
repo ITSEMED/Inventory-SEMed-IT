@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Table2, RefreshCcw, Receipt, ClipboardCheck, CalendarDays, GitCompareArrows, GanttChartSquare, CalendarRange, FilePenLine, Upload, FileBarChart2, History } from "lucide-react";
 import { PageSubnav, type SubnavTab } from "@/components/layout/page-subnav";

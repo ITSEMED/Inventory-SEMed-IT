@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { Check, ChevronRight, Plus, RefreshCw, Trash2, Undo2, UserMinus } from "lucide-react";
 import { DataPage, Tag } from "@/components/settings/nx-data-parts";

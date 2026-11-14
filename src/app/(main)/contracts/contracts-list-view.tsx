@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Download, Plus, Search } from "lucide-react";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { usePolicy } from "@/components/policy-provider";

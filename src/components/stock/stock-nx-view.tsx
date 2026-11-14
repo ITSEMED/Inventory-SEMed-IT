@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowDown, ArrowRight, ImagePlus, MoreHorizontal, Search } from "lucide-react";

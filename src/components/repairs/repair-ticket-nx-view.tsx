@@ -4,7 +4,7 @@ import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import { viewerImages } from "@/lib/image-viewer.pure";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, CalendarDays, Check, CirclePause, CirclePlay, Copy, PackageCheck, Paperclip, Pencil, Phone, Printer, ShieldCheck, XCircle, MapPin } from "lucide-react";

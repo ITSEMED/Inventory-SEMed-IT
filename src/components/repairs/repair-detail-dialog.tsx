@@ -4,7 +4,7 @@ import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import { viewerImages } from "@/lib/image-viewer.pure";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { FileText, Paperclip, X, Loader2, ScrollText, Store, Stethoscope, Receipt, ShieldCheck, User2, Hash, UserRound, Network, ExternalLink, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";

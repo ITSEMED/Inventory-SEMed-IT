@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { listOnboardingBoard, handOverOnboarding, cancelOnboarding } from "@/lib/actions/onboarding";

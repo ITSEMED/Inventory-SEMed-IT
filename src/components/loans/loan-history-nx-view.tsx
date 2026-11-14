@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowDown, ArrowUp, ChevronLeft, Columns3, Download, Search } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { lateDays, loanDays, shortDate, shortRange } from "@/lib/loans/loan-view.pure";

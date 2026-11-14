@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { useEffect, useRef, useState, useCallback } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { Check, ChevronLeft, Loader2, Plus, Save, Search, Trash2, Undo2, Upload, X, ZoomIn, ZoomOut } from "lucide-react";
 import {

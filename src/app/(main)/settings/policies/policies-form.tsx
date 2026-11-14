@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { Plus, Undo2, X } from "lucide-react";
 import { ConfigPage, NumStepper, OwnTag, ResetButton, SaveBar, clampInt } from "@/components/settings/nx-config-parts";

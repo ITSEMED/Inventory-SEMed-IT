@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown, Download, X } from "lucide-react";
 import { toast } from "sonner";

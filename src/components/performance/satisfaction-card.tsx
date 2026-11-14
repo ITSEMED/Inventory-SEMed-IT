@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Star } from "lucide-react";
 import { FEW_RATINGS, summarizeRatings, type RatingRow } from "@/lib/performance/ratings";
 import { TH_TIME_ZONE } from "@/lib/utils";

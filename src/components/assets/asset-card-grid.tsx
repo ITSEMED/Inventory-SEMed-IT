@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import {
   Cpu, Monitor, Keyboard, HardDrive, BatteryCharging, Phone, Smartphone,
   Tablet, ShieldCheck, Network, Wifi, Tv, Printer, Package, MapPin, UserRound,

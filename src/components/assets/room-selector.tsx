@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";

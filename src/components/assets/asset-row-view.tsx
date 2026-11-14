@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { cn, TH_TIME_ZONE, employeeDisplayName, daysUntil } from "@/lib/utils";
 import { Shield, ShieldOff, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { StatusBadge } from "./asset-table-shared";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { KpiRecordOutcomeBadge } from "@/components/kpi/kpi-status";

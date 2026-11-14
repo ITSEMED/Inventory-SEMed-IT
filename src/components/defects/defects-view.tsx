@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DefectRowActions } from "@/components/defects/defect-row-actions";

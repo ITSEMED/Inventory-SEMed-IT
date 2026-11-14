@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { AgentChangeKind, AgentChangeSeverity } from "@prisma/client";
 import { formatDateTime } from "@/lib/utils";
 import { CHANGE_KIND_LABEL, SEVERITY_LABEL } from "@/lib/agent-computers/labels";

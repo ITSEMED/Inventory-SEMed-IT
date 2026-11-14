@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronRight, Download } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
 import { formatSilence } from "@/lib/agent-computers/overview-view.pure";
 import { coverageGroups } from "@/lib/agent-computers/tabs-view.pure";
 import "@/styles/nx-theme.css";
 import "./nx-agent.css";
+import { AGENT_HEARTBEAT_MINUTES } from "@/lib/agent-computers/thresholds.pure";
 
 /**
  * แท็บ "ความคืบหน้าติดตั้ง" ในธีม nx (docs/mockups/agent-tabs-nx-minimal.html)
@@ -95,7 +96,7 @@ export function AgentRolloutNxView({ rows, currentAgentVersion, canWrite }: { ro
             <ol className="nxag-steps">
               <li><span>เพิ่มข้อยกเว้นใน Sangfor ให้ไฟล์ติดตั้งก่อน ไม่เช่นนั้น EDR อาจกักไฟล์</span></li>
               <li><span>แตกไฟล์ .zip แล้วดับเบิลคลิก <code>install.bat</code> ระบบจะขอสิทธิ์ผู้ดูแลเครื่องแล้วติดตั้งเอง</span></li>
-              <li><span>เครื่องจะขึ้นในแท็บ &quot;รายการเครื่อง&quot; ภายใน ~20 นาที และอัปเดตรุ่นเองหลังจากนั้น (ดูบันทึกได้ที่ <code>C:\ProgramData\AgentComputers\agent.log</code>)</span></li>
+              <li><span>เครื่องจะขึ้นในแท็บ &quot;รายการเครื่อง&quot; ภายใน ~{AGENT_HEARTBEAT_MINUTES} นาที และอัปเดตรุ่นเองหลังจากนั้น (ดูบันทึกได้ที่ <code>C:\ProgramData\AgentComputers\agent.log</code>)</span></li>
             </ol>
             <div className="nxag-acts">
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- ลิงก์โหลดไฟล์จาก route handler ต้องเป็น <a> จริงให้เบราว์เซอร์เปิดกล่องบันทึกไฟล์ */}

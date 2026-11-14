@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus, Printer, Search } from "lucide-react";
 import { RegisterFormDialog } from "@/app/(main)/software/register/register-form-dialog";

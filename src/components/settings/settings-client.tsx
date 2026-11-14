@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette, BellRing, Search, ChevronRight, SearchCheck, BadgeCheck, GitPullRequestArrow, PenLine, SlidersHorizontal } from "lucide-react";

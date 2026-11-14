@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Check, Minus } from "lucide-react";
 import { NxPdfActions } from "@/components/reports/nx-report-toolbar";
 import { downloadCsv } from "@/lib/export/csv";

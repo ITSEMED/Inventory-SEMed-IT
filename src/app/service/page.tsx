@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { CSSProperties } from "react";
 import { ChevronRight } from "lucide-react";
 import { PUBLIC_SERVICES, SERVICE_GROUPS } from "@/lib/public-services";

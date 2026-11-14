@@ -4,7 +4,7 @@ import { pdfCellText } from "@/lib/export/pdf-cell";
 
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { NxFinanceTable, type FinCol } from "@/components/reports/nx-finance-table";
 import { NxReportToolbar } from "@/components/reports/nx-report-toolbar";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";

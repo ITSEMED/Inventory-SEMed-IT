@@ -4,7 +4,7 @@ import { DateTimePicker } from "@/components/ui/time-picker";
 import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import { viewerImages } from "@/lib/image-viewer.pure";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Play, Eye, Send, CirclePause, RotateCcw, QrCode, Copy } from "lucide-react";

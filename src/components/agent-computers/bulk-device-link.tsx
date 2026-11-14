@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { bulkLinkAgentDevices } from "@/lib/actions/agent-computers";

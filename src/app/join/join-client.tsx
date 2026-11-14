@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import "@/styles/nx-theme.css";
 import "@/app/login/login-nx.css";
 import { nxFontVars } from "@/styles/nx-fonts";

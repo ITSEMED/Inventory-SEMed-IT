@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { X } from "lucide-react";
 import { TableTools, Th, useTableTools, type SortCol } from "./stock-report-table-tools";
 import "@/styles/nx-theme.css";

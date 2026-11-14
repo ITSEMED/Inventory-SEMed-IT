@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";

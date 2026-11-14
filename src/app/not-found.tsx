@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { FileQuestion, Home } from "lucide-react";
 import { nxFontVars } from "@/styles/nx-fonts";
 import "@/styles/nx-theme.css";

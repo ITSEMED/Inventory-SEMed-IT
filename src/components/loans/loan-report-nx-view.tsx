@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { shortRange, type AnyLoanStatus } from "@/lib/loans/loan-view.pure";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";

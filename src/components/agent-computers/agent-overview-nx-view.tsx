@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronRight } from "lucide-react";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { RESOLVED_DEVICE_TYPE_LABEL } from "@/lib/agent-computers/device-type";
@@ -13,6 +13,7 @@ import {
 import type { AgentOverviewData } from "@/lib/agent-computers-query";
 import "@/styles/nx-theme.css";
 import "./nx-agent.css";
+import { AGENT_HEARTBEAT_MINUTES, ONLINE_THRESHOLD_MINUTES } from "@/lib/agent-computers/thresholds.pure";
 
 /**
  * หน้าภาพรวม Agent ในธีม nx — แบบ A "สัญญาณชีพ" (docs/mockups/agent-overview-nx-minimal.html)
@@ -152,7 +153,7 @@ export function AgentOverviewNxView({ data }: { data: AgentOverviewData }) {
         <div className="nxag-wrap">
           <section className="nx-card">
             <h2>ยังไม่มีเครื่องรายงานตัว</h2>
-            <p className="nxag-lead" style={{ marginTop: 12 }}><span>ติดตั้ง Agent ให้เครื่องแรกก่อน ตัวเลขของหน้านี้จะขึ้นหลัง heartbeat แรก (ภายใน ~20 นาที)</span></p>
+            <p className="nxag-lead" style={{ marginTop: 12 }}><span>ติดตั้ง Agent ให้เครื่องแรกก่อน ตัวเลขของหน้านี้จะขึ้นหลัง heartbeat แรก (ภายใน ~{AGENT_HEARTBEAT_MINUTES} นาที)</span></p>
             <div className="nxag-lks" style={{ marginTop: 16 }}>
               <Link href="/agent-computers/rollout" className="nxag-lk"><span>ไปหน้าความคืบหน้าติดตั้ง</span><Chev /></Link>
             </div>
@@ -214,7 +215,7 @@ export function AgentOverviewNxView({ data }: { data: AgentOverviewData }) {
             </div>
             <div className="nxag-pick">
               <p className="ph">
-                <b>{tierKey === "online" ? "รายงานตัวภายใน 45 นาที" : tierMeta.label} · {tiers[tierKey].length} เครื่อง</b>
+                <b>{tierKey === "online" ? `รายงานตัวภายใน ${ONLINE_THRESHOLD_MINUTES} นาที` : tierMeta.label} · {tiers[tierKey].length} เครื่อง</b>
                 <small>{tierKey === "online" ? "เรียงตามชื่อ" : "เงียบนานสุดขึ้นก่อน"}</small>
               </p>
               <Hosts

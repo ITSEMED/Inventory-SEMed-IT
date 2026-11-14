@@ -2,7 +2,7 @@
 
 import { CALENDAR_WINDOW, isOutsideCalendarWindow } from "@/lib/calendar-window";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import {
   ChevronLeft, ChevronRight, CalendarDays, List, AlertTriangle, CircleDot, Clock,
   Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle, Paperclip, HardDrive, ShieldOff, KeyRound, CalendarPlus, Palette, FolderKanban, SmartphoneNfc, BatteryCharging, GitPullRequestArrow,

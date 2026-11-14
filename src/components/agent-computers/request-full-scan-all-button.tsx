@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { requestFullScanAll } from "@/lib/actions/agent-computers";
+import { AGENT_HEARTBEAT_MINUTES } from "@/lib/agent-computers/thresholds.pure";
 
 /** ขอสแกนข้อมูลล่าสุดทุกเครื่องพร้อมกัน — เหตุผล/กลไกเดียวกับ RequestFullScanButton แค่ทำทีเดียวทั้งกอง */
 export function RequestFullScanAllButton({ nx = false }: { /** หน้าในธีม nx: ปุ่มแคปซูลของธีม (ปุ่มกลางถูก reset ของ .nasx ล้างกรอบ) */ nx?: boolean }) {
@@ -16,7 +17,7 @@ export function RequestFullScanAllButton({ nx = false }: { /** หน้าใ�
     start(async () => {
       const r = await requestFullScanAll();
       if (!r.ok) { toast.error(r.error ?? "ขอสแกนไม่สำเร็จ"); return; }
-      toast.success(`ตั้งค่าให้ ${r.count} เครื่องแล้ว — จะได้ข้อมูลใหม่ภายใน ~20 นาที (รอบ heartbeat ถัดไปของแต่ละเครื่อง)`);
+      toast.success(`ตั้งค่าให้ ${r.count} เครื่องแล้ว — จะได้ข้อมูลใหม่ภายใน ~${AGENT_HEARTBEAT_MINUTES} นาที (รอบ heartbeat ถัดไปของแต่ละเครื่อง)`);
       setOpen(false);
     });
   }
@@ -37,7 +38,7 @@ export function RequestFullScanAllButton({ nx = false }: { /** หน้าใ�
         description={
           <>
             <p>ตั้งค่าให้ทุกเครื่องที่ลง agent อยู่สแกนข้อมูลเต็มรูปแบบในรอบ heartbeat ถัดไปของตัวเอง (แทนที่จะรอรอบ 3am)</p>
-            <p className="mt-2 text-xs">แต่ละเครื่องได้ข้อมูลใหม่ภายใน ~20 นาทีนับจาก heartbeat ถัดไปของเครื่องนั้นเอง — ไม่ใช่พร้อมกันทันที</p>
+            <p className="mt-2 text-xs">แต่ละเครื่องได้ข้อมูลใหม่ภายใน ~{AGENT_HEARTBEAT_MINUTES} นาทีนับจาก heartbeat ถัดไปของเครื่องนั้นเอง — ไม่ใช่พร้อมกันทันที</p>
           </>
         }
         confirmLabel="ขอสแกนทุกเครื่อง"

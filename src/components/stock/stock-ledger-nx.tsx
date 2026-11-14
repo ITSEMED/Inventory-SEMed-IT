@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import "@/styles/nx-theme.css";
 import "./nx-stock.css";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Row } from "./shared";

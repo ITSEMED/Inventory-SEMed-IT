@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { issueAsset } from "@/lib/actions/assets";
 import { sessionErrorToast } from "@/lib/session-error";

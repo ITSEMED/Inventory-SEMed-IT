@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { AlertTriangle, ArrowUpRight, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";

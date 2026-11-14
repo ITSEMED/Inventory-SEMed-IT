@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, X } from "lucide-react";
 import { voteKbArticleFeedback } from "@/lib/actions/kb";

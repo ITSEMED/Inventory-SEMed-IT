@@ -3,7 +3,7 @@
 import "@/styles/nx-theme.css";
 import "./nx-ip-scanner.css";
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { TH_TIME_ZONE } from "@/lib/utils";
 import type { IpScannerPageData, IpScannerSiteView, IpScannerVlanView } from "@/lib/ip-scanner/load";
 import type { HostStatus, ViewRow } from "@/lib/ip-scanner/match";
 import { BRANCH_NET_BASE, SCAN_PORTS, SCAN_PORT_NAMES, SCAN_SCHEDULE_LABEL, SCAN_VLANS } from "@/lib/ip-scanner/vlans";
+import { AGENT_HEARTBEAT_MINUTES } from "@/lib/agent-computers/thresholds.pure";
 import {
   bindScanHost, labelScanHost, listScannerCandidates, requestIpScanNow, searchBindableAssets, setNetworkScanner, type BindableAsset, type ScannerCandidate,
 } from "@/lib/actions/ip-scanner";
@@ -120,7 +121,7 @@ function NoScanner({ site, isAdmin, onPickScanner }: { site: IpScannerSiteView; 
       <ol className="nxsc-steps">
         <li><span><b>ติดตั้ง Agent</b> บนคอมของสาขาที่เปิดทั้งวัน (เช่นเครื่องเคาน์เตอร์) แล้วอนุมัติเครื่องใหม่ และผูกเครื่องกับทะเบียนของสาขานี้</span></li>
         <li><span><b>ตั้งเป็นเครื่องสแกน</b> — ระบบหาวงของสาขาให้เองจาก IP ของเครื่อง</span></li>
-        <li><span><b>รอรอบแรก</b> — เครื่องรับงานในรอบรายงานถัดไป (ไม่เกิน 20 นาที) แล้วสแกนเอง{SCAN_SCHEDULE_LABEL} · เครื่องที่ไม่รู้จักโผล่ใหม่เข้าศูนย์แจ้งเตือนเหมือนโรงพยาบาล</span></li>
+        <li><span><b>รอรอบแรก</b> — เครื่องรับงานในรอบรายงานถัดไป (ไม่เกิน {AGENT_HEARTBEAT_MINUTES} นาที) แล้วสแกนเอง{SCAN_SCHEDULE_LABEL} · เครื่องที่ไม่รู้จักโผล่ใหม่เข้าศูนย์แจ้งเตือนเหมือนโรงพยาบาล</span></li>
       </ol>
       <div className="nxsc-acts">
         {isAdmin && site.agents > 0 && <button type="button" className="nxsc-go" onClick={onPickScanner}>ตั้งเครื่องสแกน</button>}
@@ -518,7 +519,7 @@ function ScannerDialog({ sites, initialSiteId, onClose, onDone }: { sites: IpSca
     startSave(async () => {
       const r = await setNetworkScanner({ siteId: site.siteId, deviceId });
       if (!r.ok) { setError(r.error ?? "บันทึกไม่สำเร็จ"); return; }
-      toast.success(deviceId == null ? `ยกเลิกเครื่องสแกนของ${site.name}แล้ว` : `ตั้งเครื่องสแกนของ${site.name}แล้ว — เครื่องจะเริ่มสแกนหลังติดต่อรอบถัดไป (ไม่เกิน 20 นาที)`);
+      toast.success(deviceId == null ? `ยกเลิกเครื่องสแกนของ${site.name}แล้ว` : `ตั้งเครื่องสแกนของ${site.name}แล้ว — เครื่องจะเริ่มสแกนหลังติดต่อรอบถัดไป (ไม่เกิน ${AGENT_HEARTBEAT_MINUTES} นาที)`);
       setChanged(true);
       setOpenSite(null);
       setChosen(null);

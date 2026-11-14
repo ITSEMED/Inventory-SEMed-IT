@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, ChevronLeft } from "lucide-react";
 
 /** แถวทางออกบนสุดของหน้าคลังความรู้สาธารณะ — ซ้าย: กลับ (หมวดของเอกสาร หรือหน้าบริการ) · ขวา: แจ้งปัญหา */

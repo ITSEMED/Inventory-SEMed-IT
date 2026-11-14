@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronRight, ChevronDown, Maximize2, Minimize2, Flag } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "@/components/budget/nx-budget.css";

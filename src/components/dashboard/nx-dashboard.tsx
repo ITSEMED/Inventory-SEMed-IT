@@ -3,7 +3,7 @@
 import "@/styles/nx-theme.css";
 import "./nx-dashboard.css";
 import { NxFx } from "@/components/nx/nx-fx";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { scoreBand } from "@/lib/data-quality/score";

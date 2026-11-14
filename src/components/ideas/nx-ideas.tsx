@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type MouseEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { BarChart3, ExternalLink, Presentation, Search } from "lucide-react";
 import type { IdeaStatus, IdeaSystemTag } from "@prisma/client";

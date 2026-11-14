@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Check, FilePenLine, Lock, Pencil, Plus, Undo2 } from "lucide-react";
 import "@/styles/nx-theme.css";

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { prisma } from "@/lib/prisma";
 import { createAccessRequestCore } from "@/lib/access-request-create";
 import { getClientIp } from "@/lib/client-ip";
@@ -106,6 +107,8 @@ export async function POST(request: NextRequest) {
     }
     // /access-requests และตัวนับกระดิ่งครอบ unstable_cache — Route Handler ใช้ revalidateTag(..., { expire: 0 }) (ใช้ updateTag ไม่ได้)
     revalidateTag(PAGE_CACHE_TAGS.accessRequests, { expire: 0 });
+    // เตะกระดิ่งของเจ้าหน้าที่ให้ถามจำนวนใหม่ทันที (กระดิ่งถามตามรอบแค่ทุก 3 นาที — alert-pulse-provider.tsx)
+    scheduleRefresh("alerts");
     return NextResponse.json({ success: true, requestNo: result.requestNo, trackToken: result.trackToken });
   } catch (e) {
     // route สาธารณะ — ห้ามส่งข้อความ error ดิบกลับ (ข้อความของ Prisma เผยชื่อตาราง/ฟิลด์) รายละเอียดไปอยู่ใน log ฝั่ง server

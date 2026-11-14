@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 /** แถวของตาราง "รายครั้ง" — จัดรูปค่าทุกช่องมาจาก server แล้ว (วันที่ตามเวลาไทย · ระยะเวลาผ่าน fmtMinutes) */
 export type IncidentDetailRow = {

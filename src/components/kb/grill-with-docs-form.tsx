@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { ArrowLeft, UploadCloud, FileText, X, Sparkles, RotateCcw } from "lucide-react";
 import { Field } from "@/components/ui/field";

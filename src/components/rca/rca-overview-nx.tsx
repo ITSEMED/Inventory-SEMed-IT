@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Settings, X } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";

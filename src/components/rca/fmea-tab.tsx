@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DETECTION_HINT, FMEA_SCALE, matrixCounts, matrixLevel, OCCURRENCE_HINT, paretoRows, SEVERITY_HINT, type FmeaLevel } from "@/lib/rca/fmea.pure";

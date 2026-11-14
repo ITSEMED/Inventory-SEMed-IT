@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { AgentDeviceDetail } from "@/lib/agent-computers-query";
 import { FLAG_KIND_LABEL } from "@/lib/agent-computers/labels";
 import { formatDateTime } from "@/lib/utils";

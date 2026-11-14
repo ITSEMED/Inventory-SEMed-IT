@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { Presentation } from "lucide-react";
 import { NxPdfActions } from "@/components/reports/nx-report-toolbar";

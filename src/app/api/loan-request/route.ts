@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest, after } from "next/server";
+import { revalidateTag } from "next/cache";
+import { scheduleRefresh } from "@/lib/realtime/broadcast";
 import { getClientIp, PUBLIC_FORM_HOURLY_CAP } from "@/lib/client-ip";
 import { parseSignaturePng } from "@/lib/signature-data-url";
 import { Prisma } from "@prisma/client";
@@ -187,6 +189,10 @@ export async function POST(request: NextRequest) {
     // ต่างจาก report-issue ที่ยิง webhook เสมอ — คำขอยืมมีบริบทเวลากดดันกว่า (มักยืมด่วนใช้พรุ่งนี้)
     // เดิมไม่มีการแจ้งเตือน IT เลย คำขอนอนเงียบจนกว่าจะมีคนบังเอิญเปิดหน้า /loans เอง
     // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
+    // ตัวนับ "คำขอยืมรออนุมัติ" ของกระดิ่งอยู่ในแคชกลาง (alerts/pulse-counts.ts แท็ก dashboard-counts) — ล้างก่อนเตะ
+    revalidateTag("dashboard-counts", { expire: 0 });
+    // เตะกระดิ่งของเจ้าหน้าที่ให้ถามจำนวนใหม่ทันที (กระดิ่งถามตามรอบแค่ทุก 3 นาที — alert-pulse-provider.tsx)
+    scheduleRefresh("alerts");
     const deptId = body.departmentId;
     after(async () => {
       const dept = await departmentName(deptId);

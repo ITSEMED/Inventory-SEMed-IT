@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Cpu, MonitorSmartphone } from "lucide-react";
 import { formatCurrency, employeeDisplayName } from "@/lib/utils";
 import { StatusBadge } from "@/components/assets/asset-table-shared";

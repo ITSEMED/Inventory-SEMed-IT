@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { TimePicker } from "@/components/ui/time-picker";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, ChevronRight, Copy, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";

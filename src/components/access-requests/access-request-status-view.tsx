@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { formatTrackToken } from "@/lib/track-token";
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";

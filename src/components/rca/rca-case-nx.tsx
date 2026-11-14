@@ -4,7 +4,7 @@ import { Select } from "@/components/ui/select";
 import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import { viewerImages } from "@/lib/image-viewer.pure";
 import { useMemo, useState, useTransition, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowUpRight, ChevronLeft, CircleCheck, Circle, FileText, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";

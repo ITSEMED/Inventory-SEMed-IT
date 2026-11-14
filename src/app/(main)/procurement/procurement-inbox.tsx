@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useTransition, useOptimistic, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
 import { Plus, ExternalLink, RefreshCw, ChevronRight } from "lucide-react";

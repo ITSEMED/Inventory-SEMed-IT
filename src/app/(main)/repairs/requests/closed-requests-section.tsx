@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useId, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { type Row, type Staff } from "./shared";
 import { useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";

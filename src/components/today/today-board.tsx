@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem, PendingAccessRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";

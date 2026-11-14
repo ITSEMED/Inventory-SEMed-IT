@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronDown, ChevronLeft, Download, ExternalLink, Loader2, Printer, Search } from "lucide-react";

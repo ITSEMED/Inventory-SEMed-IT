@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { formatTrackToken } from "@/lib/track-token";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import {

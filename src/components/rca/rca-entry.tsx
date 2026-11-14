@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { SearchCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getOperator, hasCap } from "@/lib/actions/_session";

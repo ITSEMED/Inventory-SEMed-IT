@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import Form from "next/form";
 import { PageShell } from "@/components/layout/page-shell";
 import { OverviewDateRange } from "@/components/service-desk/overview-date-range";

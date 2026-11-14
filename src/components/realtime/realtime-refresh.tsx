@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { channelName, REFRESH_EVENT, type RefreshTopic } from "@/lib/realtime/topics";
+import { subscribeRefresh } from "@/lib/realtime/hub";
+import type { RefreshTopic } from "@/lib/realtime/topics";
 
 /** หน่วงก่อนรีเฟรช — กันพายุ refresh ตอนมีหลาย event ไล่กันมาติด ๆ (เช่นแปลงคำร้องเป็นใบซ่อมทีเดียว 5 ใบ) */
 const DEBOUNCE_MS = 400;
@@ -38,9 +38,6 @@ export function RealtimeRefresh({ topics }: { topics: RefreshTopic[] }) {
   const key = topics.join("|");
 
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
-
-    const supabase = createClient();
     const list = key.split("|").filter(Boolean) as RefreshTopic[];
     let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -56,11 +53,10 @@ export function RealtimeRefresh({ topics }: { topics: RefreshTopic[] }) {
 
     // ช่องเคยหลุด (CLOSED/CHANNEL_ERROR/TIMED_OUT) = อาจพลาดสัญญาณไปแล้ว — Realtime ไม่ replay ย้อนหลัง
     let missed = false;
-    const channels = list.map((t) =>
-      supabase
-        .channel(channelName(t))
-        .on("broadcast", { event: REFRESH_EVENT }, kick)
-        .subscribe((status) => { if (status !== "SUBSCRIBED") missed = true; })
+    // ฟังผ่าน hub — กระดิ่งใน layout ฟังหัวข้อเดียวกันอยู่ตลอด (ช่องเดียวใช้ร่วมกัน ดู lib/realtime/hub.ts)
+    // DISABLED = ไม่ได้ตั้งค่า Realtime → ไม่ต้องรีเฟรชเผื่อตอนกลับมาที่แท็บ (พฤติกรรมเดิม: ไม่ทำอะไรเลย)
+    const unsubs = list.map((t) =>
+      subscribeRefresh(t, { onSignal: kick, onStatus: (status) => { if (status !== "SUBSCRIBED" && status !== "DISABLED") missed = true; } })
     );
 
     // กลับมาที่แท็บ → รีเฟรชเฉพาะเมื่อจำเป็น: มีสัญญาณค้างตอนซ่อน · ช่องเคยหลุด · ซ่อนนานเกิน STALE_HIDDEN_MS
@@ -81,7 +77,7 @@ export function RealtimeRefresh({ topics }: { topics: RefreshTopic[] }) {
     return () => {
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVis);
-      for (const c of channels) supabase.removeChannel(c);
+      for (const u of unsubs) u();
     };
   }, [key, router]);
 

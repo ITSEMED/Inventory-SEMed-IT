@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Download, FileDown, MoreHorizontal, Printer } from "lucide-react";
 import "@/styles/nx-theme.css";

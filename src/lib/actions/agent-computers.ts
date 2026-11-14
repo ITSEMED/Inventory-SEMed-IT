@@ -178,7 +178,7 @@ export async function resetAgentDeviceSecret(deviceId: number): Promise<Result> 
 
 /**
  * ขอสแกนข้อมูลล่าสุด (full-scan) นอกรอบ 3am — เว็บนี้ hosting บน Vercel ไม่มีทางเชื่อมต่อเข้าไปสั่งเครื่อง
- * ในเครือข่าย LAN ของโรงพยาบาลได้โดยตรง แค่ตั้ง flag ไว้ เครื่องจะเห็นเองตอน heartbeat รอบถัดไป (ทุก ~20 นาที)
+ * ในเครือข่าย LAN ของโรงพยาบาลได้โดยตรง แค่ตั้ง flag ไว้ เครื่องจะเห็นเองตอน heartbeat รอบถัดไป (ทุก AGENT_HEARTBEAT_MINUTES นาที)
  * แล้วสั่ง full-scan ทันทีในรอบนั้น (ดู forceFullScanRequestedAt ใน schema, heartbeat/route.ts,
  * Send-Heartbeat ใน agent-script-template.ts) — ไม่ใช่คำสั่ง remote ทันที เป็นแค่คำขอที่รอ pull เอง
  */

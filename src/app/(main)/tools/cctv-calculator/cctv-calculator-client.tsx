@@ -6,7 +6,7 @@ import "@/components/storage/nx-raid-calculator.css";
 import "@/components/storage/nx-backup-calculator.css";
 import "@/components/storage/nx-cctv-calculator.css";
 import { useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { CCTV_CODECS, CCTV_FPS, CCTV_RESOLUTIONS, NVR_INCOMING_MBPS, bytesPerDay, cctvTotals, nvrIncomingClass, presetKbps, requiredTb, retentionDays, type CctvCodec, type CctvResolution } from "@/lib/storage-calc/cctv";
 import { CCTV_KEEP_UNITS, MAX_CHANNELS, buildCctvShareQuery, type CctvGroupState, type CctvKeepUnit, type CctvMode, type CctvShareState } from "@/lib/storage-calc/cctv-share";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Search } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import type { RiskLevel } from "@/lib/utils/maintenance";

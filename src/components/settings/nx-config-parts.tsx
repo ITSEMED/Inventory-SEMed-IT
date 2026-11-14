@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Check, ChevronLeft, Loader2, Undo2 } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";

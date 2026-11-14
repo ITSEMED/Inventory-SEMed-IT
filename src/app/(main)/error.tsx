@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { reportClientError } from "@/lib/actions/client-errors";
 import { AlertTriangle, RotateCcw, Home } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import "@/styles/nx-theme.css";
 import "@/styles/nx-status.css";
 

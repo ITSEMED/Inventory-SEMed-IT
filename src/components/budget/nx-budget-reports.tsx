@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import "@/styles/nx-theme.css";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { requireCap } from "@/lib/actions/_session";
 import { loadSatisfactionItems } from "@/lib/reports/satisfaction";

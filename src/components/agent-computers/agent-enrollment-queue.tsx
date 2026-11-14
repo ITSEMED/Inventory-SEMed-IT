@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { decideAgentEnrollment } from "@/lib/actions/agent-computers";
 import { formatSilence } from "@/lib/agent-computers/overview-view.pure";
 import type { EnrollmentQueueRow } from "@/lib/agent-computers/enrollment-queue";
+import { AGENT_HEARTBEAT_MINUTES } from "@/lib/agent-computers/thresholds.pure";
 
 /**
  * คิว "เครื่องใหม่รออนุมัติ" บนแท็บรายการเครื่อง (แบบ A — docs/mockups/agent-enrollment-nx.html)
@@ -20,7 +21,7 @@ export function AgentEnrollmentQueue({ rows, canWrite }: { rows: EnrollmentQueue
     <section className="nx-card nxag-enr" aria-labelledby="nxag-enr-h">
       <div className="nxag-ch">
         <h2 id="nxag-enr-h">{waiting.length > 0 ? `เครื่องใหม่รออนุมัติ · ${waiting.length} เครื่อง` : "ไม่มีเครื่องใหม่รออนุมัติ"}</h2>
-        <small>ยังไม่นับในภาพรวม รายงาน และผูกทะเบียนไม่ได้จนกว่าจะอนุมัติ — อนุมัติแล้วเครื่องจะสแกนเต็มในรอบถัดไป (~20 นาที)</small>
+        <small>ยังไม่นับในภาพรวม รายงาน และผูกทะเบียนไม่ได้จนกว่าจะอนุมัติ — อนุมัติแล้วเครื่องจะสแกนเต็มในรอบถัดไป (~{AGENT_HEARTBEAT_MINUTES} นาที)</small>
       </div>
       {waiting.length > 0 && (
         <ul className="nxag-enr-l">

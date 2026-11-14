@@ -1,7 +1,7 @@
 import { TH_TIME_ZONE } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import { NxPdfActions } from "@/components/reports/nx-report-toolbar";
 import "@/components/repairs/nx-repair-report.css";

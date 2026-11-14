@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import { Fragment, useMemo, useState, useSyncExternalStore, useTransition, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {

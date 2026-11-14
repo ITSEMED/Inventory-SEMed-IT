@@ -53,7 +53,7 @@ export type RoomRow = LayoutRoomRow;
 /** โต๊ะทำงานบนแผ่นชั้น — employee มีค่าเฉพาะเมื่อผู้ดูอยู่แผนกไอที (desk-access.ts) คนอื่นรู้แค่ occupied */
 export type DeskDTO = {
   id: number; x: number; y: number; rotation: number; code: string | null; occupied: boolean;
-  /** คอมของคนที่นั่งโต๊ะนี้ตาม Agent: on = ส่งข้อมูลภายใน ONLINE_THRESHOLD_MINUTES (45) นาที · off = มี Agent แต่เงียบ · null = ไม่มี Agent หรือไม่มีคนนั่ง */
+  /** คอมของคนที่นั่งโต๊ะนี้ตาม Agent: on = ส่งข้อมูลภายใน ONLINE_THRESHOLD_MINUTES นาที · off = มี Agent แต่เงียบ · null = ไม่มี Agent หรือไม่มีคนนั่ง */
   pc: "on" | "off" | null;
   employee: { id: number; name: string; dept: string | null; assets: { assetId: string; name: string | null; category: string }[] } | null;
 };
@@ -181,7 +181,7 @@ async function getData(seePeople: boolean) {
       _count: { _all: true },
     }),
   ]);
-  // สถานะออนไลน์จาก Agent: เครื่องที่ส่ง heartbeat ภายใน 45 นาที — ค่าเดียวกับหน้า Agent (Agent ส่งทุก 20 นาที)
+  // สถานะออนไลน์จาก Agent: เครื่องที่ส่ง heartbeat ภายใน ONLINE_THRESHOLD_MINUTES นาที — ค่าเดียวกับหน้า Agent
   const agents = await prisma.agentDevice.findMany({ where: { assetId: { not: null } }, select: { assetId: true, lastHeartbeatAt: true } });
   const since = Date.now() - ONLINE_THRESHOLD_MINUTES * 60_000, agentOnline = new Map(agents.map((a) => [a.assetId!, !!a.lastHeartbeatAt && a.lastHeartbeatAt.getTime() >= since]));
   const pcOf = (ids: number[]): "on" | "off" | null => { const known = ids.filter((id) => agentOnline.has(id)); return known.length === 0 ? null : known.some((id) => agentOnline.get(id)) ? "on" : "off"; };

@@ -1,6 +1,6 @@
 /**
  * ตรรกะของหน้าภาพรวม Agent (/agent-computers) — จัดกลุ่มและเรียงเครื่องสำหรับแต่ละการ์ด
- * client-safe (ห้าม import prisma / server-only) · กฎของโดเมน (ออนไลน์ 45 นาที, ค้างแพตช์ 60 วัน,
+ * client-safe (ห้าม import prisma / server-only) · กฎของโดเมน (ออนไลน์ ONLINE_THRESHOLD_MINUTES นาที, ค้างแพตช์ 60 วัน,
  * หมดการสนับสนุน, Agent เวอร์ชันเก่า) ตัดสินฝั่ง server ใน getAgentOverviewData แล้วส่งมาเป็นค่าในแถว
  * ไฟล์นี้แค่นับและเรียง ไม่ตัดสินกฎซ้ำ
  */

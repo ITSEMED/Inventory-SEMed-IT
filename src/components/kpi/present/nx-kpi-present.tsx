@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/select";
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { ChevronLeft, ChevronRight, CircleHelp, Crosshair, ExternalLink, Filter, LayoutGrid, List, Maximize, Moon, Play, Sun, X } from "lucide-react";

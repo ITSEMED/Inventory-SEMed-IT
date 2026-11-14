@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";

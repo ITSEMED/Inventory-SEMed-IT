@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ReportPage } from "@/components/reports/nx-report-page";
 import {
   BarChart3, Building2, Coins, FileBarChart, ClipboardCheck, PackagePlus, ShieldCheck,

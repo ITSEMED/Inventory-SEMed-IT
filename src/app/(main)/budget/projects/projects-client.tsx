@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, MoreHorizontal } from "lucide-react";
 import "@/styles/nx-theme.css";

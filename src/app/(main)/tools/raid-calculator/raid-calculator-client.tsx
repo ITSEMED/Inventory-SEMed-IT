@@ -3,7 +3,7 @@
 import "@/styles/nx-theme.css";
 import "@/components/storage/nx-raid-calculator.css";
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { toast } from "sonner";
 import { FS_OVERHEAD, RAID_LEVELS, REBUILD_MB_PER_S, calcRaid, rebuildInfo, survives, tbToTib, type RaidLevel } from "@/lib/storage-calc/raid";
 import { BAY_OPTIONS, DRIVE_SIZES_TB } from "@/lib/storage-calc/backup";

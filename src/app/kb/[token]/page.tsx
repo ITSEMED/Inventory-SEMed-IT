@@ -1,6 +1,6 @@
 import { ImagePopupLink } from "@/components/ui/image-popup-link";
 import { viewerImages } from "@/lib/image-viewer.pure";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { BookOpen, ChevronRight, ExternalLink, FileText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";

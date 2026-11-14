@@ -46,7 +46,7 @@ function timingSafeStringEqual(a: string, b: string): boolean {
  */
 export type AgentAuthResult =
   | { ok: false }
-  | { ok: true; issuedSecret?: string; enrollment: "new" | "pending" | "approved" };
+  | { ok: true; issuedSecret?: string; enrollment: "new" | "pending" | "approved"; /** heartbeat ครั้งก่อน (null = ไม่เคย/เครื่องใหม่) — heartbeat ใช้ข้ามการจดช่องรายชั่วโมงซ้ำ */ lastHeartbeatAt: Date | null };
 
 export async function verifyAgentAuth(
   request: NextRequest,
@@ -59,14 +59,15 @@ export async function verifyAgentAuth(
 
   const device = await prisma.agentDevice.findUnique({
     where: { deviceUid },
-    select: { deviceSecretHash: true, enrollmentStatus: true },
+    select: { deviceSecretHash: true, enrollmentStatus: true, lastHeartbeatAt: true },
   });
   if (device?.enrollmentStatus === AGENT_ENROLLMENT.rejected) return { ok: false };
   const enrollment = !device ? "new" : device.enrollmentStatus === AGENT_ENROLLMENT.approved ? "approved" : "pending";
+  const lastHeartbeatAt = device?.lastHeartbeatAt ?? null;
 
   if (device?.deviceSecretHash) {
     if (timingSafeStringEqual(hashToken(token), device.deviceSecretHash)) {
-      return { ok: true, enrollment };
+      return { ok: true, enrollment, lastHeartbeatAt };
     }
     // graduate แล้ว — secret กลางใช้แทนไม่ได้อีกต่อไป (กัน spoofing ข้ามเครื่อง)
     return { ok: false };
@@ -78,9 +79,9 @@ export async function verifyAgentAuth(
     if (device) {
       const issued = generateDeviceSecret();
       await prisma.agentDevice.update({ where: { deviceUid }, data: { deviceSecretHash: hashToken(issued) } });
-      return { ok: true, issuedSecret: issued, enrollment };
+      return { ok: true, issuedSecret: issued, enrollment, lastHeartbeatAt };
     }
-    return { ok: true, enrollment };
+    return { ok: true, enrollment, lastHeartbeatAt };
   }
 
   return { ok: false };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import "@/styles/nx-theme.css";
 import "./nx-budget-spend.css";
 import { NxFx } from "@/components/nx/nx-fx";

@@ -26,6 +26,11 @@ const read = (f: string) => fs.readFileSync(f, "utf8");
 /** ตัดคอมเมนต์ออกก่อนตรวจ — กฎที่เขียนอธิบายไว้ในคอมเมนต์ไม่ใช่การละเมิด */
 const code = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
+test("<Link> ต้อง import จาก @/components/ui/link ไม่ใช่ next/link (prefetch เฉพาะตอนชี้ — กัน CPU ของ Vercel เกินโควตา 2569-11-14)", () => {
+  const bad = FILES.filter((f) => f !== "src/components/ui/link.tsx" && /from\s+["']next\/link["']/.test(code(f)));
+  assert.deepEqual(bad, [], "ใช้ import Link from \"@/components/ui/link\" แทน");
+});
+
 test("ห้ามใช้ window.confirm / alert / prompt — ใช้ useConfirm() หรือ <ConfirmDialog> (DESIGN.md §11)", () => {
   // ต้องจับ `confirm(...)` เปล่า ๆ ด้วย ไม่ใช่แค่ `window.confirm(...)` — ของเดิมจับแค่แบบมี window
   // นำหน้า ทำให้อีกหลายไฟล์หลุดมาได้ทั้งที่ผิดกฎเดียวกัน

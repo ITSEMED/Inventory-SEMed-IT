@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 /**
  * ชิ้นส่วนที่หน้า /service-desk-overview ใช้ร่วมกันทั้งสองแท็บ (ธีม nx) — ไฟล์ธรรมดา ไม่ใช่ "use client"

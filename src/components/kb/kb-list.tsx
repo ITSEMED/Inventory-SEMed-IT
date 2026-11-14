@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { BookOpen, Search, Eye, Plus, Pencil, Wrench, Wifi, ShieldCheck, Printer, KeyRound, FileText, Sparkles, ThumbsUp, ThumbsDown, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type KbArticleDetail } from "./kb-article-form";

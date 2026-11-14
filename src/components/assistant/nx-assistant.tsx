@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowUp, BarChart3, Mic, Monitor, Plus, ShieldCheck, Square, UserRound } from "lucide-react";
 import { formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import type { AnswerCard, CardTone } from "@/lib/ai/answer-cards";

@@ -12,7 +12,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 // ครอบ query ของหน้าภาพรวม (ไม่ผูกผู้ใช้ ทุกคนเห็นชุดเดียวกัน) — requireCap อยู่นอกฟังก์ชันนี้
 // เสมอ (อ่าน cookies() ซึ่ง unstable_cache ห้ามใช้ข้างใน) revalidate 60 วิ — **ไม่มี updateTag**
 // ที่จุดรับ heartbeat (api/agent/heartbeat) เพราะยิงถี่มากจากหลายร้อยเครื่องพร้อมกัน จะทำให้แทบไม่เคย
-// cache hit เลย ปล่อยให้ตัวเลขคลาดได้ถึง 60 วิ (heartbeat ทุก ~20 นาทีอยู่แล้ว ไม่กระทบการใช้งานจริง)
+// cache hit เลย ปล่อยให้ตัวเลขคลาดได้ถึง 60 วิ (heartbeat ทุก ~30 นาทีอยู่แล้ว ไม่กระทบการใช้งานจริง)
 // full-scan (api/agent/full-scan) เขียน updateTag ให้ เพราะเกิดไม่บ่อยและมักตามด้วยคนเปิดหน้าดูทันที
 // ⚠️ unstable_cache เก็บผลลัพธ์ด้วย JSON.stringify/parse — getAgentOverviewData คืน JSON ล้วน
 // (เวลาทุกตัวเป็นจำนวนนาที/วัน/มิลลิวินาที) ห้ามเพิ่ม Date/Set/Map ลงในค่าที่คืน
