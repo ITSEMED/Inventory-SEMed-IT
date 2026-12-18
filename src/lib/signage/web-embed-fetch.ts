@@ -10,7 +10,7 @@ export type EmbedCheck = { status: "ok" | "blocked" | "unknown"; reason: string 
 
 const TIMEOUT_MS = 6000;
 const MAX_HOPS = 4;
-const UA = "Mozilla/5.0 (compatible; SEMedSignageBot/1.0; +https://inventory-se-med-it.vercel.app)";
+const UA = "Mozilla/5.0 (compatible; SEMedSignageBot/1.0; +https://inventory-semed-it.vercel.app)";
 
 /** true = ที่อยู่ของ host นี้ปลอดภัยพอจะ fetch (ทุก address ที่ resolve ได้ไม่ใช่ที่อยู่ภายใน) */
 async function hostIsPublic(host: string): Promise<boolean> {

@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 /** ค่าตั้งของแอป — ลิงก์หน้าเล่น และสวิตช์เปิดเองเมื่อทีวีเปิด */
 final class Prefs {
     /** ลิงก์ตั้งต้น = หน้าเล่นระบบจริงบน Vercel (ตั้งแต่ 0.2.0) — เปลี่ยนได้ในหน้าตั้งค่า */
-    static final String DEFAULT_URL = "https://inventory-se-med-it.vercel.app/tv";
+    static final String DEFAULT_URL = "https://inventory-semed-it.vercel.app/tv";
 
     private static SharedPreferences sp(Context c) {
         return c.getSharedPreferences("signage", Context.MODE_PRIVATE);

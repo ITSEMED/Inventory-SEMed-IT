@@ -38,7 +38,7 @@ export const viewport: Viewport = {
   themeColor: "#060709",
 };
 
-const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://semed-it-daily-check.vercel.app/";
+const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://it-semed-daily-check.vercel.app/";
 const INVENTORY_URL = "/dashboard";
 
 /** ตัวแปร CSS ที่ส่งผ่าน style (--x/--y = ตำแหน่งเป็น % ของกล่องรูป · --n = ลำดับ) */
