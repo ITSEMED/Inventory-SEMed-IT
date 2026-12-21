@@ -25,7 +25,7 @@ web
 ## Operating Context
 
 - หลายสาขา/หลายพื้นที่ (ตาม `CLAUDE.md` ปัจจุบันมี 3 อาคาร: 111/115/123 — ผู้ใช้ยืนยันว่าจริงๆ มีมากกว่านั้น ต้องเช็คกับทีม IT ก่อนขยาย schema ของ site ในงานถัดไป)
-- มีระบบพี่น้องแยกต่างหาก "ตรวจระบบ IT ประจำวัน" (`it-semed-daily-check.vercel.app`) เชื่อมจาก landing portal (`src/app/page.tsx`) — คนละระบบ คนละ repo
+- มีระบบพี่น้องแยกต่างหาก "ตรวจระบบ IT ประจำวัน" (`itsemed-dailycheck.vercel.app`) เชื่อมจาก landing portal (`src/app/page.tsx`) — คนละระบบ คนละ repo
 - ทีม IT ใช้งานเป็นงานประจำวัน (routine ops) ส่วนพนักงานทั่วไปเข้าใช้เป็นครั้งคราวตอนมีความต้องการ (แจ้งซ่อม/ยืม/เบิก)
 - ข้อมูลเป็นความลับ/sensitive สูง — มี license key, password (AnyDesk, Ubuntu, OM) ที่ต้องเข้ารหัสอยู่แล้วตาม `CLAUDE.md`
 
