@@ -97,7 +97,7 @@ NEXT_PUBLIC_SITE_URL=
 GEMINI_API_KEY=
 
 # เว็บ "ตรวจระบบ IT ประจำวัน" ที่ลิงก์จากหน้าแรก
-# ไม่ตั้ง = ใช้ค่า default https://semed-it-daily-check.vercel.app/
+# ไม่ตั้ง = ใช้ค่า default https://itsemed-dailycheck.vercel.app/
 NEXT_PUBLIC_INSPECTION_URL=
 
 # แผนที่ในหน้าเครือข่าย — ไม่ตั้ง = แผนที่ไม่แสดง

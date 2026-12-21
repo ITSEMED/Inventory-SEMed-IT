@@ -250,7 +250,7 @@ NEXT_PUBLIC_INSPECTION_URL # optional
 `chromium.launch({headless:false})` ให้ผู้ใช้ล็อกอินเองแล้ว `ctx.storageState()` เก็บไว้ — รายละเอียด
 เต็มอยู่ใน memory `e2e-ui-testing-recipe`/`ui-audit-sweep-workflow` (ดูหัวข้อ 8)
 
-สคริปต์สวีป UI ทั้งแอปบน prod: `AUDIT_BASE_URL=https://inventory-se-med-it.vercel.app npx tsx
+สคริปต์สวีป UI ทั้งแอปบน prod: `AUDIT_BASE_URL=https://itsemed-management.vercel.app npx tsx
 audit/run.ts` (~25 นาที, 99 หน้า × 4 ขนาดจอ) ผลลัพธ์อยู่ `audit/out/report.html` — วิธีอ่านผลไม่ให้
 ตกใจกับตัวเลขรวมหลอกตา: `hOverflow`/`navError` คือตัวชี้วัดจริง ส่วน `overflowingEls` ส่วนใหญ่ไม่ใช่บั๊ก
 (เป็นพื้นหลังตกแต่ง/SVG ที่ถูก clip อยู่แล้ว), `touchTargetViolations` ที่ตัวเลขเท่ากันทุกหน้า =
