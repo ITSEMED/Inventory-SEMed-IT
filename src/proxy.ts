@@ -121,6 +121,8 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/api/external/") ||
     // Agent Computers — เครื่องพนักงานยิงเข้ามาแบบไม่มี session, gate ด้วย AGENT_REPORT_SECRET ในตัว route เอง
     request.nextUrl.pathname.startsWith("/api/agent/") ||
+    // แอปควบคุมบนเครื่องแท็บเล็ต — ไม่มี session, ยืนยันด้วย device key (TABLET_AGENT_KEYS) ในตัว route · ตรง 2 เส้นเท่านั้น
+    /^\/api\/tablet-agent\/(register_token|checkin)$/.test(request.nextUrl.pathname) ||
     // สถานะ NAS — ตัวส่งในวง LAN ยิงเข้ามาแบบไม่มี session, gate ด้วย token ต่อ NAS ในตัว route เอง (เส้นทางเดียว ใช้ ===)
     request.nextUrl.pathname === "/api/nas/report" ||
     // จอประชาสัมพันธ์ (Digital Signage) — ทีวีไม่มี session: หน้าเล่น /tv, ไฟล์แอป /tv.apk, API 3 เส้น

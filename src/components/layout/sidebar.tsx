@@ -13,7 +13,7 @@ import {
   KeyRound, Globe, Bot, TrendingDown, Users,
   Inbox, ChevronDown, Layers,
   Wallet, ShoppingCart,
-  Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
+  Store, ListChecks, BookOpen, CalendarRange, Tablet, Server, DoorOpen,
   MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
   Target, Radio, Palette, Stethoscope, Contact, Building2, Lightbulb, SearchCheck, Scale, Radar,
   HardDrive, DatabaseBackup, Cctv, FileStack, ShieldCheck, ShieldAlert, GitPullRequestArrow,
@@ -136,6 +136,7 @@ const navGroups = [
       { href: "/stock",       label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
       { href: "/movements",   label: "ประวัติเบิก-จ่าย",       icon: History },
       { href: "/loans",       label: "ยืม-คืนอุปกรณ์",        icon: CalendarRange },
+      { href: "/tablets",     label: "เบิก-คืนและควบคุม Tablet", icon: Tablet },
     ],
   },
   {
