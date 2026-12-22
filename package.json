@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && node scripts/patch-react-pdf-textkit.mjs && prisma migrate deploy && next build",
-    "postinstall": "prisma generate && node scripts/patch-react-pdf-textkit.mjs",
+    "build": "node scripts/vercel-build.mjs build",
+    "postinstall": "node scripts/vercel-build.mjs postinstall",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

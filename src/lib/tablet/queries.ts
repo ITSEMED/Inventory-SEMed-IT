@@ -11,6 +11,11 @@ const ACTIVE = ["requested", "approved", "picked_up"] as const;
 /** ประวัติย้อนหลังที่ดึงมาแสดง — กันหน้าหนักเมื่อสะสมนาน (ตารางแบ่งหน้าฝั่ง client) */
 const HISTORY_LOANS_LIMIT = 600;
 
+/** เวลาปัจจุบันฝั่ง server (ms) — ส่งลง client เป็น prop แทนการเรียก Date.now() ตอน render */
+export function serverNowMs(): number {
+  return Date.now();
+}
+
 export async function loadTabletCards(): Promise<TabletCardRow[]> {
   const today = todayISOInThailand();
   const assets = await prisma.asset.findMany({

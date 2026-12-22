@@ -8,20 +8,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { addTablet } from "@/lib/actions/tablets";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { NX_DLG } from "@/styles/nx-fonts";
-import { formatDateTime } from "@/lib/utils";
 import { sortTablets, TABLET_STATUS_LABEL, type TabletSortKey, type TabletStatus } from "@/lib/tablet/status.pure";
 import type { TabletCardRow } from "@/lib/tablet/view-types";
 import { TabletDetailDialog } from "./tablet-detail-dialog";
 
-const STATUS_BADGE: Record<TabletStatus, "active" | "repair" | "destructive"> = { AVAILABLE: "active", PENDING: "repair", WAIT: "destructive" };
-const STATUS_BAR: Record<TabletStatus, string> = { AVAILABLE: "bg-primary", PENDING: "bg-warm", WAIT: "bg-destructive" };
+const STATUS_TONE: Record<TabletStatus, { dot: string; badge: string; card: string }> = {
+  AVAILABLE: { dot: "bg-primary", badge: "border-primary/30 bg-primary/10 text-primary", card: "hover:border-primary/50" },
+  PENDING: { dot: "bg-warm", badge: "border-warm/30 bg-warm/10 text-warm", card: "hover:border-warm/50" },
+  WAIT: { dot: "bg-destructive", badge: "border-destructive/30 bg-destructive/10 text-destructive", card: "hover:border-destructive/50" },
+};
+
+/** "5 นาทีที่แล้ว" แบบสั้น — now รับจากผู้เรียก ห้ามเรียก Date.now() ตอน render (hydration) */
+function ago(iso: string, nowMs: number): string {
+  const m = Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 60_000));
+  if (m < 1) return "เมื่อครู่";
+  if (m < 60) return `${m} นาทีที่แล้ว`;
+  if (m < 60 * 24) return `${Math.round(m / 60)} ชม.ที่แล้ว`;
+  return `${Math.round(m / 1440)} วันที่แล้ว`;
+}
 
 function AddTabletDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter();
@@ -70,8 +80,9 @@ function AddTabletDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   );
 }
 
-export function TabletStatusGrid({ cards, canWrite, canCreate, isAdmin, fcmReady }: {
-  cards: TabletCardRow[]; canWrite: boolean; canCreate: boolean; isAdmin: boolean; fcmReady: boolean;
+export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, fcmReady }: {
+  /** เวลาปัจจุบันจาก server — ห้ามเรียก Date.now() ตอน render ฝั่ง client (hydration) */
+  nowMs: number; cards: TabletCardRow[]; canWrite: boolean; canCreate: boolean; isAdmin: boolean; fcmReady: boolean;
 }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | TabletStatus>("all");
@@ -93,8 +104,11 @@ export function TabletStatusGrid({ cards, canWrite, canCreate, isAdmin, fcmReady
   }, [cards, q, filter, sort]);
 
   const open = cards.find((c) => c.id === openId) ?? null;
-  const chips: { key: "all" | TabletStatus; label: string }[] = [
-    { key: "all", label: "ทั้งหมด" }, { key: "AVAILABLE", label: "ว่าง" }, { key: "PENDING", label: "ใช้งานอยู่" }, { key: "WAIT", label: "รอตรวจสอบ" },
+  const chips: { key: "all" | TabletStatus; label: string; dot?: string }[] = [
+    { key: "all", label: "ทั้งหมด" },
+    { key: "AVAILABLE", label: "ว่าง", dot: STATUS_TONE.AVAILABLE.dot },
+    { key: "PENDING", label: "ใช้งานอยู่", dot: STATUS_TONE.PENDING.dot },
+    { key: "WAIT", label: "รอตรวจสอบ", dot: STATUS_TONE.WAIT.dot },
   ];
 
   return (
@@ -115,8 +129,10 @@ export function TabletStatusGrid({ cards, canWrite, canCreate, isAdmin, fcmReady
       <div className="flex flex-wrap gap-2" role="group" aria-label="กรองตามสถานะ">
         {chips.map((c) => (
           <button key={c.key} type="button" aria-pressed={filter === c.key} onClick={() => setFilter(c.key)}
-            className={`neb-pill min-h-11 sm:min-h-0 ${filter === c.key ? "is-active" : ""}`}>
-            {c.label} <span className="tabular-nums opacity-70">{counts[c.key]}</span>
+            className={`flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-1.5 text-sm font-medium tracking-tight transition-colors sm:min-h-0 ${filter === c.key ? "neb-pill-active" : "neb-pill"}`}>
+            {c.dot && <span className={`h-2 w-2 rounded-full ${c.dot}`} aria-hidden="true" />}
+            {c.label}
+            <span className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${filter === c.key ? "bg-primary/20" : "bg-muted"}`}>{counts[c.key]}</span>
           </button>
         ))}
       </div>
@@ -124,32 +140,44 @@ export function TabletStatusGrid({ cards, canWrite, canCreate, isAdmin, fcmReady
       {rows.length === 0 ? (
         <EmptyState icon={<Smartphone className="h-8 w-8" />} title={cards.length === 0 ? "ยังไม่มีเครื่อง Tablet ในระบบ" : "ไม่พบเครื่องที่ตรงกับตัวกรอง"} description={cards.length === 0 ? "เพิ่มเครื่องด้วยปุ่ม “เพิ่มเครื่อง” หรือเปิดแอปควบคุมบนเครื่องเพื่อให้ลงทะเบียนเอง" : undefined} />
       ) : (
-        <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
-          {rows.map((c) => (
-            <li key={c.id} className="min-w-0">
-              <button type="button" onClick={() => setOpenId(c.id)} className="surface relative block min-h-11 w-full overflow-hidden rounded-2xl p-4 pl-5 text-left transition-colors hover:bg-foreground/[0.03]" aria-label={`เปิดรายละเอียด Tablet ${c.number} สถานะ ${TABLET_STATUS_LABEL[c.status]}`}>
-                <span className={`absolute inset-y-0 left-0 w-1.5 ${STATUS_BAR[c.status]}`} aria-hidden="true" />
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="truncate text-base font-semibold">{c.number}</div>
-                    <div className="truncate text-xs text-muted-foreground">{c.name ?? c.serialNumber ?? "-"}</div>
+        <ul className="grid grid-cols-1 gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
+          {rows.map((c) => {
+            const tone = STATUS_TONE[c.status];
+            const subtitle = [c.name, c.serialNumber].filter(Boolean).join(" · ");
+            const online = c.device?.lastCheckinAt ?? null;
+            return (
+              <li key={c.id} className="min-w-0">
+                <button type="button" onClick={() => setOpenId(c.id)}
+                  className={`surface block min-h-11 w-full rounded-2xl p-4 text-left transition-colors hover:bg-foreground/[0.03] ${tone.card}`}
+                  aria-label={`เปิดรายละเอียด Tablet ${c.number} สถานะ ${TABLET_STATUS_LABEL[c.status]}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-lg font-semibold leading-tight tracking-tight">{c.number}</div>
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle || "ไม่มีชื่อเรียก"}</div>
+                    </div>
+                    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${tone.badge}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+                      {TABLET_STATUS_LABEL[c.status]}
+                    </span>
                   </div>
-                  <Badge variant={STATUS_BADGE[c.status]} className="shrink-0">{TABLET_STATUS_LABEL[c.status]}</Badge>
-                </div>
-                {c.status === "PENDING" && (
-                  <p className="mt-2 min-w-0 break-words text-xs">
-                    <span className="text-muted-foreground">ผู้เบิก: </span>{c.borrower}
-                    {c.dueDate && <span className={c.overdue ? "ml-1 font-medium text-destructive" : "ml-1 text-muted-foreground"}>· คืน {c.dueDate}{c.overdue ? " (เลยกำหนด)" : ""}</span>}
-                  </p>
-                )}
-                {c.status === "WAIT" && c.problem && <p className="mt-2 line-clamp-3 break-words text-xs text-destructive">ปัญหา: {c.problem}</p>}
-                <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><BatteryMedium className="h-3.5 w-3.5" aria-hidden="true" />{c.device?.batteryLevel != null ? `${c.device.batteryLevel}%` : "-"}</span>
-                  <span className="min-w-0 truncate">{c.device?.lastCheckinAt ? `เช็คอิน ${formatDateTime(c.device.lastCheckinAt)}` : "ยังไม่เคยเช็คอิน"}</span>
-                </div>
-              </button>
-            </li>
-          ))}
+                  {c.status === "PENDING" && (
+                    <p className="mt-3 min-w-0 break-words rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs">
+                      <span className="text-muted-foreground">ผู้เบิก </span><span className="font-medium">{c.borrower}</span>
+                      {c.dueDate && <span className={c.overdue ? "ml-1 font-medium text-destructive" : "ml-1 text-muted-foreground"}>· คืน {c.dueDate}{c.overdue ? " (เลยกำหนด)" : ""}</span>}
+                    </p>
+                  )}
+                  {c.status === "WAIT" && c.problem && <p className="mt-3 line-clamp-2 break-words rounded-lg bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">ปัญหา: {c.problem}</p>}
+                  {/* เครื่องที่ยังไม่เคยเชื่อมต่อแอปควบคุม ไม่ต้องมีบรรทัดนี้ (เดิมซ้ำเป็นสิบๆ ใบจนรก) — ดูได้ในหน้ารายละเอียด */}
+                  {c.device && (
+                    <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
+                      {c.device.batteryLevel != null && <span className="inline-flex items-center gap-1"><BatteryMedium className="h-3.5 w-3.5" aria-hidden="true" />{c.device.batteryLevel}%</span>}
+                      <span className="min-w-0 truncate">{online ? `เช็คอิน ${ago(online, nowMs)}` : "ยังไม่เคยเช็คอิน"}</span>
+                    </div>
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 

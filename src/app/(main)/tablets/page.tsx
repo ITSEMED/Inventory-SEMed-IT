@@ -3,7 +3,7 @@ import { viewGate } from "@/components/layout/require-view";
 import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 import { hasCap, getOperator } from "@/lib/actions/_session";
 import { isFcmConfigured } from "@/lib/tablet/fcm";
-import { loadTabletCards, loadTabletCheckouts } from "@/lib/tablet/queries";
+import { loadTabletCards, loadTabletCheckouts, serverNowMs } from "@/lib/tablet/queries";
 import { todayISOInThailand } from "@/lib/utils";
 import { TabletsView } from "@/components/tablets/tablets-view";
 
@@ -20,7 +20,7 @@ export default async function TabletsPage() {
       {/* ปลุกเมื่อเครื่องส่ง check-in ตอบคำสั่งที่เพิ่งสั่ง — ไม่มี polling */}
       <RealtimeRefresh topics={["tablets"]} />
       <TabletsView
-        cards={cards} checkouts={checkouts} today={todayISOInThailand()}
+        cards={cards} checkouts={checkouts} today={todayISOInThailand()} nowMs={serverNowMs()}
         canWrite={canWrite} canCreate={canCreate} isAdmin={operator.isSystemAdmin} fcmReady={isFcmConfigured()}
       />
     </PageShell>
