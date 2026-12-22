@@ -13,6 +13,7 @@ export const VIEW_CAP_BY_PREFIX: { prefix: string; cap: Capability }[] = [
   { prefix: "/rooms", cap: "asset:view" },
   { prefix: "/stocktake", cap: "asset:view" },
   { prefix: "/loans", cap: "asset:view" },
+  { prefix: "/tablets", cap: "asset:view" },
   { prefix: "/stock", cap: "stock:view" },
   { prefix: "/movements", cap: "stock:view" },
   { prefix: "/repairs", cap: "repair:view" },

@@ -21,7 +21,7 @@
 
 /** หัวข้อที่ยิง/ฟังได้ — เพิ่มใหม่ต้องเพิ่มที่นี่ที่เดียว */
 /** `alerts` = มีคำขอใหม่ที่กระดิ่งนับแต่ไม่มีกระดานฟัง (ใบขอสิทธิ์/ใบเบิก/คำขอยืมจากฟอร์มสาธารณะ) — ปลุกกระดิ่งอย่างเดียว */
-export type RefreshTopic = "repair-requests" | "repair-tickets" | "design-requests" | "ip-scanner" | "signage" | "service-monitor" | "alerts";
+export type RefreshTopic = "repair-requests" | "repair-tickets" | "design-requests" | "ip-scanner" | "signage" | "service-monitor" | "tablets" | "alerts";
 
 /**
  * ชื่อ channel จริงบน Supabase Realtime

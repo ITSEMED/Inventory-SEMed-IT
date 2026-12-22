@@ -88,6 +88,9 @@ export const BACKUP_TABLES = [
   { key: "assetLoans", model: "AssetLoan" },
   { key: "loanExtensions", model: "LoanExtension" },
   { key: "assetLoanAttachments", model: "AssetLoanAttachment" },
+  // ควบคุมแท็บเล็ต (FCM) — อยู่หลัง assets · ประวัติคำสั่งเป็นหลักฐานของคำสั่งอันตราย (wipe/shutdown) จึงเก็บ
+  { key: "assetTabletDevices", model: "AssetTabletDevice" },
+  { key: "tabletCommandLogs", model: "TabletCommandLog" },
   { key: "stocktakeSessions", model: "StocktakeSession" },
   { key: "stocktakeScans", model: "StocktakeScan" },
   { key: "deletedAssetSnapshots", model: "DeletedAssetSnapshot" },

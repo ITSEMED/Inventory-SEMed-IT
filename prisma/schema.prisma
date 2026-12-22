@@ -693,6 +693,8 @@ model Asset {
   computerSpecs            AssetComputerSpec?
   upsDetails               AssetUpsDetail?
   mobileDetails            AssetMobileDetail?
+  tabletDevice             AssetTabletDevice?
+  tabletCommandLogs        TabletCommandLog[]
   networkDetails           AssetNetworkDetail?
   phoneDetails             AssetPhoneDetail?
   sim                      Sim?
@@ -1448,6 +1450,47 @@ model AssetMobileDetail {
   asset           Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@map("asset_mobile_details")
+}
+
+/// เครื่องแท็บเล็ตที่ติดตั้งแอป Agent ควบคุมระยะไกล (FCM) — 1 ต่อ 1 กับ Asset หมวด 07
+/// ไม่เก็บสถานะ ว่าง/ใช้งาน/รอตรวจสอบ ซ้ำที่นี่ — คำนวณจาก AssetLoan (ยืมอยู่) + Asset.status (repair = รอตรวจสอบ)
+/// fcmToken เป็นความลับฝั่ง server — ห้ามส่งลง client component ห้าม select ในหน้าที่ส่งต่อ props
+model AssetTabletDevice {
+  assetId           Int       @id @map("asset_id")
+  serialNumber      String    @unique @map("serial_number") @db.VarChar(100)
+  fcmToken          String?   @map("fcm_token")
+  lastCheckinAt     DateTime? @map("last_checkin_at")
+  lastLocation      String?   @map("last_location") @db.VarChar(200)
+  batteryLevel      Int?      @map("battery_level")
+  agentVersion      String?   @map("agent_version") @db.VarChar(50)
+  lastCommandResult String?   @map("last_command_result")
+  cameraDisabled    Boolean?  @map("camera_disabled")
+  wifiDisabled      Boolean?  @map("wifi_disabled")
+  bluetoothDisabled Boolean?  @map("bluetooth_disabled")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("asset_tablet_devices")
+}
+
+/// บันทึกคำสั่งควบคุมแท็บเล็ตทุกครั้ง (ใคร/คำสั่ง/เครื่อง/เวลา/ผล) — หลักฐานของคำสั่งอันตราย (wipe, shutdown, factory reset)
+model TabletCommandLog {
+  id          Int      @id @default(autoincrement())
+  assetId     Int      @map("asset_id")
+  command     String   @db.VarChar(50)
+  params      Json?
+  sentByEmail String?  @map("sent_by_email") @db.VarChar(120)
+  /// sent = FCM รับคำสั่งแล้ว · failed = ส่งไม่สำเร็จ (ดู result)
+  status      String   @db.VarChar(10)
+  result      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId, createdAt])
+  @@map("tablet_command_logs")
 }
 
 model AssetNetworkDetail {
