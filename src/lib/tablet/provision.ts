@@ -1,6 +1,7 @@
 import "server-only";
 import type { PrismaClient } from "@prisma/client";
 import { computeNextAssetId } from "@/lib/asset-id";
+import { nextTabletName } from "./status.pure";
 
 /** รหัสหมวดแท็บเล็ตในตาราง asset_categories (CLAUDE.md: 07 = TABLET) */
 export const TABLET_CATEGORY_CODE = "07";
@@ -21,13 +22,14 @@ export async function provisionTabletAsset(
   if (!category) throw new Error("ไม่พบหมวดแท็บเล็ต (07) ในระบบ");
   const prefix = String(parseInt(TABLET_CATEGORY_CODE, 10));
   for (let attempt = 0; ; attempt++) {
-    const rows = await db.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true, previousAssetIds: true } });
+    const rows = await db.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true, previousAssetIds: true, deviceName: true } });
     const assetCode = computeNextAssetId(prefix, rows.flatMap((r) => [r.assetId, ...r.previousAssetIds]));
     try {
       const created = await db.asset.create({
         data: {
           assetId: assetCode, categoryId: category.id, serialNo: input.serialNumber,
-          deviceName: input.deviceName?.trim() || `Tablet ${input.serialNumber}`,
+          // ไม่ระบุชื่อ = ออก Tablet Name ถัดไปที่ว่าง (01, 02 … 30) ให้เอง
+          deviceName: input.deviceName?.trim() || nextTabletName(rows.map((r) => r.deviceName)),
           brand: input.brand?.trim() || null, series: input.series?.trim() || null,
           siteId: input.siteId ?? null,
           // เข้าระบบเป็นเครื่อง "สำรอง" = ว่างพร้อมเบิก (สถานะ ว่าง/ใช้งาน/รอตรวจสอบ คำนวณจากใบยืม ไม่เก็บซ้ำ)

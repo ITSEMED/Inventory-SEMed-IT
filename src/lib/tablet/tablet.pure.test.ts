@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deriveTabletStatus, naturalCompare, rollupCheckout, sortTablets } from "./status.pure";
+import { deriveTabletStatus, naturalCompare, nextTabletName, rollupCheckout, sortTablets, tabletDisplayName, tabletNameKey } from "./status.pure";
 import { buildCommandParams, isTabletCommand, isValidApkUrl, isValidPackageName, TABLET_COMMANDS } from "./commands";
 
 test("สถานะเครื่อง: ยืมอยู่ชนะทุกอย่าง · repair = รอตรวจสอบ · ที่เหลือว่าง", () => {
@@ -26,6 +26,22 @@ test("เรียงตามสถานะ: ใช้งานอยู่ �
     { number: "3", status: "PENDING" as const },
   ];
   assert.deepEqual(sortTablets(rows, "status").map((r) => r.status), ["PENDING", "WAIT", "AVAILABLE"]);
+});
+
+test("Tablet Name: เรียงตามชื่อ 01..30 · ไม่มีชื่อใช้รหัสทรัพย์สิน", () => {
+  const rows = [{ number: "07001003", name: "10", status: "AVAILABLE" as const }, { number: "07001001", name: "02", status: "AVAILABLE" as const }, { number: "07001002", name: null, status: "AVAILABLE" as const }];
+  assert.deepEqual(sortTablets(rows, "number_asc").map((r) => r.name), ["02", "10", null]);
+  assert.equal(tabletDisplayName(" 05 ", "07001001"), "05");
+  assert.equal(tabletDisplayName(null, "07001001"), "07001001");
+});
+
+test("ชื่อถัดไปที่ว่าง และเทียบชื่อซ้ำ", () => {
+  assert.equal(nextTabletName([]), "01");
+  assert.equal(nextTabletName(["01", "02", "04", "Tablet X"]), "03");
+  assert.equal(nextTabletName(["1", "2"]), "03");
+  assert.equal(nextTabletName(["29", "30"]), "01");
+  assert.equal(tabletNameKey("01"), tabletNameKey("1"));
+  assert.equal(tabletNameKey("A-1"), tabletNameKey("a-1"));
 });
 
 test("สถานะรวมของรายการเบิก", () => {

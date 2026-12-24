@@ -14,6 +14,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { SectionCard } from "@/components/ui/section-card";
 import { checkoutTablets } from "@/lib/actions/tablets";
+import { tabletDisplayName } from "@/lib/tablet/status.pure";
 import type { TabletCardRow } from "@/lib/tablet/view-types";
 
 export function TabletCheckoutForm({ cards, today, canWrite }: { cards: TabletCardRow[]; today: string; canWrite: boolean }) {
@@ -79,7 +80,7 @@ export function TabletCheckoutForm({ cards, today, canWrite }: { cards: TabletCa
                       <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(c.id)}
                         className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${on ? "border-primary bg-primary/10" : "border-border-strong hover:bg-foreground/[0.04]"}`}>
                         <span className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong"}`} aria-hidden="true">{on && <Check className="h-3.5 w-3.5" />}</span>
-                        <span className="min-w-0"><span className="block truncate font-medium">{c.number}</span><span className="block truncate text-xs text-muted-foreground">{c.name ?? c.serialNumber ?? ""}</span></span>
+                        <span className="min-w-0"><span className="block truncate font-medium">{tabletDisplayName(c.name, c.number)}</span><span className="block truncate text-xs text-muted-foreground">{c.name?.trim() ? c.number : c.serialNumber ?? ""}</span></span>
                       </button>
                     </li>
                   );

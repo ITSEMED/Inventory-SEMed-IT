@@ -16,9 +16,9 @@ import Link from "@/components/ui/link";
 import { formatDateTime } from "@/lib/utils";
 import { NX_DLG } from "@/styles/nx-fonts";
 import { subscribeRefresh } from "@/lib/realtime/hub";
-import { getTabletLiveInfo, sendTabletCommand, setTabletStatus, type TabletLiveInfo } from "@/lib/actions/tablets";
+import { getTabletLiveInfo, renameTablet, sendTabletCommand, setTabletStatus, type TabletLiveInfo } from "@/lib/actions/tablets";
 import { TABLET_COMMANDS, type TabletCommandKey } from "@/lib/tablet/commands";
-import { TABLET_STATUS_LABEL } from "@/lib/tablet/status.pure";
+import { TABLET_STATUS_LABEL, tabletDisplayName } from "@/lib/tablet/status.pure";
 import type { TabletCardRow } from "@/lib/tablet/view-types";
 
 /** รอผลสูงสุดเท่าสเปกเดิม — แต่ไม่ poll: รอสัญญาณเรียลไทม์จาก check-in ของเครื่อง แล้วเช็กอีกครั้งตอนหมดเวลา */
@@ -55,6 +55,8 @@ export function TabletDetailDialog({ tablet, open, onOpenChange, canWrite, isAdm
   const [problem, setProblem] = useState("");
   const [solution, setSolution] = useState("");
   const [problemErr, setProblemErr] = useState<string | undefined>();
+  const [nameDraft, setNameDraft] = useState(tablet?.name ?? "");
+  const [nameErr, setNameErr] = useState<string | undefined>();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const assetId = tablet?.id ?? null;
 
@@ -95,7 +97,7 @@ export function TabletDetailDialog({ tablet, open, onOpenChange, canWrite, isAdm
     const target = extra?.packageName ?? extra?.url;
     const ok = await confirm({
       title: `${def.label}${target ? ` — ${target}` : ""}?`,
-      description: `${def.confirm} (เครื่อง ${tablet!.number})`,
+      description: `${def.confirm} (เครื่อง ${tabletDisplayName(tablet!.name, tablet!.number)})`,
       confirmLabel: def.label, tone: def.adminOnly ? "destructive" : "default",
     });
     if (!ok) return;
@@ -106,6 +108,16 @@ export function TabletDetailDialog({ tablet, open, onOpenChange, canWrite, isAdm
     if (r.awaitsResult && r.sentAt) { setWaiting({ command, sentAt: r.sentAt }); toast.success("ส่งคำสั่งแล้ว รอผลจากเครื่อง…"); }
     else toast.success("ส่งคำสั่งสำเร็จ");
     router.refresh();
+  }
+
+  async function saveName() {
+    const next = nameDraft.trim();
+    if (!next) { setNameErr("กรุณากรอก Tablet Name"); return; }
+    setNameErr(undefined); setBusy("name");
+    const r = await renameTablet({ assetId: tablet!.id, name: next });
+    setBusy(null);
+    if (!r.success) { setNameErr(r.error ?? "เปลี่ยนชื่อไม่สำเร็จ"); return; }
+    toast.success("บันทึก Tablet Name แล้ว"); router.refresh();
   }
 
   async function changeStatus(status: "AVAILABLE" | "WAIT") {
@@ -152,10 +164,10 @@ export function TabletDetailDialog({ tablet, open, onOpenChange, canWrite, isAdm
         <DialogContent className={`${NX_DLG} max-h-[88dvh] max-w-2xl overflow-y-auto`}>
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
-              <Smartphone className="h-4 w-4" aria-hidden="true" /> Tablet {tablet.number}
+              <Smartphone className="h-4 w-4" aria-hidden="true" /> Tablet {tabletDisplayName(tablet.name, tablet.number)}
               <Badge variant={tablet.status === "AVAILABLE" ? "active" : tablet.status === "PENDING" ? "repair" : "destructive"}>{TABLET_STATUS_LABEL[tablet.status]}</Badge>
             </DialogTitle>
-            <DialogDescription className="break-words">{[tablet.name, tablet.brand].filter(Boolean).join(" · ") || "ไม่มีชื่อเรียก"}</DialogDescription>
+            <DialogDescription className="break-words">{[tablet.name?.trim() ? tablet.number : null, tablet.brand].filter(Boolean).join(" · ") || tablet.number}</DialogDescription>
           </DialogHeader>
 
           {reason && canWrite && <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">ส่งคำสั่งไม่ได้: {reason}</p>}
@@ -169,6 +181,18 @@ export function TabletDetailDialog({ tablet, open, onOpenChange, canWrite, isAdm
             </TabsList>
 
             <TabsContent value="info">
+              {canWrite && (
+                <div className="mb-3 flex flex-wrap items-end gap-2">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <Field label="Tablet Name" hint="เช่น 01 – 30 · ต้องไม่ซ้ำกับเครื่องอื่น" error={nameErr}>
+                      <Input value={nameDraft} maxLength={30} autoComplete="off"
+                        onChange={(e) => { setNameDraft(e.target.value); setNameErr(undefined); }}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void saveName(); } }} />
+                    </Field>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" loading={busy === "name"} disabled={busy !== null || nameDraft.trim() === (tablet.name ?? "").trim()} onClick={() => void saveName()}>บันทึกชื่อ</Button>
+                </div>
+              )}
               <dl>
                 <Row label="Serial Number">{tablet.serialNumber ?? "-"}</Row>
                 <Row label="Agent Version">{d?.agentVersion ?? "-"}</Row>

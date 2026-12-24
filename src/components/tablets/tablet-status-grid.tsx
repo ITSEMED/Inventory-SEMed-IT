@@ -14,7 +14,7 @@ import { addTablet } from "@/lib/actions/tablets";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { NX_DLG } from "@/styles/nx-fonts";
-import { sortTablets, TABLET_STATUS_LABEL, type TabletSortKey, type TabletStatus } from "@/lib/tablet/status.pure";
+import { nextTabletName, sortTablets, tabletDisplayName, TABLET_STATUS_LABEL, type TabletSortKey, type TabletStatus } from "@/lib/tablet/status.pure";
 import type { TabletCardRow } from "@/lib/tablet/view-types";
 import { TabletDetailDialog } from "./tablet-detail-dialog";
 
@@ -33,7 +33,7 @@ function ago(iso: string, nowMs: number): string {
   return `${Math.round(m / 1440)} วันที่แล้ว`;
 }
 
-function AddTabletDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function AddTabletDialog({ open, onOpenChange, suggestedName }: { open: boolean; onOpenChange: (o: boolean) => void; suggestedName: string }) {
   const router = useRouter();
   const [serial, setSerial] = useState("");
   const [name, setName] = useState("");
@@ -64,7 +64,7 @@ function AddTabletDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
         <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <Field label="Serial Number" required error={err ?? undefined} id="f-serial"><Input value={serial} onChange={(e) => { setSerial(e.target.value); setErr(null); }} autoComplete="off" /></Field>
-            <Field label="ชื่อเรียก" hint="ไม่บังคับ"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Tablet Name" hint={`เว้นว่าง = ใช้ ${suggestedName} (เลขถัดไปที่ว่าง)`}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={suggestedName} maxLength={30} autoComplete="off" /></Field>
             <Field label="ยี่ห้อ" hint="ไม่บังคับ"><Input value={brand} onChange={(e) => setBrand(e.target.value)} /></Field>
             <p className="text-xs text-muted-foreground">เครื่องที่เปิดแอปควบคุมบนเครื่องครั้งแรกจะถูกเพิ่มเข้ามาเองอัตโนมัติ ไม่ต้องกรอกที่นี่</p>
           </div>
@@ -99,7 +99,7 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
 
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const list = cards.filter((c) => (filter === "all" || c.status === filter) && (!term || [c.number, c.name, c.serialNumber, c.borrower].some((v) => v?.toLowerCase().includes(term))));
+    const list = cards.filter((c) => (filter === "all" || c.status === filter) && (!term || [c.number, c.name, c.serialNumber, c.borrower, c.brand].some((v) => v?.toLowerCase().includes(term))));
     return sortTablets(list, sort);
   }, [cards, q, filter, sort]);
 
@@ -116,11 +116,11 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-56">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลขเครื่อง ชื่อ S/N ผู้เบิก" className="pl-9" aria-label="ค้นหา Tablet" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา Tablet Name (เช่น 05) S/N ผู้เบิก" className="pl-9" aria-label="ค้นหา Tablet" />
         </div>
         <Select value={sort} onChange={(e) => setSort(e.target.value as TabletSortKey)} aria-label="เรียงลำดับ" className="w-48">
-          <option value="number_asc">หมายเลข น้อย → มาก</option>
-          <option value="number_desc">หมายเลข มาก → น้อย</option>
+          <option value="number_asc">Tablet Name น้อย → มาก</option>
+          <option value="number_desc">Tablet Name มาก → น้อย</option>
           <option value="status">ตามสถานะ</option>
         </Select>
         {canCreate && <Button type="button" variant="primary" size="sm" className="gap-1.5" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />เพิ่มเครื่อง</Button>}
@@ -143,17 +143,18 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
         <ul className="grid grid-cols-1 gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
           {rows.map((c) => {
             const tone = STATUS_TONE[c.status];
-            const subtitle = [c.name, c.serialNumber].filter(Boolean).join(" · ");
+            const title = tabletDisplayName(c.name, c.number);
+            const subtitle = [c.name?.trim() ? c.number : null, c.serialNumber].filter(Boolean).join(" · ");
             const online = c.device?.lastCheckinAt ?? null;
             return (
               <li key={c.id} className="min-w-0">
                 <button type="button" onClick={() => setOpenId(c.id)}
                   className={`surface block min-h-11 w-full rounded-2xl p-4 text-left transition-colors hover:bg-foreground/[0.03] ${tone.card}`}
-                  aria-label={`เปิดรายละเอียด Tablet ${c.number} สถานะ ${TABLET_STATUS_LABEL[c.status]}`}>
+                  aria-label={`เปิดรายละเอียด Tablet ${title} สถานะ ${TABLET_STATUS_LABEL[c.status]}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="truncate text-lg font-semibold leading-tight tracking-tight">{c.number}</div>
-                      <div className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle || "ไม่มีชื่อเรียก"}</div>
+                      <div className="truncate text-lg font-semibold leading-tight tracking-tight">{title}</div>
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle || "-"}</div>
                     </div>
                     <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${tone.badge}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
@@ -182,7 +183,7 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
       )}
 
       <TabletDetailDialog key={open?.id ?? "none"} tablet={open} open={open != null} onOpenChange={(o) => { if (!o) setOpenId(null); }} canWrite={canWrite} isAdmin={isAdmin} fcmReady={fcmReady} />
-      <AddTabletDialog open={adding} onOpenChange={setAdding} />
+      <AddTabletDialog open={adding} onOpenChange={setAdding} suggestedName={nextTabletName(cards.map((c) => c.name))} />
     </div>
   );
 }
