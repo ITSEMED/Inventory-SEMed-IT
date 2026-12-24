@@ -5,9 +5,8 @@ export type TabletCardRow = {
   id: number;
   /** เลขเครื่องที่โชว์ (รหัสทรัพย์สิน) */
   number: string;
-  /** "NO" ในข้อมูลเฉพาะของแท็บเล็ต (เลขบนป้ายมุมเครื่อง) — ใช้จับคู่เลขจากรูปถ่าย */
-  noLabel: string | null;
-  name: string | null;
+  /** "NO" ในข้อมูลเฉพาะของแท็บเล็ต (เลขบนป้ายมุมเครื่อง) — ชื่อที่แสดงและใช้จับคู่เลขจากรูปถ่าย · ไม่มี = แสดงรหัสทรัพย์สิน */
+  no: string | null;
   brand: string | null;
   serialNumber: string | null;
   status: TabletStatus;

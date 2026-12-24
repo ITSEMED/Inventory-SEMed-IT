@@ -67,7 +67,7 @@ export function TabletCheckoutForm({ cards, today, canWrite, visionReady }: { ca
 
   if (!canWrite) return <EmptyState title="ไม่มีสิทธิ์เบิก Tablet" description="ต้องมีสิทธิ์แก้ไขทรัพย์สิน (asset:update) — ติดต่อผู้ดูแลระบบ" />;
 
-  const pickedNames = available.filter((c) => picked.has(c.id)).map((c) => tabletDisplayName(c.name, c.number));
+  const pickedNames = available.filter((c) => picked.has(c.id)).map((c) => tabletDisplayName(c.no, c.number));
 
   return (
     <div className="space-y-4">
@@ -94,7 +94,7 @@ export function TabletCheckoutForm({ cards, today, canWrite, visionReady }: { ca
                       <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(c.id)}
                         className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${on ? "border-primary bg-primary/10" : "border-border-strong hover:bg-foreground/[0.04]"}`}>
                         <span className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${on ? "border-primary bg-primary text-primary-foreground" : "border-border-strong"}`} aria-hidden="true">{on && <Check className="h-3.5 w-3.5" />}</span>
-                        <span className="min-w-0"><span className="block truncate font-medium">{tabletDisplayName(c.name, c.number)}</span><span className="block truncate text-xs text-muted-foreground">{c.name?.trim() ? c.number : c.serialNumber ?? ""}</span></span>
+                        <span className="min-w-0"><span className="block truncate font-medium">{tabletDisplayName(c.no, c.number)}</span><span className="block truncate text-xs text-muted-foreground">{c.no ? c.number : c.serialNumber ?? ""}</span></span>
                       </button>
                     </li>
                   );

@@ -13,7 +13,7 @@ import { thTodayDate } from "@/lib/utils";
 import { TABLET_CATEGORY_CODE, provisionTabletAsset } from "@/lib/tablet/provision";
 import { buildCommandParams, isTabletCommand, TABLET_COMMANDS } from "@/lib/tablet/commands";
 import { isFcmConfigured, sendFcmCommand } from "@/lib/tablet/fcm";
-import { effectiveTabletName, tabletNameKey } from "@/lib/tablet/status.pure";
+import { tabletNameKey } from "@/lib/tablet/status.pure";
 import { isTabletVisionConfigured, prepareVisionImage, readCheckoutPhotos } from "@/lib/tablet/vision";
 import type { PhotoReading } from "@/lib/tablet/vision.pure";
 
@@ -249,7 +249,7 @@ export async function cancelTabletCheckout(groupToken: string): Promise<TabletAc
 // ─── 4) จัดการเครื่อง ────────────────────────────────────────────────────────────────
 
 /** เพิ่มเครื่องใหม่เข้าทะเบียน (สถานะเริ่มต้น ว่าง) */
-const TABLET_NAME_MAX = 30;
+const TABLET_NO_MAX = 10; // ตรงกับ VarChar(10) ของ asset_mobile_details.number_label
 
 const PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const PHOTO_MAX_COUNT = 6;
@@ -278,28 +278,27 @@ export async function scanTabletPhotos(formData: FormData): Promise<{ success: t
   }
 }
 
-/** Tablet Name ต้องไม่ซ้ำกันในหมวดแท็บเล็ต (ตัวเลขเทียบตามค่า: 1 = 01) — คืนข้อความผิดพลาด หรือ null ถ้าใช้ได้ */
-async function tabletNameProblem(name: string, exceptAssetId?: number): Promise<string | null> {
-  if (name.length > TABLET_NAME_MAX) return `Tablet Name ยาวเกินไป (ไม่เกิน ${TABLET_NAME_MAX} ตัวอักษร)`;
+/** NO ต้องไม่ซ้ำกันในหมวดแท็บเล็ต (ตัวเลขเทียบตามค่า: 1 = 01) — คืนข้อความผิดพลาด หรือ null ถ้าใช้ได้ */
+async function tabletNoProblem(name: string): Promise<string | null> {
+  if (name.length > TABLET_NO_MAX) return `NO ยาวเกินไป (ไม่เกิน ${TABLET_NO_MAX} ตัวอักษร)`;
   const rows = await prisma.asset.findMany({
-    where: { category: { code: TABLET_CATEGORY_CODE }, status: { notIn: ["retired", "lost", "transferred"] }, ...(exceptAssetId ? { id: { not: exceptAssetId } } : {}) },
-    select: { deviceName: true, assetId: true, mobileDetails: { select: { numberLabel: true } } },
+    where: { category: { code: TABLET_CATEGORY_CODE }, status: { notIn: ["retired", "lost", "transferred"] }, },
+    select: { assetId: true, mobileDetails: { select: { numberLabel: true } } },
   });
   const key = tabletNameKey(name);
-  // เทียบกับชื่อที่แสดงจริง (deviceName หรือ NO จากทะเบียนเดิม) ไม่ใช่แค่ deviceName
-  const dup = rows.find((r) => { const n = effectiveTabletName(r.deviceName, r.mobileDetails?.numberLabel); return n && tabletNameKey(n) === key; });
-  return dup ? `Tablet Name "${name}" ถูกใช้แล้ว (เครื่อง ${dup.assetId})` : null;
+  const dup = rows.find((r) => { const n = r.mobileDetails?.numberLabel; return n && tabletNameKey(n) === key; });
+  return dup ? `NO "${name}" ถูกใช้แล้ว (เครื่อง ${dup.assetId})` : null;
 }
 
-export async function addTablet(input: { serialNumber: string; deviceName?: string | null; brand?: string | null }): Promise<TabletActionResult> {
+export async function addTablet(input: { serialNumber: string; numberLabel?: string | null; brand?: string | null }): Promise<TabletActionResult> {
   try {
     const op = await requireCap("asset:create");
     const serialNumber = input.serialNumber?.trim();
     if (!serialNumber) return { success: false, error: "กรุณากรอก Serial Number" };
     if (serialNumber.length > 100) return { success: false, error: "Serial Number ยาวเกินไป" };
-    const deviceName = input.deviceName?.trim() || null;
-    if (deviceName) {
-      const bad = await tabletNameProblem(deviceName);
+    const numberLabel = input.numberLabel?.trim() || null;
+    if (numberLabel) {
+      const bad = await tabletNoProblem(numberLabel);
       if (bad) return { success: false, error: bad };
     }
     const dup = await prisma.asset.findFirst({
@@ -307,28 +306,8 @@ export async function addTablet(input: { serialNumber: string; deviceName?: stri
       select: { assetId: true },
     });
     if (dup) return { success: false, error: `Serial Number นี้มีในระบบแล้ว (เครื่อง ${dup.assetId})` };
-    const created = await provisionTabletAsset(prisma, { serialNumber, deviceName, brand: input.brand, email: op.email });
+    const created = await provisionTabletAsset(prisma, { serialNumber, numberLabel, brand: input.brand, email: op.email });
     await logAudit({ entity: "asset", entityId: created.assetId, entityRef: created.assetCode, action: "create", byEmail: op.email ?? null, summary: `เพิ่ม Tablet ใหม่ S/N ${serialNumber}` });
-    revalidateTablets();
-    return { success: true };
-  } catch (e) {
-    return { success: false, error: (e as Error).message };
-  }
-}
-
-/** แก้ Tablet Name (01 … 30) ของเครื่อง — ไม่ซ้ำกับเครื่องอื่น */
-export async function renameTablet(input: { assetId: number; name: string }): Promise<TabletActionResult> {
-  try {
-    const op = await requireCap("asset:update");
-    const name = input.name?.trim();
-    if (!name) return { success: false, error: "กรุณากรอก Tablet Name" };
-    const asset = await prisma.asset.findFirst({ where: { id: input.assetId, category: { code: TABLET_CATEGORY_CODE } }, select: { id: true, assetId: true, deviceName: true } });
-    if (!asset) return { success: false, error: "ไม่พบเครื่องนี้" };
-    if (asset.deviceName === name) return { success: true };
-    const bad = await tabletNameProblem(name, asset.id);
-    if (bad) return { success: false, error: bad };
-    await prisma.asset.update({ where: { id: asset.id }, data: { deviceName: name } });
-    await logAudit({ entity: "asset", entityId: asset.id, entityRef: asset.assetId, action: "update", byEmail: op.email ?? null, summary: `เปลี่ยน Tablet Name ${asset.deviceName ?? "-"} → ${name}` });
     revalidateTablets();
     return { success: true };
   } catch (e) {

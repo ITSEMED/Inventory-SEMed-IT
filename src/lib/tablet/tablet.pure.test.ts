@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deriveTabletStatus, naturalCompare, nextTabletName, rollupCheckout, sortTablets, tabletDisplayName, tabletNameKey, effectiveTabletName } from "./status.pure";
+import { deriveTabletStatus, naturalCompare, nextTabletName, rollupCheckout, sortTablets, tabletDisplayName, tabletNameKey } from "./status.pure";
 import { declaredTotal, matchTabletNames, parseThaiDate, sanitizeReading } from "./vision.pure";
 import { buildCommandParams, isTabletCommand, isValidApkUrl, isValidPackageName, TABLET_COMMANDS } from "./commands";
 
@@ -29,21 +29,14 @@ test("เรียงตามสถานะ: ใช้งานอยู่ �
   assert.deepEqual(sortTablets(rows, "status").map((r) => r.status), ["PENDING", "WAIT", "AVAILABLE"]);
 });
 
-test("Tablet Name: เรียงตามชื่อ 01..30 · ไม่มีชื่อใช้รหัสทรัพย์สิน", () => {
-  const rows = [{ number: "07001003", name: "10", status: "AVAILABLE" as const }, { number: "07001001", name: "02", status: "AVAILABLE" as const }, { number: "07001002", name: null, status: "AVAILABLE" as const }];
-  assert.deepEqual(sortTablets(rows, "number_asc").map((r) => r.name), ["02", "10", null]);
+test("NO: เรียงตามเลข 01..30 · ไม่มี NO ใช้รหัสทรัพย์สิน", () => {
+  const rows = [{ number: "07001003", no: "10", status: "AVAILABLE" as const }, { number: "07001001", no: "02", status: "AVAILABLE" as const }, { number: "07001002", no: null, status: "AVAILABLE" as const }];
+  assert.deepEqual(sortTablets(rows, "number_asc").map((r) => r.no), ["02", "10", null]);
   assert.equal(tabletDisplayName(" 05 ", "07001001"), "05");
   assert.equal(tabletDisplayName(null, "07001001"), "07001001");
 });
 
-test("Tablet Name: ไม่มีชื่อใช้ NO ของข้อมูลเฉพาะแท็บเล็ต", () => {
-  assert.equal(effectiveTabletName("05", "11"), "05");
-  assert.equal(effectiveTabletName(null, " 11 "), "11");
-  assert.equal(effectiveTabletName("  ", "11"), "11");
-  assert.equal(effectiveTabletName(null, null), null);
-});
-
-test("ชื่อถัดไปที่ว่าง และเทียบชื่อซ้ำ", () => {
+test("NO ถัดไปที่ว่าง และเทียบ NO ซ้ำ", () => {
   assert.equal(nextTabletName([]), "01");
   assert.equal(nextTabletName(["01", "02", "04", "Tablet X"]), "03");
   assert.equal(nextTabletName(["1", "2"]), "03");
@@ -110,21 +103,12 @@ test("sanitizeReading: ตัดค่าแปลกจาก AI", () => {
   assert.deepEqual(sanitizeReading("junk").tabletNumbers, []);
 });
 
-test("จับคู่เลขในรูปด้วย NO เป็นหลัก แม้ชื่อเครื่องเป็นอย่างอื่น", () => {
+test("จับคู่เลขในรูปกับ NO ของเครื่อง", () => {
   const cards = [
-    { id: 1, number: "07001001", name: "Tablet ABC123", noLabel: "11", status: "AVAILABLE" as const },
-    { id: 2, number: "07001002", name: "11", noLabel: "12", status: "AVAILABLE" as const },
-  ];
-  const m = matchTabletNames(["11", "12"], cards);
-  assert.deepEqual(m.matched.map((c) => c.id), [1, 2]);
-});
-
-test("จับคู่เลขในรูปกับ Tablet Name", () => {
-  const cards = [
-    { id: 1, number: "07001001", name: "02", status: "AVAILABLE" as const },
-    { id: 2, number: "07001002", name: "11", status: "PENDING" as const },
-    { id: 3, number: "07001003", name: "30", status: "AVAILABLE" as const },
-    { id: 4, number: "07001004", name: null, status: "AVAILABLE" as const },
+    { id: 1, number: "07001001", no: "02", status: "AVAILABLE" as const },
+    { id: 2, number: "07001002", no: "11", status: "PENDING" as const },
+    { id: 3, number: "07001003", no: "30", status: "AVAILABLE" as const },
+    { id: 4, number: "07001004", no: null, status: "AVAILABLE" as const },
   ];
   const m = matchTabletNames(["2", "11", "30", "99", "02", "7001004"], cards);
   assert.deepEqual(m.matched.map((c) => c.id), [1, 3]);

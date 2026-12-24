@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { todayISOInThailand } from "@/lib/utils";
 import { TABLET_CATEGORY_CODE } from "./provision";
-import { deriveTabletStatus, naturalCompare, effectiveTabletName, rollupCheckout, tabletDisplayName } from "./status.pure";
+import { deriveTabletStatus, naturalCompare, rollupCheckout, tabletDisplayName } from "./status.pure";
 import type { TabletCardRow, TabletCheckoutRow } from "./view-types";
 
 /** คอลัมน์ `@db.Date` อ่านกลับมาเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเป็น yyyy-mm-dd ได้ตรง ๆ */
@@ -21,7 +21,7 @@ export async function loadTabletCards(): Promise<TabletCardRow[]> {
   const assets = await prisma.asset.findMany({
     where: { category: { code: TABLET_CATEGORY_CODE }, status: { notIn: ["retired", "lost", "transferred"] } },
     select: {
-      id: true, assetId: true, deviceName: true, brand: true, serialNo: true, status: true,
+      id: true, assetId: true, brand: true, serialNo: true, status: true,
       mobileDetails: { select: { numberLabel: true } },
       tabletDevice: {
         select: {
@@ -38,7 +38,7 @@ export async function loadTabletCards(): Promise<TabletCardRow[]> {
       const loan = a.loans[0] ?? null;
       const d = a.tabletDevice;
       return {
-        id: a.id, number: a.assetId, name: effectiveTabletName(a.deviceName, a.mobileDetails?.numberLabel), noLabel: a.mobileDetails?.numberLabel?.trim() || null, brand: a.brand,
+        id: a.id, number: a.assetId, no: a.mobileDetails?.numberLabel?.trim() || null, brand: a.brand,
         serialNumber: d?.serialNumber ?? a.serialNo ?? null,
         status: deriveTabletStatus({ assetStatus: a.status, hasActiveLoan: !!loan }),
         borrower: loan?.borrowerName ?? null,
@@ -53,7 +53,7 @@ export async function loadTabletCards(): Promise<TabletCardRow[]> {
         },
       };
     })
-    .sort((x, y) => naturalCompare(tabletDisplayName(x.name, x.number), tabletDisplayName(y.name, y.number)));
+    .sort((x, y) => naturalCompare(tabletDisplayName(x.no, x.number), tabletDisplayName(y.no, y.number)));
 }
 
 /** รายการเบิกของแท็บเล็ต — รวมใบยืมที่ใช้ requestGroupToken เดียวกันเป็น 1 รายการ (เบิกหลายเครื่องในคราวเดียว) */
@@ -66,7 +66,7 @@ export async function loadTabletCheckouts(): Promise<TabletCheckoutRow[]> {
     select: {
       id: true, loanNo: true, status: true, requestGroupToken: true, borrowerName: true, note: true, startDate: true, endDate: true,
       createdAt: true, createdByEmail: true, returnedAt: true, returnedByName: true, returnedNote: true, returnedCondition: true, handoverAccessories: true,
-      asset: { select: { assetId: true, deviceName: true, mobileDetails: { select: { numberLabel: true } } } },
+      asset: { select: { assetId: true, mobileDetails: { select: { numberLabel: true } } } },
     },
   });
   const groups = new Map<string, typeof loans>();
@@ -89,7 +89,7 @@ export async function loadTabletCheckouts(): Promise<TabletCheckoutRow[]> {
       returnedAt: returned?.returnedAt ? dateOnly(returned.returnedAt) : null, returnedBy: returned?.returnedByName ?? null, returnNote: returned?.returnedNote ?? null,
       rollup, overdue: rollup === "PENDING" && dateOnly(first.endDate) < today,
       tablets: ls
-        .map((l) => ({ loanId: l.id, loanNo: l.loanNo, assetCode: l.asset.assetId, label: tabletDisplayName(effectiveTabletName(l.asset.deviceName, l.asset.mobileDetails?.numberLabel), l.asset.assetId), status: l.status, hasProblem: l.returnedCondition === "damaged" }))
+        .map((l) => ({ loanId: l.id, loanNo: l.loanNo, assetCode: l.asset.assetId, label: tabletDisplayName(l.asset.mobileDetails?.numberLabel, l.asset.assetId), status: l.status, hasProblem: l.returnedCondition === "damaged" }))
         .sort((a, b) => naturalCompare(a.label, b.label)),
     });
   }

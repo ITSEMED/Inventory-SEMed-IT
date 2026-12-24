@@ -133,7 +133,7 @@ export function TabletHistory({ checkouts, isAdmin }: { checkouts: TabletCheckou
     <>
       <DataTable
         data={checkouts} columns={columns} getRowKey={(r) => r.key}
-        searchPlaceholder="ค้นหา Tablet Name บริษัท ผู้เบิก" searchText={(r) => `${r.tablets.map((t) => `${t.label} ${t.assetCode} ${t.loanNo}`).join(" ")} ${r.company} ${r.createdBy ?? ""} ${r.notes ?? ""}`}
+        searchPlaceholder="ค้นหาเลข NO บริษัท ผู้เบิก" searchText={(r) => `${r.tablets.map((t) => `${t.label} ${t.assetCode} ${t.loanNo}`).join(" ")} ${r.company} ${r.createdBy ?? ""} ${r.notes ?? ""}`}
         statusOf={(r) => r.rollup}
         statusFilters={[
           { key: "all", label: "ทั้งหมด", count: checkouts.length },
