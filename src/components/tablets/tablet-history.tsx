@@ -62,7 +62,7 @@ function EditCheckoutDialog({ row, onClose }: { row: TabletCheckoutRow | null; o
     <>
     <Dialog open={row != null} onOpenChange={(o) => { if (!busy) guardClose(o, (v) => { if (!v) onClose(); }); }}>
       <DialogContent className={NX_DLG}>
-        <DialogHeader><DialogTitle>แก้ไขรายการเบิก ({row?.tablets.map((t) => t.assetCode).join(", ")})</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>แก้ไขรายการเบิก ({row?.tablets.map((t) => t.label).join(", ")})</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="contents" noValidate>
           <div className="grid gap-3">
             <Field label="บริษัท" required error={errors.company}><Input value={company} onChange={(e) => setCompany(e.target.value)} /></Field>
@@ -94,7 +94,7 @@ export function TabletHistory({ checkouts, isAdmin }: { checkouts: TabletCheckou
   async function cancel(row: TabletCheckoutRow) {
     if (!row.groupToken) return;
     const ok = await confirm({
-      title: `ยกเลิกรายการเบิก ${row.tablets.map((t) => t.assetCode).join(", ")}?`,
+      title: `ยกเลิกรายการเบิก ${row.tablets.map((t) => t.label).join(", ")}?`,
       description: "ใบยืมจะถูกตั้งเป็น “ยกเลิก” (ไม่ลบหลักฐาน) และเครื่องที่ยังไม่คืนจะกลับเป็น “ว่าง” ทันที",
       confirmLabel: "ยกเลิกรายการเบิก", tone: "destructive",
     });
@@ -105,8 +105,8 @@ export function TabletHistory({ checkouts, isAdmin }: { checkouts: TabletCheckou
   }
 
   const columns: Column<TabletCheckoutRow>[] = [
-    { key: "tablets", label: "เครื่อง", sortable: true, sortValue: (r) => r.tablets[0]?.assetCode ?? "", filterText: (r) => r.tablets.map((t) => t.assetCode).join(" "),
-      render: (r) => <span className="break-words">{r.tablets.map((t) => t.assetCode).join(", ")}</span> },
+    { key: "tablets", label: "เครื่อง", sortable: true, sortValue: (r) => r.tablets[0]?.label ?? "", filterText: (r) => r.tablets.map((t) => `${t.label} ${t.assetCode}`).join(" "),
+      render: (r) => <span className="break-words">{r.tablets.map((t) => t.label).join(", ")}</span> },
     { key: "company", label: "บริษัท", sortable: true, sortValue: (r) => r.company, filterText: (r) => r.company, render: (r) => <span className="break-words">{r.company}</span> },
     { key: "by", label: "ผู้เบิก", sortValue: (r) => r.createdBy ?? "", filterText: (r) => r.createdBy ?? "", render: (r) => <span className="break-all text-xs">{r.createdBy ?? "-"}</span> },
     { key: "period", label: "วันที่", sortable: true, sortValue: (r) => r.startDate, filterText: (r) => `${r.startDate} ${r.endDate}`,
@@ -120,8 +120,8 @@ export function TabletHistory({ checkouts, isAdmin }: { checkouts: TabletCheckou
       key: "actions", label: "จัดการ", fixed: true,
       render: (r: TabletCheckoutRow) => r.groupToken && r.rollup === "PENDING" ? (
         <div className="flex gap-1">
-          <Button type="button" size="sm" variant="outline" className="gap-1" onClick={(e) => { e.stopPropagation(); setEditing(r); }} aria-label={`แก้ไขรายการเบิก ${r.tablets.map((t) => t.assetCode).join(", ")}`}><Pencil className="h-3.5 w-3.5" aria-hidden="true" />แก้ไข</Button>
-          <Button type="button" size="sm" variant="destructive" onClick={(e) => { e.stopPropagation(); void cancel(r); }} aria-label={`ยกเลิกรายการเบิก ${r.tablets.map((t) => t.assetCode).join(", ")}`}>ยกเลิก</Button>
+          <Button type="button" size="sm" variant="outline" className="gap-1" onClick={(e) => { e.stopPropagation(); setEditing(r); }} aria-label={`แก้ไขรายการเบิก ${r.tablets.map((t) => t.label).join(", ")}`}><Pencil className="h-3.5 w-3.5" aria-hidden="true" />แก้ไข</Button>
+          <Button type="button" size="sm" variant="destructive" onClick={(e) => { e.stopPropagation(); void cancel(r); }} aria-label={`ยกเลิกรายการเบิก ${r.tablets.map((t) => t.label).join(", ")}`}>ยกเลิก</Button>
         </div>
       ) : <span className="text-xs text-muted-foreground">-</span>,
     } satisfies Column<TabletCheckoutRow>] : []),
@@ -133,7 +133,7 @@ export function TabletHistory({ checkouts, isAdmin }: { checkouts: TabletCheckou
     <>
       <DataTable
         data={checkouts} columns={columns} getRowKey={(r) => r.key}
-        searchPlaceholder="ค้นหาเลขเครื่อง บริษัท ผู้เบิก" searchText={(r) => `${r.tablets.map((t) => `${t.assetCode} ${t.loanNo}`).join(" ")} ${r.company} ${r.createdBy ?? ""} ${r.notes ?? ""}`}
+        searchPlaceholder="ค้นหา Tablet Name บริษัท ผู้เบิก" searchText={(r) => `${r.tablets.map((t) => `${t.label} ${t.assetCode} ${t.loanNo}`).join(" ")} ${r.company} ${r.createdBy ?? ""} ${r.notes ?? ""}`}
         statusOf={(r) => r.rollup}
         statusFilters={[
           { key: "all", label: "ทั้งหมด", count: checkouts.length },

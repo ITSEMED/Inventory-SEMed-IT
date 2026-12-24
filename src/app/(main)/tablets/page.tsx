@@ -3,11 +3,14 @@ import { viewGate } from "@/components/layout/require-view";
 import { RealtimeRefresh } from "@/components/realtime/realtime-refresh";
 import { hasCap, getOperator } from "@/lib/actions/_session";
 import { isFcmConfigured } from "@/lib/tablet/fcm";
+import { isTabletVisionConfigured } from "@/lib/tablet/vision";
 import { loadTabletCards, loadTabletCheckouts, serverNowMs } from "@/lib/tablet/queries";
 import { todayISOInThailand } from "@/lib/utils";
 import { TabletsView } from "@/components/tablets/tablets-view";
 
 export const dynamic = "force-dynamic";
+/** อ่านรูปด้วย AI ใช้เวลาหลายวินาที — ขยายเพดานเวลา server action ของหน้านี้ */
+export const maxDuration = 60;
 
 export default async function TabletsPage() {
   const denied = await viewGate("asset:view");
@@ -21,7 +24,7 @@ export default async function TabletsPage() {
       <RealtimeRefresh topics={["tablets"]} />
       <TabletsView
         cards={cards} checkouts={checkouts} today={todayISOInThailand()} nowMs={serverNowMs()}
-        canWrite={canWrite} canCreate={canCreate} isAdmin={operator.isSystemAdmin} fcmReady={isFcmConfigured()}
+        canWrite={canWrite} canCreate={canCreate} isAdmin={operator.isSystemAdmin} fcmReady={isFcmConfigured()} visionReady={isTabletVisionConfigured()}
       />
     </PageShell>
   );

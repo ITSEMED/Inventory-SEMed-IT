@@ -58,7 +58,7 @@ export function TabletReturnForm({ checkouts, canWrite }: { checkouts: TabletChe
           <Select value={key} onChange={(e) => { setKey(e.target.value); setItems({}); setErrors({}); }}>
             <option value="">เลือกรายการเบิก…</option>
             {pending.map((c) => (
-              <option key={c.key} value={c.key}>{`${c.company} · ${c.tablets.map((t) => t.assetCode).join(", ")} · ที่ชาร์จ ${c.chargers} · ${c.startDate}`}</option>
+              <option key={c.key} value={c.key}>{`${c.company} · ${c.tablets.map((t) => t.label).join(", ")} · ที่ชาร์จ ${c.chargers} · ${c.startDate}`}</option>
             ))}
           </Select>
         </Field>
@@ -77,7 +77,7 @@ export function TabletReturnForm({ checkouts, canWrite }: { checkouts: TabletChe
                 return (
                   <li key={t.loanId} className="min-w-0 rounded-xl border border-border-strong p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="min-w-0 truncate font-medium">{t.assetCode}<span className="ml-2 text-xs text-muted-foreground">{t.label !== t.assetCode ? t.label : ""}</span></span>
+                      <span className="min-w-0 truncate font-medium">{t.label}<span className="ml-2 text-xs text-muted-foreground">{t.label !== t.assetCode ? t.assetCode : ""}</span></span>
                       <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-0">
                         <input type="checkbox" role="switch" checked={s.hasProblem} onChange={(e) => patch(t.loanId, { hasProblem: e.target.checked })} className="h-5 w-5 accent-[hsl(var(--destructive))]" />
                         มีปัญหา
