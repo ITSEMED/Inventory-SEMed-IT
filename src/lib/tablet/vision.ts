@@ -52,10 +52,11 @@ export async function readCheckoutPhotos(imagesBase64Jpeg: string[]): Promise<{ 
       signal: AbortSignal.timeout(55_000),
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 2000,
+        max_tokens: 4000,
         system: SYSTEM,
         tools: [{ name: TOOL, description: "ส่งผลที่อ่านได้จากรูปถ่ายการเบิก Tablet", input_schema: SCHEMA }],
-        tool_choice: { type: "tool", name: TOOL },
+        // โมเดลรุ่นนี้ไม่รองรับ tool_choice แบบบังคับ (type "tool"/"any") — ใช้ auto แล้วให้ SYSTEM สั่งให้เรียกเครื่องมือ
+        tool_choice: { type: "auto" },
         messages: [{
           role: "user",
           content: [
