@@ -16,25 +16,26 @@ export const TABLET_CATEGORY_CODE = "07";
  */
 export async function provisionTabletAsset(
   db: PrismaClient,
-  input: { serialNumber: string; deviceName?: string | null; brand?: string | null; series?: string | null; siteId?: number | null; fcmToken?: string | null; email?: string | null },
+  input: { serialNumber: string; numberLabel?: string | null; brand?: string | null; series?: string | null; siteId?: number | null; fcmToken?: string | null; email?: string | null },
 ): Promise<{ assetId: number; assetCode: string }> {
   const category = await db.assetCategory.findUnique({ where: { code: TABLET_CATEGORY_CODE }, select: { id: true } });
   if (!category) throw new Error("ไม่พบหมวดแท็บเล็ต (07) ในระบบ");
   const prefix = String(parseInt(TABLET_CATEGORY_CODE, 10));
   for (let attempt = 0; ; attempt++) {
-    const rows = await db.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true, previousAssetIds: true, deviceName: true } });
+    const rows = await db.asset.findMany({ where: { categoryId: category.id }, select: { assetId: true, previousAssetIds: true, mobileDetails: { select: { numberLabel: true } } } });
     const assetCode = computeNextAssetId(prefix, rows.flatMap((r) => [r.assetId, ...r.previousAssetIds]));
     try {
       const created = await db.asset.create({
         data: {
           assetId: assetCode, categoryId: category.id, serialNo: input.serialNumber,
-          // ไม่ระบุชื่อ = ออก Tablet Name ถัดไปที่ว่าง (01, 02 … 30) ให้เอง
-          deviceName: input.deviceName?.trim() || nextTabletName(rows.map((r) => r.deviceName)),
+          deviceName: `Tablet ${input.serialNumber}`,
           brand: input.brand?.trim() || null, series: input.series?.trim() || null,
           siteId: input.siteId ?? null,
           // เข้าระบบเป็นเครื่อง "สำรอง" = ว่างพร้อมเบิก (สถานะ ว่าง/ใช้งาน/รอตรวจสอบ คำนวณจากใบยืม ไม่เก็บซ้ำ)
           status: "spare", isLoanable: true,
           dateAdded: new Date(), pmRequired: true,
+          // "NO" = เลขบนป้ายมุมเครื่อง — ไม่ระบุ = ออกเลขถัดไปที่ว่าง (01, 02 … 30) ให้เอง
+          mobileDetails: { create: { numberLabel: input.numberLabel?.trim() || nextTabletName(rows.map((r) => r.mobileDetails?.numberLabel)) } },
           tabletDevice: { create: { serialNumber: input.serialNumber, fcmToken: input.fcmToken ?? null } },
         },
         select: { id: true },

@@ -27,18 +27,18 @@ export function naturalCompare(a: string, b: string): number {
   return a.localeCompare(b, "th", { numeric: true, sensitivity: "base" });
 }
 
-/** ชื่อที่แสดง = Tablet Name (01, 02 … 30) ถ้ายังไม่ตั้งใช้รหัสทรัพย์สินแทน */
-export function tabletDisplayName(name: string | null | undefined, assetCode: string): string {
-  return name?.trim() || assetCode;
+/** ชื่อที่แสดง = "NO" ของเครื่อง (01, 02 … 30) ถ้าไม่มีใช้รหัสทรัพย์สินแทน */
+export function tabletDisplayName(no: string | null | undefined, assetCode: string): string {
+  return no?.trim() || assetCode;
 }
 
-/** คีย์เทียบชื่อซ้ำ: ตัวเลขล้วนเทียบตามค่า ("1" = "01") นอกนั้นไม่สนตัวพิมพ์ */
+/** คีย์เทียบ NO: ตัวเลขล้วนเทียบตามค่า ("1" = "01") นอกนั้นไม่สนตัวพิมพ์ */
 export function tabletNameKey(name: string): string {
   const t = name.trim();
   return /^\d+$/.test(t) ? String(parseInt(t, 10)) : t.toLowerCase();
 }
 
-/** ชื่อถัดไปที่ว่าง: เลขน้อยสุดที่ยังไม่มีคนใช้ เติม 0 นำหน้าให้ครบ 2 หลัก (01, 02 … 30) */
+/** NO ถัดไปที่ว่าง: เลขน้อยสุดที่ยังไม่มีคนใช้ เติม 0 นำหน้าให้ครบ 2 หลัก (01, 02 … 30) */
 export function nextTabletName(existing: (string | null | undefined)[]): string {
   const used = new Set(existing.filter((n): n is string => !!n?.trim()).map(tabletNameKey));
   let n = 1;
@@ -51,9 +51,9 @@ export type TabletSortKey = "number_asc" | "number_desc" | "status";
 /** ใช้งานอยู่ → รอตรวจสอบ → ว่าง (ตามสเปกเดิม) */
 const STATUS_ORDER: Record<TabletStatus, number> = { PENDING: 0, WAIT: 1, AVAILABLE: 2 };
 
-export function sortTablets<T extends { number: string; name?: string | null; status: TabletStatus }>(rows: T[], key: TabletSortKey): T[] {
+export function sortTablets<T extends { number: string; no?: string | null; status: TabletStatus }>(rows: T[], key: TabletSortKey): T[] {
   const out = [...rows];
-  const label = (r: T) => tabletDisplayName(r.name, r.number);
+  const label = (r: T) => tabletDisplayName(r.no, r.number);
   if (key === "number_desc") return out.sort((a, b) => naturalCompare(label(b), label(a)));
   if (key === "status") return out.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || naturalCompare(label(a), label(b)));
   return out.sort((a, b) => naturalCompare(label(a), label(b)));

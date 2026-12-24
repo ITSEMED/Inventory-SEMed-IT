@@ -65,8 +65,8 @@ export function TabletPhotoScan({ cards, onApply }: { cards: TabletCardRow[]; on
     const declared = declaredTotal(reading.papers);
     if (!reading.company) warnings.push("อ่านชื่อบริษัทจากกระดาษไม่ได้ — กรอกเอง");
     if (!reading.date) warnings.push(reading.dateText ? `แปลงวันที่ “${reading.dateText}” ไม่ได้ — ใช้วันนี้แทน ตรวจวันที่อีกครั้ง` : "ไม่พบวันที่บนกระดาษ — ใช้วันนี้แทน");
-    if (match.notFound.length) warnings.push(`ไม่มี Tablet Name เหล่านี้ในระบบ: ${match.notFound.join(", ")} (อ่านผิด หรือยังไม่ได้ตั้งชื่อเครื่อง?)`);
-    if (match.unavailable.length) warnings.push(`เบิกไม่ได้เพราะไม่ว่าง: ${match.unavailable.map((c) => `${tabletDisplayName(c.name, c.number)} (${c.status === "PENDING" ? "ใช้งานอยู่" : "รอตรวจสอบ"})`).join(", ")}`);
+    if (match.notFound.length) warnings.push(`ไม่มีเครื่องหมายเลข (NO) เหล่านี้ในระบบ: ${match.notFound.join(", ")} (อ่านผิด หรือยังไม่ได้กรอก NO ของเครื่อง?)`);
+    if (match.unavailable.length) warnings.push(`เบิกไม่ได้เพราะไม่ว่าง: ${match.unavailable.map((c) => `${tabletDisplayName(c.no, c.number)} (${c.status === "PENDING" ? "ใช้งานอยู่" : "รอตรวจสอบ"})`).join(", ")}`);
     if (match.duplicates.length) warnings.push(`เลขที่อ่านซ้ำ (นับครั้งเดียว): ${match.duplicates.join(", ")}`);
     if (reading.unreadable > 0) warnings.push(`มีป้ายที่อ่านเลขไม่ออก/ถูกบัง ${reading.unreadable} เครื่อง — ติ๊กเพิ่มเองจากรายการด้านล่าง`);
     if (declared != null && declared !== read + reading.unreadable) warnings.push(`กระดาษเขียนรวม ${declared} เครื่อง แต่อ่านเลขได้ ${read}${reading.unreadable ? ` + อ่านไม่ออก ${reading.unreadable}` : ""} เครื่อง — เทียบกับรูปอีกครั้ง`);
@@ -112,7 +112,7 @@ export function TabletPhotoScan({ cards, onApply }: { cards: TabletCardRow[]; on
             <dl className="grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)] gap-x-3 gap-y-1">
               <dt className="text-muted-foreground">บริษัท</dt><dd className="min-w-0 break-words">{reading.company ?? "-"}</dd>
               <dt className="text-muted-foreground">วันที่</dt><dd>{reading.date ? `${reading.date}${reading.dateText ? ` (กระดาษ: ${reading.dateText})` : ""}` : "-"}</dd>
-              <dt className="text-muted-foreground">เครื่อง</dt><dd className="min-w-0 break-words">{match.matched.length ? match.matched.map((c) => tabletDisplayName(c.name, c.number)).join(", ") : "-"}</dd>
+              <dt className="text-muted-foreground">เครื่อง</dt><dd className="min-w-0 break-words">{match.matched.length ? match.matched.map((c) => tabletDisplayName(c.no, c.number)).join(", ") : "-"}</dd>
               {reading.papers.length > 0 && <><dt className="text-muted-foreground">กระดาษ</dt><dd className="min-w-0 break-words">{reading.papers.map((p) => p.text).join(" | ")}</dd></>}
             </dl>
             {warnings.length > 0 && (

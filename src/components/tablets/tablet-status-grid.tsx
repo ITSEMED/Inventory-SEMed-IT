@@ -49,7 +49,7 @@ function AddTabletDialog({ open, onOpenChange, suggestedName }: { open: boolean;
     e.preventDefault();
     if (!serial.trim()) { setErr("กรุณากรอก Serial Number"); return; }
     setPending(true);
-    const r = await addTablet({ serialNumber: serial, deviceName: name, brand });
+    const r = await addTablet({ serialNumber: serial, numberLabel: name, brand });
     setPending(false);
     if (!r.success) { setErr(r.error ?? "เพิ่มเครื่องไม่สำเร็จ"); return; }
     toast.success("เพิ่มเครื่องใหม่แล้ว (สถานะ ว่าง)");
@@ -64,7 +64,7 @@ function AddTabletDialog({ open, onOpenChange, suggestedName }: { open: boolean;
         <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             <Field label="Serial Number" required error={err ?? undefined} id="f-serial"><Input value={serial} onChange={(e) => { setSerial(e.target.value); setErr(null); }} autoComplete="off" /></Field>
-            <Field label="Tablet Name" hint={`เว้นว่าง = ใช้ ${suggestedName} (เลขถัดไปที่ว่าง)`}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={suggestedName} maxLength={30} autoComplete="off" /></Field>
+            <Field label="NO" hint={`เลขบนป้ายมุมเครื่อง · เว้นว่าง = ใช้ ${suggestedName} (เลขถัดไปที่ว่าง)`}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={suggestedName} maxLength={10} autoComplete="off" /></Field>
             <Field label="ยี่ห้อ" hint="ไม่บังคับ"><Input value={brand} onChange={(e) => setBrand(e.target.value)} /></Field>
             <p className="text-xs text-muted-foreground">เครื่องที่เปิดแอปควบคุมบนเครื่องครั้งแรกจะถูกเพิ่มเข้ามาเองอัตโนมัติ ไม่ต้องกรอกที่นี่</p>
           </div>
@@ -99,7 +99,7 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
 
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const list = cards.filter((c) => (filter === "all" || c.status === filter) && (!term || [c.number, c.name, c.serialNumber, c.borrower, c.brand].some((v) => v?.toLowerCase().includes(term))));
+    const list = cards.filter((c) => (filter === "all" || c.status === filter) && (!term || [c.number, c.no, c.serialNumber, c.borrower, c.brand].some((v) => v?.toLowerCase().includes(term))));
     return sortTablets(list, sort);
   }, [cards, q, filter, sort]);
 
@@ -116,11 +116,11 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-56">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา Tablet Name (เช่น 05) S/N ผู้เบิก" className="pl-9" aria-label="ค้นหา Tablet" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาเลข NO (เช่น 05) S/N ผู้เบิก" className="pl-9" aria-label="ค้นหา Tablet" />
         </div>
         <Select value={sort} onChange={(e) => setSort(e.target.value as TabletSortKey)} aria-label="เรียงลำดับ" className="w-48">
-          <option value="number_asc">Tablet Name น้อย → มาก</option>
-          <option value="number_desc">Tablet Name มาก → น้อย</option>
+          <option value="number_asc">NO น้อย → มาก</option>
+          <option value="number_desc">NO มาก → น้อย</option>
           <option value="status">ตามสถานะ</option>
         </Select>
         {canCreate && <Button type="button" variant="primary" size="sm" className="gap-1.5" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />เพิ่มเครื่อง</Button>}
@@ -143,8 +143,8 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
         <ul className="grid grid-cols-1 gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
           {rows.map((c) => {
             const tone = STATUS_TONE[c.status];
-            const title = tabletDisplayName(c.name, c.number);
-            const subtitle = [c.name?.trim() ? c.number : null, c.serialNumber].filter(Boolean).join(" · ");
+            const title = tabletDisplayName(c.no, c.number);
+            const subtitle = [c.no ? c.number : null, c.serialNumber].filter(Boolean).join(" · ");
             const online = c.device?.lastCheckinAt ?? null;
             return (
               <li key={c.id} className="min-w-0">
@@ -183,7 +183,7 @@ export function TabletStatusGrid({ cards, nowMs, canWrite, canCreate, isAdmin, f
       )}
 
       <TabletDetailDialog key={open?.id ?? "none"} tablet={open} open={open != null} onOpenChange={(o) => { if (!o) setOpenId(null); }} canWrite={canWrite} isAdmin={isAdmin} fcmReady={fcmReady} />
-      <AddTabletDialog open={adding} onOpenChange={setAdding} suggestedName={nextTabletName(cards.map((c) => c.name))} />
+      <AddTabletDialog open={adding} onOpenChange={setAdding} suggestedName={nextTabletName(cards.map((c) => c.no))} />
     </div>
   );
 }
