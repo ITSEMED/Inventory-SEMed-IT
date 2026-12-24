@@ -110,6 +110,15 @@ test("sanitizeReading: ตัดค่าแปลกจาก AI", () => {
   assert.deepEqual(sanitizeReading("junk").tabletNumbers, []);
 });
 
+test("จับคู่เลขในรูปด้วย NO เป็นหลัก แม้ชื่อเครื่องเป็นอย่างอื่น", () => {
+  const cards = [
+    { id: 1, number: "07001001", name: "Tablet ABC123", noLabel: "11", status: "AVAILABLE" as const },
+    { id: 2, number: "07001002", name: "11", noLabel: "12", status: "AVAILABLE" as const },
+  ];
+  const m = matchTabletNames(["11", "12"], cards);
+  assert.deepEqual(m.matched.map((c) => c.id), [1, 2]);
+});
+
 test("จับคู่เลขในรูปกับ Tablet Name", () => {
   const cards = [
     { id: 1, number: "07001001", name: "02", status: "AVAILABLE" as const },

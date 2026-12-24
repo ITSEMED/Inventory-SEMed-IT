@@ -53,7 +53,7 @@ export function sanitizeReading(raw: unknown): PhotoReading {
   return { company: str(r.company, 150), dateText, date: parseThaiDate(dateText), papers, tabletNumbers, unreadable: un, notes: str(r.notes, 300) };
 }
 
-export type MatchCard = { id: number; number: string; name: string | null; status: TabletStatus };
+export type MatchCard = { id: number; number: string; name: string | null; noLabel?: string | null; status: TabletStatus };
 export type TabletMatch = {
   /** เครื่องที่ว่างและตรงชื่อ — ติ๊กให้ในฟอร์มได้ */
   matched: MatchCard[];
@@ -67,7 +67,9 @@ export type TabletMatch = {
 
 export function matchTabletNames(names: string[], cards: MatchCard[]): TabletMatch {
   const byKey = new Map<string, MatchCard>();
+  // เลขบนป้ายมุมเครื่องคือ "NO" — จับคู่ด้วย NO เป็นหลัก (ทับชื่ออื่นที่บังเอิญซ้ำ) แล้วค่อยใช้ Tablet Name เป็นตัวสำรอง
   for (const c of cards) if (c.name?.trim()) byKey.set(tabletNameKey(c.name), c);
+  for (const c of cards) if (c.noLabel?.trim()) byKey.set(tabletNameKey(c.noLabel), c);
   const seen = new Set<string>();
   const out: TabletMatch = { matched: [], unavailable: [], notFound: [], duplicates: [] };
   for (const n of names) {

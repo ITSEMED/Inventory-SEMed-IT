@@ -65,7 +65,7 @@ export function TabletPhotoScan({ cards, onApply }: { cards: TabletCardRow[]; on
     const declared = declaredTotal(reading.papers);
     if (!reading.company) warnings.push("อ่านชื่อบริษัทจากกระดาษไม่ได้ — กรอกเอง");
     if (!reading.date) warnings.push(reading.dateText ? `แปลงวันที่ “${reading.dateText}” ไม่ได้ — ใช้วันนี้แทน ตรวจวันที่อีกครั้ง` : "ไม่พบวันที่บนกระดาษ — ใช้วันนี้แทน");
-    if (match.notFound.length) warnings.push(`ไม่มี Tablet Name เหล่านี้ในระบบ: ${match.notFound.join(", ")} (อ่านผิด หรือยังไม่ได้ตั้งชื่อเครื่อง?)`);
+    if (match.notFound.length) warnings.push(`ไม่มีเครื่องหมายเลข (NO) เหล่านี้ในระบบ: ${match.notFound.join(", ")} (อ่านผิด หรือยังไม่ได้กรอก NO ของเครื่อง?)`);
     if (match.unavailable.length) warnings.push(`เบิกไม่ได้เพราะไม่ว่าง: ${match.unavailable.map((c) => `${tabletDisplayName(c.name, c.number)} (${c.status === "PENDING" ? "ใช้งานอยู่" : "รอตรวจสอบ"})`).join(", ")}`);
     if (match.duplicates.length) warnings.push(`เลขที่อ่านซ้ำ (นับครั้งเดียว): ${match.duplicates.join(", ")}`);
     if (reading.unreadable > 0) warnings.push(`มีป้ายที่อ่านเลขไม่ออก/ถูกบัง ${reading.unreadable} เครื่อง — ติ๊กเพิ่มเองจากรายการด้านล่าง`);

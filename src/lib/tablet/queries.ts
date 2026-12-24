@@ -38,7 +38,7 @@ export async function loadTabletCards(): Promise<TabletCardRow[]> {
       const loan = a.loans[0] ?? null;
       const d = a.tabletDevice;
       return {
-        id: a.id, number: a.assetId, name: effectiveTabletName(a.deviceName, a.mobileDetails?.numberLabel), brand: a.brand,
+        id: a.id, number: a.assetId, name: effectiveTabletName(a.deviceName, a.mobileDetails?.numberLabel), noLabel: a.mobileDetails?.numberLabel?.trim() || null, brand: a.brand,
         serialNumber: d?.serialNumber ?? a.serialNo ?? null,
         status: deriveTabletStatus({ assetStatus: a.status, hasActiveLoan: !!loan }),
         borrower: loan?.borrowerName ?? null,
