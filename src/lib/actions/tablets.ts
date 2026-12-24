@@ -14,6 +14,8 @@ import { TABLET_CATEGORY_CODE, provisionTabletAsset } from "@/lib/tablet/provisi
 import { buildCommandParams, isTabletCommand, TABLET_COMMANDS } from "@/lib/tablet/commands";
 import { isFcmConfigured, sendFcmCommand } from "@/lib/tablet/fcm";
 import { tabletNameKey } from "@/lib/tablet/status.pure";
+import { isTabletVisionConfigured, prepareVisionImage, readCheckoutPhotos } from "@/lib/tablet/vision";
+import type { PhotoReading } from "@/lib/tablet/vision.pure";
 
 export type TabletActionResult = { success: boolean; error?: string };
 
@@ -248,6 +250,33 @@ export async function cancelTabletCheckout(groupToken: string): Promise<TabletAc
 
 /** เพิ่มเครื่องใหม่เข้าทะเบียน (สถานะเริ่มต้น ว่าง) */
 const TABLET_NAME_MAX = 30;
+
+const PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const PHOTO_MAX_COUNT = 6;
+const PHOTO_MAX_BYTES = 12 * 1024 * 1024;
+
+/**
+ * อ่านรูปถ่ายการเบิก → คืนข้อมูลที่ "เสนอ" ให้หน้าเบิกกรอกฟอร์มให้ตรวจ (ไม่เขียน DB — การเบิกจริงยังผ่าน checkoutTablets เมื่อผู้ใช้กดยืนยัน)
+ * ต้องมีสิทธิ์เดียวกับการเบิก · จำกัดจำนวน/ขนาดรูป เพราะทุกครั้งที่เรียกมีค่าใช้จ่ายของ AI
+ */
+export async function scanTabletPhotos(formData: FormData): Promise<{ success: true; reading: PhotoReading } | { success: false; error: string }> {
+  try {
+    await requireCap("asset:update");
+    if (!isTabletVisionConfigured()) return { success: false, error: "ยังไม่ได้ตั้งค่า ANTHROPIC_API_KEY บนเซิร์ฟเวอร์" };
+    const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+    if (files.length === 0) return { success: false, error: "กรุณาเลือกรูปอย่างน้อย 1 รูป" };
+    if (files.length > PHOTO_MAX_COUNT) return { success: false, error: `อัปโหลดได้ไม่เกิน ${PHOTO_MAX_COUNT} รูปต่อครั้ง` };
+    for (const f of files) {
+      if (!PHOTO_MIME.has(f.type)) return { success: false, error: "รองรับเฉพาะรูป JPG / PNG / WEBP (ไฟล์ HEIC ให้ส่งออกเป็น JPG ก่อน)" };
+      if (f.size > PHOTO_MAX_BYTES) return { success: false, error: "รูปใหญ่เกิน 12MB กรุณาลดขนาดรูป" };
+    }
+    const images = await Promise.all(files.map(async (f) => prepareVisionImage(Buffer.from(await f.arrayBuffer()))));
+    const r = await readCheckoutPhotos(images);
+    return r.ok ? { success: true, reading: r.reading } : { success: false, error: r.error };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
 
 /** Tablet Name ต้องไม่ซ้ำกันในหมวดแท็บเล็ต (ตัวเลขเทียบตามค่า: 1 = 01) — คืนข้อความผิดพลาด หรือ null ถ้าใช้ได้ */
 async function tabletNameProblem(name: string, exceptAssetId?: number): Promise<string | null> {

@@ -16,8 +16,9 @@ import { SectionCard } from "@/components/ui/section-card";
 import { checkoutTablets } from "@/lib/actions/tablets";
 import { tabletDisplayName } from "@/lib/tablet/status.pure";
 import type { TabletCardRow } from "@/lib/tablet/view-types";
+import { TabletPhotoScan, type PhotoApply } from "./tablet-photo-scan";
 
-export function TabletCheckoutForm({ cards, today, canWrite }: { cards: TabletCardRow[]; today: string; canWrite: boolean }) {
+export function TabletCheckoutForm({ cards, today, canWrite, visionReady }: { cards: TabletCardRow[]; today: string; canWrite: boolean; visionReady: boolean }) {
   const router = useRouter();
   const available = cards.filter((c) => c.status === "AVAILABLE");
   const [company, setCompany] = useState("");
@@ -29,6 +30,15 @@ export function TabletCheckoutForm({ cards, today, canWrite }: { cards: TabletCa
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
+
+  /** กรอกฟอร์มจากผลอ่านรูป — เขียนทับช่องที่อ่านได้ ช่องที่อ่านไม่ได้คงค่าเดิม · วันสิ้นสุด = วันเริ่ม (ตามที่ผู้ใช้กำหนด) */
+  function applyPhoto(a: PhotoApply) {
+    if (a.company) setCompany(a.company);
+    const day = a.date ?? today;
+    setStartDate(day); setEndDate(day);
+    setPicked(new Set(a.assetIds));
+    setErrors({});
+  }
 
   function toggle(id: number) {
     setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -57,7 +67,11 @@ export function TabletCheckoutForm({ cards, today, canWrite }: { cards: TabletCa
 
   if (!canWrite) return <EmptyState title="ไม่มีสิทธิ์เบิก Tablet" description="ต้องมีสิทธิ์แก้ไขทรัพย์สิน (asset:update) — ติดต่อผู้ดูแลระบบ" />;
 
+  const pickedNames = available.filter((c) => picked.has(c.id)).map((c) => tabletDisplayName(c.name, c.number));
+
   return (
+    <div className="space-y-4">
+    {visionReady && <TabletPhotoScan cards={cards} onApply={applyPhoto} />}
     <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" noValidate>
       <SectionCard title={`เลือกเครื่องที่ว่าง (${available.length})`} className="min-w-0">
         <div className="space-y-3">
@@ -101,10 +115,15 @@ export function TabletCheckoutForm({ cards, today, canWrite }: { cards: TabletCa
             <Field label="วันที่สิ้นสุด" required error={errors.endDate} id="f-endDate"><DatePicker value={endDate} onChange={setEndDate} min={startDate || undefined} clearable={false} /></Field>
           </div>
           <Field label="หมายเหตุการใช้งาน" hint="ไม่บังคับ"><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+          <p aria-live="polite" className="min-w-0 break-words rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs">
+            <span className="text-muted-foreground">เครื่องที่จะเบิก ({pickedNames.length}): </span>
+            <span className="font-medium">{pickedNames.length ? pickedNames.join(", ") : "ยังไม่ได้เลือก"}</span>
+          </p>
           <p className="text-xs text-muted-foreground">ผู้เบิกและเวลาเบิกบันทึกจากบัญชีที่ล็อกอินอัตโนมัติ</p>
           <Button type="submit" variant="primary" loading={pending} disabled={available.length === 0}>บันทึกการเบิก</Button>
         </div>
       </SectionCard>
     </form>
+    </div>
   );
 }

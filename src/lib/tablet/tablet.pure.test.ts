@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deriveTabletStatus, naturalCompare, nextTabletName, rollupCheckout, sortTablets, tabletDisplayName, tabletNameKey } from "./status.pure";
+import { declaredTotal, matchTabletNames, parseThaiDate, sanitizeReading } from "./vision.pure";
 import { buildCommandParams, isTabletCommand, isValidApkUrl, isValidPackageName, TABLET_COMMANDS } from "./commands";
 
 test("สถานะเครื่อง: ยืมอยู่ชนะทุกอย่าง · repair = รอตรวจสอบ · ที่เหลือว่าง", () => {
@@ -80,4 +81,40 @@ test("buildCommandParams ตามชนิดคำสั่ง", () => {
   assert.deepEqual(buildCommandParams("hide_app", { packageName: " com.a.b " }), { ok: true, params: { packageName: "com.a.b" } });
   assert.equal(buildCommandParams("hide_app", { packageName: "x" }).ok, false);
   assert.equal(buildCommandParams("install_app", { url: "ftp://x/a.apk" }).ok, false);
+});
+
+test("อ่านวันที่ไทยจากกระดาษ", () => {
+  assert.equal(parseThaiDate("12/12/69"), "2026-12-12");
+  assert.equal(parseThaiDate("1/2/2569"), "2026-02-01");
+  assert.equal(parseThaiDate("12-12-2026"), "2026-12-12");
+  assert.equal(parseThaiDate("31/02/69"), null);
+  assert.equal(parseThaiDate("สิบสอง"), null);
+  assert.equal(parseThaiDate(null), null);
+});
+
+test("sanitizeReading: ตัดค่าแปลกจาก AI", () => {
+  const r = sanitizeReading({ company: " บ.สวารอฟสกี้ ", dateText: "12/12/69", papers: [{ text: "1/4 6 เครื่อง", declaredCount: 6 }, { text: "", declaredCount: 1 }, { text: "x", declaredCount: -3 }], tabletNumbers: ["30", 16, "", null], unreadable: 2.5, notes: 5 });
+  assert.equal(r.company, "บ.สวารอฟสกี้");
+  assert.equal(r.date, "2026-12-12");
+  assert.deepEqual(r.papers, [{ text: "1/4 6 เครื่อง", declaredCount: 6 }, { text: "x", declaredCount: null }]);
+  assert.deepEqual(r.tabletNumbers, ["30", "16"]);
+  assert.equal(r.unreadable, 0);
+  assert.equal(r.notes, null);
+  assert.deepEqual(sanitizeReading("junk").tabletNumbers, []);
+});
+
+test("จับคู่เลขในรูปกับ Tablet Name", () => {
+  const cards = [
+    { id: 1, number: "07001001", name: "02", status: "AVAILABLE" as const },
+    { id: 2, number: "07001002", name: "11", status: "PENDING" as const },
+    { id: 3, number: "07001003", name: "30", status: "AVAILABLE" as const },
+    { id: 4, number: "07001004", name: null, status: "AVAILABLE" as const },
+  ];
+  const m = matchTabletNames(["2", "11", "30", "99", "02", "7001004"], cards);
+  assert.deepEqual(m.matched.map((c) => c.id), [1, 3]);
+  assert.deepEqual(m.unavailable.map((c) => c.id), [2]);
+  assert.deepEqual(m.notFound, ["99", "7001004"]);
+  assert.deepEqual(m.duplicates, ["02"]);
+  assert.equal(declaredTotal([{ text: "a", declaredCount: 6 }, { text: "b", declaredCount: 4 }]), 10);
+  assert.equal(declaredTotal([{ text: "a", declaredCount: null }]), null);
 });

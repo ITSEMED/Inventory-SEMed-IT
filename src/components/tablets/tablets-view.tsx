@@ -8,8 +8,8 @@ import { TabletCheckoutForm } from "./tablet-checkout-form";
 import { TabletReturnForm } from "./tablet-return-form";
 import { TabletHistory } from "./tablet-history";
 
-export function TabletsView({ cards, checkouts, today, nowMs, canWrite, canCreate, isAdmin, fcmReady }: {
-  cards: TabletCardRow[]; checkouts: TabletCheckoutRow[]; today: string; nowMs: number; canWrite: boolean; canCreate: boolean; isAdmin: boolean; fcmReady: boolean;
+export function TabletsView({ cards, checkouts, today, nowMs, canWrite, canCreate, isAdmin, fcmReady, visionReady }: {
+  cards: TabletCardRow[]; checkouts: TabletCheckoutRow[]; today: string; nowMs: number; canWrite: boolean; canCreate: boolean; isAdmin: boolean; fcmReady: boolean; visionReady: boolean;
 }) {
   const pendingReturn = checkouts.filter((c) => c.rollup === "PENDING").length;
   return (
@@ -28,7 +28,7 @@ export function TabletsView({ cards, checkouts, today, nowMs, canWrite, canCreat
           <TabsTrigger value="history">ประวัติเบิก-คืน</TabsTrigger>
         </TabsList>
         <TabsContent value="status"><TabletStatusGrid nowMs={nowMs} cards={cards} canWrite={canWrite} canCreate={canCreate} isAdmin={isAdmin} fcmReady={fcmReady} /></TabsContent>
-        <TabsContent value="checkout"><TabletCheckoutForm cards={cards} today={today} canWrite={canWrite} /></TabsContent>
+        <TabsContent value="checkout"><TabletCheckoutForm cards={cards} today={today} canWrite={canWrite} visionReady={visionReady} /></TabsContent>
         <TabsContent value="return"><TabletReturnForm checkouts={checkouts} canWrite={canWrite} /></TabsContent>
         <TabsContent value="history"><TabletHistory checkouts={checkouts} isAdmin={isAdmin} /></TabsContent>
       </Tabs>

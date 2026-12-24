@@ -421,6 +421,7 @@ CRON_SECRET=           # Bearer token สำหรับ Vercel Cron (/api/cron/
 DISCORD_WEBHOOK_URL=   # Discord webhook สำหรับแจ้งเตือนรายวัน (/api/cron/notify)
 NEXT_PUBLIC_SITE_URL=  # URL เว็บ (เช่น https://xxx.vercel.app) — ทำลิงก์ใน Discord/reset ให้กดได้
 GEMINI_API_KEY=        # (ออปชัน) สำหรับ AI assistant
+ANTHROPIC_API_KEY=     # (ออปชัน) Claude API อ่านรูปถ่ายเบิก Tablet (/tablets › เบิกจากรูปถ่าย) — ไม่ตั้ง = ปุ่มไม่โผล่
 NEXT_PUBLIC_INSPECTION_URL= # (ออปชัน) URL เว็บ "ตรวจระบบ IT ประจำวัน" สำหรับ landing portal (`/`) — default = https://itsemed-dailycheck.vercel.app/
 AZURE_TENANT_ID=       # (ออปชัน) App Registration สำหรับเชื่อม Microsoft 365 — ไม่ตั้ง = ปิดฟีเจอร์ M365 ทั้งหมด
 AZURE_CLIENT_ID=       # (ออปชัน) คู่กับด้านบน
