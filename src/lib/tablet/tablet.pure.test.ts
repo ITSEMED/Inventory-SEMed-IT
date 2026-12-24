@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deriveTabletStatus, naturalCompare, nextTabletName, rollupCheckout, sortTablets, tabletDisplayName, tabletNameKey } from "./status.pure";
+import { deriveTabletStatus, naturalCompare, nextTabletName, rollupCheckout, sortTablets, tabletDisplayName, tabletNameKey, effectiveTabletName } from "./status.pure";
 import { declaredTotal, matchTabletNames, parseThaiDate, sanitizeReading } from "./vision.pure";
 import { buildCommandParams, isTabletCommand, isValidApkUrl, isValidPackageName, TABLET_COMMANDS } from "./commands";
 
@@ -34,6 +34,13 @@ test("Tablet Name: เรียงตามชื่อ 01..30 · ไม่ม�
   assert.deepEqual(sortTablets(rows, "number_asc").map((r) => r.name), ["02", "10", null]);
   assert.equal(tabletDisplayName(" 05 ", "07001001"), "05");
   assert.equal(tabletDisplayName(null, "07001001"), "07001001");
+});
+
+test("Tablet Name: ไม่มีชื่อใช้ NO ของข้อมูลเฉพาะแท็บเล็ต", () => {
+  assert.equal(effectiveTabletName("05", "11"), "05");
+  assert.equal(effectiveTabletName(null, " 11 "), "11");
+  assert.equal(effectiveTabletName("  ", "11"), "11");
+  assert.equal(effectiveTabletName(null, null), null);
 });
 
 test("ชื่อถัดไปที่ว่าง และเทียบชื่อซ้ำ", () => {

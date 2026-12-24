@@ -13,7 +13,7 @@ import { thTodayDate } from "@/lib/utils";
 import { TABLET_CATEGORY_CODE, provisionTabletAsset } from "@/lib/tablet/provision";
 import { buildCommandParams, isTabletCommand, TABLET_COMMANDS } from "@/lib/tablet/commands";
 import { isFcmConfigured, sendFcmCommand } from "@/lib/tablet/fcm";
-import { tabletNameKey } from "@/lib/tablet/status.pure";
+import { effectiveTabletName, tabletNameKey } from "@/lib/tablet/status.pure";
 import { isTabletVisionConfigured, prepareVisionImage, readCheckoutPhotos } from "@/lib/tablet/vision";
 import type { PhotoReading } from "@/lib/tablet/vision.pure";
 
@@ -282,11 +282,12 @@ export async function scanTabletPhotos(formData: FormData): Promise<{ success: t
 async function tabletNameProblem(name: string, exceptAssetId?: number): Promise<string | null> {
   if (name.length > TABLET_NAME_MAX) return `Tablet Name ยาวเกินไป (ไม่เกิน ${TABLET_NAME_MAX} ตัวอักษร)`;
   const rows = await prisma.asset.findMany({
-    where: { category: { code: TABLET_CATEGORY_CODE }, status: { notIn: ["retired", "lost", "transferred"] }, deviceName: { not: null }, ...(exceptAssetId ? { id: { not: exceptAssetId } } : {}) },
-    select: { deviceName: true, assetId: true },
+    where: { category: { code: TABLET_CATEGORY_CODE }, status: { notIn: ["retired", "lost", "transferred"] }, ...(exceptAssetId ? { id: { not: exceptAssetId } } : {}) },
+    select: { deviceName: true, assetId: true, mobileDetails: { select: { numberLabel: true } } },
   });
   const key = tabletNameKey(name);
-  const dup = rows.find((r) => r.deviceName && tabletNameKey(r.deviceName) === key);
+  // เทียบกับชื่อที่แสดงจริง (deviceName หรือ NO จากทะเบียนเดิม) ไม่ใช่แค่ deviceName
+  const dup = rows.find((r) => { const n = effectiveTabletName(r.deviceName, r.mobileDetails?.numberLabel); return n && tabletNameKey(n) === key; });
   return dup ? `Tablet Name "${name}" ถูกใช้แล้ว (เครื่อง ${dup.assetId})` : null;
 }
 

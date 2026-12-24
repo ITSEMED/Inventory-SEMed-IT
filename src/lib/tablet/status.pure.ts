@@ -27,6 +27,13 @@ export function naturalCompare(a: string, b: string): number {
   return a.localeCompare(b, "th", { numeric: true, sensitivity: "base" });
 }
 
+/**
+ * Tablet Name จริงของเครื่อง: ชื่อที่ตั้งไว้ (deviceName) → ถ้าไม่มีใช้ "NO" ในข้อมูลเฉพาะของแท็บเล็ต (numberLabel จากทะเบียนเดิม) → ไม่มีทั้งคู่ = null
+ */
+export function effectiveTabletName(deviceName: string | null | undefined, numberLabel: string | null | undefined): string | null {
+  return deviceName?.trim() || numberLabel?.trim() || null;
+}
+
 /** ชื่อที่แสดง = Tablet Name (01, 02 … 30) ถ้ายังไม่ตั้งใช้รหัสทรัพย์สินแทน */
 export function tabletDisplayName(name: string | null | undefined, assetCode: string): string {
   return name?.trim() || assetCode;
